@@ -8,7 +8,7 @@ import { GroupReadsProvider } from "./reads.tsx";
 import { balances, group, GROUP, holders, inForce, names, NOW, PEOPLE, pin, view } from "./decisions-tab/story-data.ts";
 import { keep, REF, ruleField, rules, said } from "../../../test/draft-fixtures.ts";
 
-const reads = [ok(/\/balances$/, balances()), ok(/\/terms$/, view(inForce())), ok(/\/holders$/, holders()), ok(/\/withdrawals$/, { withdrawals: [] })];
+const reads = [ok(/\/balances$/, balances()), ok(/\/terms$/, view(inForce())), ok(/\/holders$/, holders()), ok(/\/withdrawals$/, { withdrawals: [] }), refused(/\/split-draft$/, "CAPABILITY_UNAVAILABLE")];
 const meta = {
   title: "Decisions/Coin group",
   component: DecisionsAsset,

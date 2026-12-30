@@ -1,6 +1,6 @@
 /** What the agent may do, from the signed bytes, whether it is on, and the way to stop it. */
 import type { AssetBalances } from "@sync-stellar/schemas";
-import { COINS, coinsOf } from "../../../lib/asset-groups.ts";
+import { coinsOf, slotOf } from "../../../lib/asset-groups.ts";
 import type { AssetParams } from "../../../lib/asset-groups-params.ts";
 import { grouped } from "../../../lib/amount.ts";
 import { percentOf } from "../../../lib/asset-groups-rules.ts";
@@ -26,10 +26,10 @@ function words(state: AgentState, p: AssetParams | null, balances: AssetBalances
     ? `May pay expenses to ${shortAddress(p.expensePayee[0]!)}: ${pays.map((e) => `up to ${grouped(e.once)} ${e.coin} at once, ${grouped(e.period)} ${e.coin} ${per(p.periodSecs)}`).join("; ")}.`
     : "May pay no expenses.";
   if (!pools.length) return { line: whereItIs(balances), limits: pays.length ? `May not lend. ${expenses}` : "May not lend or pay expenses." };
-  const coins = coinsOf(p.mode).filter((c) => pools.some((r) => r.asset === COINS.indexOf(c)));
-  const line = `May lend up to ${coins.map((c) => `${pools.filter((r) => r.asset === COINS.indexOf(c)).map((r) => percentOf(r.maxExposureBps)).join(" and ")} of ${c}`).join(", ")}${pays.length ? " and pay expenses" : ""}`;
+  const coins = coinsOf(p.mode).filter((c) => pools.some((r) => r.asset === slotOf(c)));
+  const line = `May lend up to ${coins.map((c) => `${pools.filter((r) => r.asset === slotOf(c)).map((r) => percentOf(r.maxExposureBps)).join(" and ")} of ${c}`).join(", ")}${pays.length ? " and pay expenses" : ""}`;
   const lending = coins.map((c) => {
-    const l = p.assets[COINS.indexOf(c)]!;
+    const l = p.assets[slotOf(c)]!;
     return `${grouped(l.maxAction)} ${c} at once · ${grouped(l.maxPeriodSpend)} ${per(p.periodSecs)} · keeps ${percentOf(l.minLiquidBps)} cash`;
   }).join(". ");
   return { line, limits: `${lending}. ${expenses}` };

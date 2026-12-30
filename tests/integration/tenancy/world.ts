@@ -7,6 +7,7 @@ import diagnostics from "node:diagnostics_channel";
 import { composePorts } from "../../../apps/api/src/compose.ts";
 import type { MarketReader } from "../../../apps/api/src/market.ts";
 import { composeInvoices } from "../../../apps/api/src/invoices/index.ts";
+import { composeSplits } from "../../../apps/api/src/splits/index.ts";
 import { call, createSession, createUser, sha256, testServer, type Actor } from "../../../apps/api/test/support.ts";
 import { Keypair } from "../../../packages/identity/test/sdk.ts";
 import { keypairEnvelopeSigner } from "../../../packages/chain-stellar/src/index.ts";
@@ -109,6 +110,7 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
   });
 
   composeInvoices({ pool, client: chain.client(), publicOrigin: ORIGIN, composed, env: { INVOICES: "1", CHECKOUT_GUEST: "1" } });
+  composeSplits({ pool, client: chain.client(), composed, env: { PAYMENT_REQUESTS: "1", CHECKOUT_GUEST: "1", PRIVATE_PREVIEW: "1" } });
 
   const registered: string[] = [];
   const onApp = (message: unknown): void => {
@@ -204,6 +206,9 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
   await ok(dave, "POST", daveSigned.url, daveSigned.body, daveSigned.key);
   /** Prepared and not yet signed: each holds a payload only its owner may sign. */
   const operation = await ok(alice, "POST", `/v1/funding/${referenced.intentId}/operation`);
+  // A payment for waking old data, so that its route has one of the member's own to be tried with.
+  const wakePayment = (await ok(alice, "POST", `/v1/funding/${referenced.intentId}/operation`) as { operationId: string }).operationId;
+  await pool.query("UPDATE operations SET kind = 'WAKE_PAYMENT', subject = $2 WHERE id = $1", [wakePayment, JSON.stringify({ keys: [], amount: "1", token: "" })]);
   const daveKey = randomUUID();
   const daveOperation = await ok(dave, "POST", `/v1/funding/${daves.intentId}/operation`, {}, daveKey);
 
@@ -240,6 +245,9 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
   const executions = (await pool.query<{ id: string }>("SELECT id FROM executions WHERE group_id = $1", [groupId])).rows.map((r) => r.id);
   const executionId: string = run.executionId ?? executions[0]!;
   const account = (await ok(alice, "GET", "/v1/account")).smartAccount as string;
+  /** One of Alice's own operations that was signed and sent, so that asking what became of it has an answer. */
+  const sentOperation = (await pool.query<{ id: string }>(
+    "SELECT split_part(action_key, ':', 3) AS id FROM executions WHERE group_id = $1 AND action_key LIKE 'sponsor:' || $2::text || ':%' LIMIT 1", [groupId, alice.id])).rows[0]!.id;
 
   // A withdrawal request of Alice's, as the redemption worker would have written it, so that its routes have a target.
   await pool.query(
@@ -257,6 +265,11 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
     tokenSymbol: "XLM", tokenDecimals: 7, liquidity: "developer-controlled", amountPerPurchaseAtoms: "10000000", periodSecs: 3600, purchases: 2,
     budgetAtoms: "20000000", maxSlippageBps: 80, endsAt: Math.floor(Date.now() / 1000) + 86_400, members: [alice.id, bob.id].sort(),
   };
+  const goal = sha256(randomUUID());
+  await pool.query(
+    `INSERT INTO goals (id, group_id, contract, creator_id, title, terms, member_ids, state, operation_id)
+     VALUES ($1, $2, $3, $4, 'Boat', $5, '{}', 'OPEN', $6)`,
+    [goal, groupId, XLM.contract, alice.id, JSON.stringify({ creator: XLM.contract, members: [XLM.contract], token: XLM.contract, payee: XLM.contract, target: "1000000", deadline: "2000000000", noteHash: "0".repeat(64), salt: "0".repeat(64) }), randomUUID()]);
   await pool.query("INSERT INTO recurring_buys (id, group_id, proposed_by, terms, terms_hash) VALUES ($1,$2,$3,$4,$5)",
     [recurringTerms.id, groupId, alice.id, JSON.stringify(recurringTerms), await recurringTermsHash(recurringTerms)]);
 
@@ -286,6 +299,24 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
   const paymentRequest = await money(bob, alice, `owed ${CANARY}`);
   const askedRequest = await money(alice, bob, `lent ${CANARY}`);
   const notice = (await pool.query<{ id: string }>("SELECT id FROM payment_notices WHERE user_id = $1 AND request_id = $2", [alice.id, paymentRequest])).rows[0]!.id;
+  // A bill of Alice's: Bob's part, which is a request, and one for somebody outside Sync, which may carry a pay link.
+  const split = await ok(alice, "POST", "/v1/bills", {
+    private: false, context: { kind: "direct", personId: bob.id }, assetId: USDC.id, totalAtoms: "60000000", ownAtoms: "20000000", title: `dinner ${CANARY}`,
+    parts: [{ personId: bob.id, amountAtoms: "20000000" }, { label: `Sam ${CANARY}`.slice(0, 40), amountAtoms: "20000000" }],
+  });
+  const [billPart, outsidePart] = (split.parts as { id: string }[]).map((p) => p.id) as [string, string];
+  const bill = split.id as string;
+  // One of Bob's asking Alice, and a private one each way. The server holds sealed words it cannot read.
+  const partOf = async (by: Person, body: unknown) => ((await ok(by, "POST", "/v1/bills", body)).parts as { id: string }[])[0]!.id;
+  const askedPart = await partOf(bob, {
+    private: false, context: { kind: "direct", personId: alice.id }, assetId: USDC.id, totalAtoms: "20000000", ownAtoms: "0", title: `taxi ${CANARY}`,
+    parts: [{ personId: alice.id, amountAtoms: "20000000" }],
+  });
+  const sealedBill = (by: Person, to: Person) => partOf(by, {
+    private: true, context: { kind: "direct", personId: to.id }, parts: [{ id: randomUUID(), personId: to.id, sealed: "A".repeat(80) }],
+  });
+  const owedPrivately = await sealedBill(bob, alice);
+  const askedPrivately = await sealedBill(alice, bob);
   // A confirmed payment of Alice's to Bob, written directly (FIXTURE proof): no ledger here runs a payment.
   const receipt = randomUUID();
   const paidHash = sha256(receipt);
@@ -349,6 +380,28 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
     [walletSend, alice.id, networkId, `send-${walletSend}`, sha256(walletSend), linkedWallet, walletAddress, Keypair.random().publicKey(),
       `unsigned-${walletSend}`, sendHash]);
 
+  // A transfer out of Alice's own account, prepared and unsigned, written directly.
+  const accountSend = randomUUID();
+  await pool.query(
+    `INSERT INTO account_sends (id, user_id, network_id, idempotency_key, request_hash, effect_hash, source, destination, asset, atoms, approval, expires_at)
+     VALUES ($1,$2,$3,$4,$5,$5,$6,$7,'EURC',1,'{}',now()-interval '1 hour')`,
+    [accountSend, alice.id, networkId, `send-${accountSend}`, sha256(accountSend), account, Keypair.random().publicKey()]);
+  // A transfer of Alice's to another chain with a call waiting for her passkey, written directly: the route is off here.
+  const departure = sha256(randomUUID());
+  const departureOperation = { operationId: randomUUID(), signingPayload: Buffer.from(sha256(departure), "hex").toString("base64url") };
+  await pool.query(
+    `INSERT INTO departures (id, user_id, network_id, idempotency_key, request_hash, account, domain, recipient, amount_atoms, max_fee_atoms, state,
+       pending_operation, pending_approval) VALUES ($1,$2,$3,$4,$5,$6,26,$7,10000000,1000000,'APPROVE',$8,$9)`,
+    [departure, alice.id, networkId, `departure-${departure}`, sha256(departure), account, `0x${"11".repeat(20)}`, departureOperation.operationId,
+      JSON.stringify({ challengeId: departureOperation.operationId, userId: alice.id, credentialId: alice.passkey, authDigest: sha256(departure), expiresAt: new Date(Date.now() + 3_600_000).toISOString() })]);
+
+  // And one whose burn is done, so that nothing more may be asked of her for it.
+  const departureSent = sha256(randomUUID());
+  await pool.query(
+    `INSERT INTO departures (id, user_id, network_id, idempotency_key, request_hash, account, domain, recipient, amount_atoms, max_fee_atoms, state, burn_tx)
+     VALUES ($1,$2,$3,$4,$5,$6,26,$7,10000000,1000000,'BURNED',$8)`,
+    [departureSent, alice.id, networkId, `departure-${departureSent}`, sha256(departureSent), account, `0x${"11".repeat(20)}`, sha256(`burn-${departureSent}`)]);
+
   const loginMethod = randomUUID();
   await pool.query("INSERT INTO login_methods (id, user_id, kind, lookup, address) VALUES ($1,$2,'WALLET',$3,$4)", [loginMethod, alice.id, sha256(loginMethod), walletAddress]);
   const session = (await pool.query<{ id: string }>(
@@ -356,7 +409,7 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
     [sha256(randomUUID()), alice.id],
   )).rows[0]!.id;
 
-  const secrets: string[] = [loginMethod, session, owned.id, owned.claimId, walletSend, sendHash, payment, swap, paymentRequest, askedRequest, receipt, notice, paidHash, linkedWallet, heldWallet, walletAddress, recurringTerms.id,
+  const secrets: string[] = [loginMethod, session, owned.id, owned.claimId, walletSend, sendHash, accountSend, departure, departureSent, departureOperation.operationId, payment, swap, paymentRequest, askedRequest, bill, billPart, outsidePart, askedPart, owedPrivately, askedPrivately, receipt, notice, paidHash, linkedWallet, heldWallet, walletAddress, recurringTerms.id,
     CANARY, groupId, groupA.chainGroupId, message.id, ...messages, invitationId, link, chatId, chatMessage.id, ...Object.values(requests), ...Object.values(invitations), active.id, draft.id,
     deployment.mandate, deployment.authority, deployment.vault, ...executions, run.runId, native.intentId, referenced.intentId, cctp.intentId,
     operation.operationId, operation.signingPayload, accountOperation.operationId, accountOperation.signingPayload,
@@ -365,13 +418,14 @@ export async function createWorld(stream: { heartbeatMs?: number; pollMs?: numbe
 
   return {
     business, invoice, invoiceLink: invoiceLink.linkId as string, invoicePayment,
-    loginMethod, session, arrival: owned.id, payment, swap, walletSend, paymentRequest, askedRequest, receipt, notice, linkedWallet, heldWallet, recurringBuy: recurringTerms.id, db, pool, app, base, chain, worker, registered, provider, person, ok, sign, secrets,
+    loginMethod, session, arrival: owned.id, payment, swap, walletSend, accountSend, departure, departureSent, departureOperation, paymentRequest, askedRequest, bill, billPart, outsidePart, askedPart, owedPrivately, askedPrivately, receipt, notice, linkedWallet, heldWallet, wakePayment, recurringBuy: recurringTerms.id, goal, db, pool, app, base, chain, worker, registered, provider, person, ok, sign, secrets,
     alice, bob, mallory, carol, dave,
     groupId, groupB, message, messages, chatMessage: chatMessage.id as string, invite: { invitationId, token: link }, chatId, requests, invitations, grace: grace.id, heidi: heidi.id, join, run, daveRunKey, executionId,
     activeMandate: active.id as string, draftMandate: draft.id as string,
     native: native.intentId as string, referenced: referenced.intentId as string,
     cctp: cctp.intentId as string, daveSigned, daveIntent: daves.intentId as string, daveKey, daveOperation: daveOperation as { operationId: string; signingPayload: string },
     operation: operation as { operationId: string; signingPayload: string },
+    sentOperation,
     accountOperation: accountOperation as { operationId: string; signingPayload: string },
     processor: () => createProcessor(worker),
     /** A digest of every table, with the count of transactions sent, to prove a refused caller changed nothing. */

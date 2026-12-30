@@ -5,7 +5,8 @@
  */
 import type { PaymentDto, PaymentSigningPayload } from "@sync-stellar/schemas";
 import type { Asked } from "./asked.ts";
-import { currentLedger } from "./chain-read.ts";
+import { DEFAULT_LEDGER_MS, ledgersFor } from "@sync-stellar/domain/ledger-time";
+import { currentLedger, ledgerTargetMs } from "./chain-read.ts";
 import { TESTNET_PASSPHRASE } from "./network.ts";
 import { paymentPins, TOKENS, type Pins } from "./pins.ts";
 import { accountAddressOf, authDigest, decodeEntry, toBase64Url, type Call, type Entry, type Value } from "./signing.ts";
@@ -43,11 +44,10 @@ const no = (problem: string): never => { throw new Mismatch([problem]); };
 const same = (a: unknown, b: unknown, problem: string): void => { if (JSON.stringify(a) !== JSON.stringify(b)) no(problem); };
 /** Longest an approval may live: beyond this a signature stays usable for longer than a payment needs. */
 const MAX_LIFE_MS = 10 * 60_000;
-/** A signature ends at a ledger, not at a time: how long past the shown expiry that ledger may be, at five seconds each. */
+/** A signature ends at a ledger, not at a time: how long past the shown expiry that ledger may be. */
 const MAX_SIGNATURE_OVERRUN_MS = 24 * 3_600_000;
-const LEDGER_MS = 5_000;
-/** Ledgers a node may lag, or run slower than five seconds each, before an honest request is refused. */
-const LEDGER_SLACK = 12;
+/** Time a node may lag, or ledgers may run late, before an honest request is refused. */
+const SLACK_SECONDS = 60;
 
 /**
  * A signature ends at a ledger, and only the network can say how far off that is: the server's ledger could make months
@@ -57,7 +57,17 @@ export async function checkSignatureLife(expiresLedger: number, expiresAt: strin
   if (!Number.isInteger(expiresLedger)) no("The server did not say how long the signature would stay valid.");
   const latest = await currentLedger();
   if (expiresLedger < latest) no("This request has expired.");
-  if (expiresLedger - latest > Math.ceil((Date.parse(expiresAt) - now) / LEDGER_MS) + LEDGER_SLACK) no("The signature would stay valid far longer than shown.");
+  const ahead = expiresLedger - latest;
+  const remaining = (Date.parse(expiresAt) - now) / 1000;
+  /**
+   * Never stricter than at five seconds a ledger: the server may still be counting with an older, slower target, and a
+   * network that slows down only shortens what a signature lives. A faster target allows more ledgers.
+   */
+  const within = (ms: number) => ahead <= ledgersFor(remaining, Math.min(ms, DEFAULT_LEDGER_MS)) + ledgersFor(SLACK_SECONDS, Math.min(ms, DEFAULT_LEDGER_MS));
+  if (within(DEFAULT_LEDGER_MS)) return;
+  // More ledgers than five seconds would give: only the network's own figure, asked again, can allow it.
+  const ms = await ledgerTargetMs(true);
+  if (!within(ms)) no("The signature would stay valid far longer than shown.");
 }
 
 const address = (v: string): Value => ({ t: "address", v });
@@ -98,7 +108,8 @@ export async function checkPayment(payload: Payload, context: Context, host = gl
   if (!(expires > now)) no("This request has expired.");
   if (expires - now > MAX_LIFE_MS) no("The approval would stay usable for too long.");
   if (!Number.isInteger(payload.ledger) || payload.ledger > payload.expiresLedger) no("The server did not say how long the signature would stay valid.");
-  if (now + (payload.expiresLedger - payload.ledger) * LEDGER_MS > expires + MAX_SIGNATURE_OVERRUN_MS) no("The signature would stay valid far longer than shown.");
+  // A loose first bound on the server's own two figures; `checkSignatureLife` below holds the exact one.
+  if (now + (payload.expiresLedger - payload.ledger) * DEFAULT_LEDGER_MS > expires + MAX_SIGNATURE_OVERRUN_MS) no("The signature would stay valid far longer than shown.");
 
   const deposit = payment.kind === "GROUP_DEPOSIT";
   const wallet = payment.source.type === "WALLET";

@@ -4,10 +4,14 @@
  * a `Refusal` promises that nothing was sent; any other error is treated as an unknown outcome.
  */
 import type { ExitCheckPort } from "./exit-check/index.ts";
+import type { AlertsPort } from "./alerts/index.ts";
+import type { WakePort } from "./wake/index.ts";
 import type { PrivatePort } from "./private/port.ts";
+import type { AccountSendPort } from "./account-send/port.ts";
 import type { SigningChoice } from "@sync-stellar/identity";
 import type { Invoices } from "@sync-stellar/invoices";
 import type { AssetGroupsPort } from "./asset-groups.ts";
+import type { GoalsPort } from "./goals/index.ts";
 import type { AppendInput, EventPage, Group, LeaveCheck, Left, ListedGroup, Member, Removed, StreamedEvent } from "@sync-stellar/conversation";
 import type { StandingPort } from "./adapters/standing.ts";
 import type { ClosingPort } from "./closing/index.ts";
@@ -22,7 +26,9 @@ import type { CompleteProfileRequest, EmailStarted, EmailStartRequest, EmailVeri
   Activation, AgentRun, FundingBurn, FundingSourceRequest, GroupDeployment, PreferencesResponse, PreparedOperation, RedeemRequest, RepayRequest, SubmitSignatureRequest, User, VaultShares, VaultView, VerifyRequest, componentStatusSchema, Health,
   LinkChallengeDto, LinkChallengeRequest, LinkedWalletDto, LinkVerifyRequest, MyWallets, ActivationQuote, ActivationResult, AuthorisePaymentRequest, Balances, CreatePaymentRequest, PaymentDto, ChatCardPage, NewPaymentRequestBody, PaymentNoticeList, PaymentRequestDto, PayPaymentRequestBody, TransferReceiptDto, PaymentList, PaymentSigningPayload, ReceiveAddress, SigningPayloadRequest,
 } from "@sync-stellar/schemas";
+import type { PayLinks, Splits } from "@sync-stellar/requests";
 import type { ArrivalsPort } from "./arrivals/port.ts";
+import type { DeparturesPort } from "./departures/port.ts";
 import type { SwapsPort } from "./swaps/port.ts";
 import type { WalletSendPort } from "./wallet-send/port.ts";
 
@@ -87,9 +93,9 @@ export interface AccountPort {
 }
 
 export interface ConversationPort {
-  createGroup(userId: string, name: string, holds?: "USDC_ONLY" | "XLM_ONLY" | "MIXED"): Promise<Group>;
+  createGroup(userId: string, name: string, holds?: "USDC_ONLY" | "XLM_ONLY" | "MIXED" | "EURC_ONLY"): Promise<Group>;
   /** The maker only, before anything is set up, and only where the group was made with a choice. */
-  setGroupHolds(userId: string, groupId: string, holds: "USDC_ONLY" | "XLM_ONLY" | "MIXED"): Promise<Group>;
+  setGroupHolds(userId: string, groupId: string, holds: "USDC_ONLY" | "XLM_ONLY" | "MIXED" | "EURC_ONLY"): Promise<Group>;
   matchGroupHolds(groupId: string): Promise<void>;
   /** Throws GROUP_NOT_FOUND for a missing group, a non-member and a malformed ID alike. */
   getGroup(userId: string, groupId: string): Promise<Group>;
@@ -220,6 +226,8 @@ export interface AgentPort {
 export interface ExecutionReadsPort {
   /** Null when missing or not visible to the actor. */
   get(userId: string, executionId: string): Promise<Execution | null>;
+  /** The record of the actor's own signed operation. Null while the server never had its signature. */
+  byOperation(userId: string, operationId: string): Promise<Execution | null>;
 }
 /** Every method is scoped to the actor. `sessionHash` ties a link challenge to the session that asked for it. */
 export interface WalletPort {
@@ -281,6 +289,15 @@ export interface HealthPort {
   watch?(): Promise<NonNullable<Health["watch"]>>;
 }
 
+/** Bills and their pay links. Both refuse where payment requests are not wired. */
+export interface SplitPort {
+  bills(): Splits;
+  links(): PayLinks;
+  /** The private pool in use, null where private payments are off. */
+  pool(): string | null;
+  /** Refuses a session that only showed a mailbox. */
+  strong(userId: string, sessionHash: string): Promise<void>;
+}
 export interface InvoicePort {
   /** Refuses where invoicing is not wired. */
   service(): Invoices;
@@ -289,12 +306,16 @@ export interface InvoicePort {
 
 export interface Ports {
   readonly exitCheck: ExitCheckPort;
+  readonly alerts: AlertsPort;
+  readonly wake: WakePort;
   readonly private: PrivatePort;
+  readonly accountSends: AccountSendPort;
   readonly emailSignIn: EmailSignInPort;
   readonly walletSignIn: WalletSignInPort;
   readonly loginMethods: LoginMethodsPort;
   invoices: InvoicePort;
   readonly assetGroups: AssetGroupsPort;
+  readonly goals: GoalsPort;
   identity: IdentityPort;
   account: AccountPort;
   conversation: ConversationPort;
@@ -310,9 +331,11 @@ export interface Ports {
   strategy: StrategyPort;
   funding: FundingPort;
   arrivals: ArrivalsPort;
+  departures: DeparturesPort;
   wallets: WalletPort;
   payments: PaymentPort;
   requests: RequestPort;
+  splits: SplitPort;
   swaps: SwapsPort;
   walletSends: WalletSendPort;
   market: MarketPort;

@@ -1,5 +1,5 @@
-import { instanceOf, readEntries, valueOf, type Observed, type ReadPort } from "./entries.ts";
-import { addr, balance, bytes32, code, instance, persistent, sym, u32, u64, variant, type Target } from "./keys.ts";
+import { codeTargets, instanceOf, readEntries, valueOf, type Observed, type ReadPort } from "./entries.ts";
+import { addr, balance, bytes32, instance, persistent, sym, u32, u64, variant, type Target } from "./keys.ts";
 
 /**
  * What the chain cannot list. RPC has no key enumeration, so these come from our own records and events.
@@ -153,10 +153,8 @@ export async function scanVault(server: ReadPort, vault: string, hints: Hints = 
   at = await read([...receipts, ...receiverInstances, ...receiverTargets, ...wallets]);
 
   // Every contract found above runs code that has its own lifetime.
-  const codes = [...seen.values()].flatMap((e) => {
-    const info = e.role === "instance" ? instanceOf(e) : null;
-    return info?.wasmHash ? [code(info.wasmHash, e.label.replace(/ instance$/, ""), { shared: e.shared, required: true })] : [];
-  });
+  const codes = await codeTargets([...seen.values()].filter((e) => e.role === "instance"), read, (t) => seen.get(t.id),
+    (e) => ({ shared: e.shared, required: true }));
   await read(codes);
 
   for (const e of seen.values()) {
@@ -176,7 +174,7 @@ export async function scanVault(server: ReadPort, vault: string, hints: Hints = 
   same("earmarked cash", sum(requests, (x) => (x as { earmarked: bigint }).earmarked), earmarked);
   const cash = (valueOf(at(vaultCash)) as { amount: bigint } | undefined)?.amount ?? 0n;
   // Only meaningful for a contract holder of a Stellar Asset Contract, whose balance is this entry.
-  if (instanceOf(at(assetInstance))?.wasmHash === null && cash < (idle ?? 0n)) {
+  if (instanceOf(at(assetInstance))?.builtIn && cash < (idle ?? 0n)) {
     problems.push({ code: "SHORT_BALANCE", detail: `tracked cash ${idle} exceeds the token balance ${cash}` });
   }
 

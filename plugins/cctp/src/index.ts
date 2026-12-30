@@ -1,5 +1,6 @@
 export * from "./arrivals.ts";
 export * from "./attestation.ts";
+export * from "./chains.ts";
 export * from "./claims.ts";
 export * from "./config.ts";
 export * from "./evm.ts";
@@ -8,3 +9,4 @@ export * from "./message.ts";
 export * from "./pairs.ts";
 export * from "./pins.ts";
 export * from "./stellar.ts";
+export * from "./departures.ts";

@@ -860,6 +860,36 @@ describe("lending pools", () => {
   });
 });
 
+describe("both coins while some are lent", () => {
+  const both = { kind: "BOTH", maxUsdcAtoms: String(UNIT), maxXlmAtoms: String(UNIT), minSharesAtoms: "1" };
+  const preview = `maxUsdcAtoms=${UNIT}&maxXlmAtoms=${UNIT}`;
+
+  it("takes both while everything is cash, and says why not before anything is prepared while some is lent", async () => {
+    const g = await readyGroup("lent", "MIXED");
+    await activate(g, proposal([alice.userId, bob.userId], { USDC: LIMIT, XLM: LIMIT }));
+    await sign(alice, `${g.base}/deposits`, { ...both, maxUsdcAtoms: String(10n * UNIT), maxXlmAtoms: String(10n * UNIT) });
+    await ok(alice, "GET", `${g.base}/deposit-preview?${preview}`);
+
+    g.vault.pool = POOL;
+    const before = [await operations(g.groupId), chain.sent.length];
+    for (const reply of [await call(alice, "GET", `${g.base}/deposit-preview?${preview}`), await call(alice, "POST", `${g.base}/deposits`, both)]) {
+      expect(refusal(reply)).toEqual(["REQUEST_INVALID", "BOTH_WHILE_LENT"]);
+    }
+    expect([await operations(g.groupId), chain.sent.length]).toEqual(before);
+    // The way out is not touched.
+    await ok(alice, "POST", `${g.base}/exits`, leaveAll(UNIT));
+
+    g.vault.pool = null;
+    g.vault.poolsUnread = true;
+    for (const reply of [await call(alice, "GET", `${g.base}/deposit-preview?${preview}`), await call(alice, "POST", `${g.base}/deposits`, both)]) {
+      expect(refusal(reply)).toEqual(["READ_UNAVAILABLE", "BOTH_UNREADABLE"]);
+    }
+    expect([await operations(g.groupId), chain.sent.length]).toEqual([before[0]! + 1, before[1]]);
+    g.vault.poolsUnread = false;
+    await sign(bob, `${g.base}/deposits`, both);
+  });
+});
+
 describe("someone who has left the group chat", () => {
   const leftChat = (groupId: string, who: Member) => db.pool.query("UPDATE memberships SET status = 'LEFT' WHERE group_id = $1 AND user_id = $2", [groupId, who.userId]);
 
@@ -992,7 +1022,7 @@ describe("an account that no longer passes the account check", () => {
 
   it("checks every kind that brings money in or changes rules, and no kind that takes it out", () => {
     const checked = ASSET_OPERATION_KINDS.filter((k) => !WAYS_OUT.has(k));
-    expect(checked.sort()).toEqual(["DEPOSIT", "MANDATE_APPROVAL", "MANDATE_PROPOSE"]);
+    expect(checked.sort()).toEqual(["DEPOSIT", "MANDATE_APPROVAL", "MANDATE_PROPOSE", "REGISTER_INTENT"]);
     // The same kinds are the ones that draw on the exit budget and may be signed by a holder who left the chat.
     expect([...ASSET_EXIT_KINDS].sort()).toEqual(ASSET_OPERATION_KINDS.filter((k) => WAYS_OUT.has(k)).sort());
   });

@@ -1,6 +1,6 @@
 /** Pieces of the screens for groups that hold USDC, XLM or both. They take plain figures and no server shapes. */
 import { useId } from "react";
-import { amountProblem, coinAmount, COINS, coinsOf, FIXED_CHOICE, MODE_MEANING, MODES, NO_CONVERSION, shareCount, type Coin, type Example, type Mode, type Pair } from "../../lib/asset-groups.ts";
+import { amountProblem, coinAmount, COINS, coinsOf, slotOf, FIXED_CHOICE, MODE_MEANING, MODES, NO_CONVERSION, shareCount, type Coin, type Example, type Mode, type Pair } from "../../lib/asset-groups.ts";
 import { grouped } from "../../lib/amount.ts";
 import { assetRefusal } from "../../lib/asset-groups-words.ts";
 import { CoinMark } from "../../ui/Coin.tsx";
@@ -12,7 +12,7 @@ import "./asset-groups.css";
 
 /** What each choice is called on its card, and what it is in a few words. The full meaning is `MODE_MEANING`. */
 const CARDS: Record<Mode, readonly [title: string, line: string]> = {
-  USDC_ONLY: ["USDC", "Digital dollars"], XLM_ONLY: ["XLM", "Price moves"], MIXED: ["USDC + XLM", "A share of both"],
+  USDC_ONLY: ["USDC", "Digital dollars"], XLM_ONLY: ["XLM", "Price moves"], MIXED: ["USDC + XLM", "A share of both"], EURC_ONLY: ["EURC", "Digital euros"],
 };
 
 /**
@@ -89,7 +89,7 @@ export function CoinBlock({ label, figures, note, orb }: { label: string; figure
 }
 
 /** The figures of the coins the group holds, never of one it was not made to hold. */
-export const bothCoins = (pair: Pair, coins: readonly Coin[] = COINS): string => coins.map((c) => coinAmount(pair[COINS.indexOf(c)]!, c)).join(" and ");
+export const bothCoins = (pair: Pair, coins: readonly Coin[] = COINS): string => coins.map((c) => coinAmount(pair[slotOf(c)]!, c)).join(" and ");
 
 /** What a share of a two-coin group is, on the group's own figures. Shown before anything is approved. */
 export function ShareRisk({ added, example }: { added: Pair; example: Example | null }) {

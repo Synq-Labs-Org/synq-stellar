@@ -43,6 +43,8 @@ export interface UpkeepConfig {
   readonly nativeSac: string;
   /** The USDC contract whose balance a member's account holds. */
   readonly usdcSac: string;
+  /** The EURC contract: a euro group's members hold their balance here. */
+  readonly eurcSac: string;
   /** Also keep alive the persistent entries that hold or release money, not only instances and code. */
   readonly includeMoney: boolean;
   /** More coin group vaults, besides those in the database. */
@@ -74,6 +76,8 @@ export const DEFAULT_TESTNET_SHARED_CODE: readonly CodeRef[] = [
 
 export const DEFAULT_XLM_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 export const DEFAULT_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+
+export const DEFAULT_EURC_SAC = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ";
 
 /** One XLM is 10,000,000 stroops. */
 export const XLM = 10_000_000n;
@@ -107,6 +111,7 @@ export const DEFAULT_UPKEEP_CONFIG: UpkeepConfig = {
   confirmAttempts: 10,
   nativeSac: DEFAULT_XLM_SAC,
   usdcSac: DEFAULT_USDC_SAC,
+  eurcSac: DEFAULT_EURC_SAC,
   includeMoney: true,
   assetVaults: [],
 };

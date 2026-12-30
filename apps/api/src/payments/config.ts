@@ -4,7 +4,7 @@
  */
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { frugal, keypairEnvelopeSigner, type ChainClient, type EnvelopeSigner } from "@sync-stellar/chain-stellar";
-import { Refusal } from "@sync-stellar/domain";
+import { DEFAULT_LEDGER_MS, Refusal } from "@sync-stellar/domain";
 import { TESTNET_SMART_ACCOUNT } from "@sync-stellar/identity";
 import { configured } from "@sync-stellar/ledger";
 import { CHAINLINK_TESTNET, readChainlinkPrice } from "@sync-stellar/oracle-chainlink";
@@ -39,7 +39,8 @@ export const FEES: FeeConfig = {
   xlm: { floorAtoms: 100_000n, capAtoms: 40_000_000n },
   usdc: { floorAtoms: 10_000n, capAtoms: 10_000_000n },
   // The Chainlink testnet feeds write on a move or once a day.
-  maxPriceAgeSeconds: 90_000, maxClockSkewSeconds: 60, maxDivergenceBps: 300n, quoteTtlSeconds: 180, ledgerSeconds: 5,
+  // The engine reads the close time from the network; this figure stands only where nothing else does.
+  maxPriceAgeSeconds: 90_000, maxClockSkewSeconds: 60, maxDivergenceBps: 300n, quoteTtlSeconds: 180, ledgerSeconds: DEFAULT_LEDGER_MS / 1000,
 };
 
 export const LIMITS: Budgets = {

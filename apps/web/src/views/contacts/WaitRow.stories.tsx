@@ -40,3 +40,9 @@ export const InvitationExpired: Story = {
   play: async ({ canvas }) => { await expect(canvas.getByRole("button", { name: /^Join/ })).toBeDisabled(); },
 };
 export const Busy: Story = { args: { busy: true } };
+/** A euro group says what the coin's issuer can do before the person joins. */
+export const InvitationToAEuroGroup: Story = {
+  name: "Invitation to a euro group",
+  args: { wait: { kind: "invitation", key: "euro", item: { ...somePeople.invitations[0]!, holds: "EURC_ONLY" } } },
+  play: async ({ canvas }) => { await expect(canvas.getByText(/It can freeze it, but not take it back/)).toBeVisible(); },
+};

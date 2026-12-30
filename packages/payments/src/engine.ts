@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 import { Account, nativeToScVal, Operation, rpc, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import {
-  assertExactAuth, createPipeline, credentialsOf, decodeAuth, outcome, safeDiagnostic, toWire, together,
+  assertExactAuth, createPipeline, credentialsOf, decodeAuth, ledgerMs, outcome, safeDiagnostic, toWire, together,
   type ActionRequest, type ChainClient, type Checkpoint, type EnvelopeSigner, type ExecutionRecord, type PipelineDeps, widenSimulation,
 } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
@@ -437,8 +437,9 @@ export function createPaymentEngine(deps: EngineDeps) {
       deps.fees.simulated ? estimate(row, terms, route, mode, ledger) : Promise.resolve(undefined),
       mode === "USDC" ? deps.prices.observe() : Promise.resolve([]),
     ]);
+    const fees = await feesNow();
     const fee = quoteFee({
-      config: until !== null ? { ...deps.fees, quoteTtlSeconds: until - now } : deps.fees, routeId: route, mode, termsHash: row.terms_hash, maxFeeAtoms: terms.maxFeeAtoms, now, ledger,
+      config: until !== null ? { ...fees, quoteTtlSeconds: until - now } : fees, routeId: route, mode, termsHash: row.terms_hash, maxFeeAtoms: terms.maxFeeAtoms, now, ledger,
       prices, ...(simulated ? { simulated } : {}),
     });
     const intent: PaymentIntent = {
@@ -455,6 +456,9 @@ export function createPaymentEngine(deps: EngineDeps) {
     // Another quote won: its terms are the intent.
     return view(rows[0] ?? await load(id, userId));
   }
+
+  /** The fee settings with the network's own close time: `ledgerSeconds` in the settings is not used. */
+  const feesNow = async () => ({ ...deps.fees, ledgerSeconds: (await ledgerMs(client)) / 1000 });
 
   /** The router call as the relayer would send it: without signatures to see what it asks, with them to see its cost. */
   async function trial(port: Pick<RouterPort, "contract">, call: Authorisation["call"], signed: readonly string[] = []) {
@@ -481,12 +485,13 @@ export function createPaymentEngine(deps: EngineDeps) {
   async function estimate(row: Row, terms: IntentTerms, route: RouteId | typeof SWAP_ROUTE, mode: "XLM" | "USDC", ledger: number) {
     const port = routerPort();
     // The fee's amount does not change what the call costs; the least fee stands in for it.
+    const { ledgerSeconds } = await feesNow();
     const intent = {
-      intentId: row.id, terms, route: { id: route, contract: port.contract }, expiresLedger: ledger + Math.ceil(deps.fees.quoteTtlSeconds / deps.fees.ledgerSeconds),
+      intentId: row.id, terms, route: { id: route, contract: port.contract }, expiresLedger: ledger + Math.ceil(deps.fees.quoteTtlSeconds / ledgerSeconds),
       fee: { mode, assetId: mode === "XLM" ? XLM.id : USDC.id, atoms: (mode === "XLM" ? deps.fees.xlm : deps.fees.usdc).floorAtoms.toString(), recipient: port.feeRecipient },
     } as PaymentIntent;
     // The simulation and each signer's rent are separate questions, asked at once.
-    const window = Math.ceil(deps.fees.quoteTtlSeconds / deps.fees.ledgerSeconds);
+    const window = Math.ceil(deps.fees.quoteTtlSeconds / ledgerSeconds);
     const [found, rents] = await together([
       trial(port, port.describe(intent).call),
       together([...new Set(port.describe(intent).entries.map((e) => e.signer))].map((signer) => authRent(client, relayer.publicKey, signer, window))),

@@ -1,5 +1,5 @@
 /**
- * The coins of the three cards, drawn over the page so that the chosen one can leave its card for the orb (lib/coin-light
+ * The coins of the cards, drawn over the page so that the chosen one can leave its card for the orb (lib/coin-light
  * has the movement). Decorative: each card's name is written on it. Where motion is reduced, a coin is simply there.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
@@ -10,8 +10,8 @@ import { CoinMark } from "../../ui/Coin.tsx";
 const LIST = MODES.flatMap((mode) => coinsOf(mode).map((coin, i) => ({ key: `${mode}-${coin}`, mode, coin, pair: coinsOf(mode).length > 1 ? i : null })));
 /** For each coin, where its curve bends, seen from the middle of the orb. */
 const BENDS: Record<"wide" | "narrow", Record<string, Point>> = {
-  wide: { "USDC_ONLY-USDC": { x: -307, y: 0 }, "XLM_ONLY-XLM": { x: 358, y: 155 }, "MIXED-USDC": { x: 308, y: 0 }, "MIXED-XLM": { x: 358, y: 30 } },
-  narrow: { "USDC_ONLY-USDC": { x: -233, y: 102 }, "XLM_ONLY-XLM": { x: -233, y: 102 }, "MIXED-USDC": { x: -243, y: 112 }, "MIXED-XLM": { x: -233, y: 112 } },
+  wide: { "USDC_ONLY-USDC": { x: -307, y: 0 }, "XLM_ONLY-XLM": { x: 358, y: 155 }, "MIXED-USDC": { x: 308, y: 0 }, "MIXED-XLM": { x: 358, y: 30 }, "EURC_ONLY-EURC": { x: 420, y: 90 } },
+  narrow: { "USDC_ONLY-USDC": { x: -233, y: 102 }, "XLM_ONLY-XLM": { x: -233, y: 102 }, "MIXED-USDC": { x: -243, y: 112 }, "MIXED-XLM": { x: -233, y: 112 }, "EURC_ONLY-EURC": { x: -240, y: 130 } },
 };
 /** How far each of two coins stands from the middle of the orb. */
 const GAP = { wide: 22, narrow: 17 };

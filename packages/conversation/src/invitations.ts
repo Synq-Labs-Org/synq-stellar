@@ -198,8 +198,10 @@ export async function listPeople(pool: Pool, userId: string) {
     q<{ id: string; sender: string; recipient: string; state: string; created_at: Date }>(
       `SELECT id, sender, recipient, state, created_at FROM contact_requests
         WHERE (recipient = $1 AND state = 'PENDING') OR (sender = $1 AND state IN ('PENDING','HIDDEN')) ORDER BY created_at DESC, id`),
-    q<{ id: string; group_id: string; name: string; inviter: string; invitee: string; created_at: Date; expires_at: Date }>(
-      `SELECT i.id, i.group_id, g.name, i.inviter, i.invitee, i.created_at, i.expires_at FROM group_invitations i JOIN groups g ON g.id = i.group_id
+    q<{ id: string; group_id: string; name: string; inviter: string; invitee: string; created_at: Date; expires_at: Date; euro: boolean }>(
+      `SELECT i.id, i.group_id, g.name, i.inviter, i.invitee, i.created_at, i.expires_at,
+          g.intended_holds IS NOT DISTINCT FROM 'EURC_ONLY' AS euro
+        FROM group_invitations i JOIN groups g ON g.id = i.group_id
         WHERE i.state = 'PENDING' AND i.expires_at > now() AND $1 IN (i.inviter, i.invitee) ORDER BY i.created_at DESC, i.id`),
     q<{ id: string }>("SELECT blocked AS id FROM blocks WHERE blocker = $1 ORDER BY created_at DESC, blocked"),
     // The caller's own chats, which they can read whether open or closed, as in `readDirectMessages`.
@@ -229,7 +231,8 @@ export async function listPeople(pool: Pool, userId: string) {
   const person = (id: string): Person => people.get(id)!;
   const request = (r: (typeof requests)[number], other: string) => ({ requestId: r.id, person: person(other), createdAt: r.created_at.toISOString() });
   const invitation = (i: (typeof invitations)[number], other: string) =>
-    ({ invitationId: i.id, groupId: i.group_id, groupName: i.name, person: person(other), createdAt: i.created_at.toISOString(), expiresAt: i.expires_at.toISOString() });
+    ({ invitationId: i.id, groupId: i.group_id, groupName: i.name, person: person(other), createdAt: i.created_at.toISOString(), expiresAt: i.expires_at.toISOString(),
+      ...(i.euro ? { holds: "EURC_ONLY" as const } : {}) });
   const open = new Set(contacts.map((c) => c.id));
   const incoming = requests.filter((r) => r.recipient === userId).map((r) => request(r, r.sender));
   const received = invitations.filter((i) => i.invitee === userId).map((i) => invitation(i, i.inviter));

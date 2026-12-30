@@ -11,10 +11,10 @@ import { assetApi } from "../../lib/asset-groups-api.ts";
 import { Refused, verifyAssetContractsOnChain } from "../../lib/asset-groups-check.ts";
 import { rememberGroupContracts } from "../../lib/asset-groups-known.ts";
 import { contractsOf, type Intent, type Where } from "../../lib/asset-groups-operation.ts";
-import { poolProblems, verifyRulesAgent } from "../../lib/asset-groups-terms.ts";
+import { namesOwnContracts, poolProblems, verifyRulesAgent } from "../../lib/asset-groups-terms.ts";
 import { TESTNET_NETWORK_ID } from "../../lib/network.ts";
 import { shortAddress } from "../../lib/payments.ts";
-import { agentPublicKey, TOKENS } from "../../lib/pins.ts";
+import { agentPublicKey } from "../../lib/pins.ts";
 import type { Names } from "../../types.ts";
 import type { TransactionLine } from "../../ui/components.tsx";
 import type { ApprovalProps } from "./Approval.tsx";
@@ -106,8 +106,7 @@ export function useRulesActions({ where, people, terms, holders, names, now, onC
       try {
         const params = await verifyRulesAgent(p.paramsXdr, p.hash);
         const contracts = contractsOf(group, true);
-        if (params.networkId !== TESTNET_NETWORK_ID || params.vault !== contracts.vault || params.authority !== contracts.authority
-          || params.usdc !== TOKENS.USDC || params.xlm !== TOKENS.XLM) {
+        if (params.networkId !== TESTNET_NETWORK_ID || !namesOwnContracts(params, contracts, group.mode)) {
           throw new Refused(["These rules do not match this group's contracts."]);
         }
         const unreviewed = poolProblems(params);
@@ -153,12 +152,12 @@ export function useRulesActions({ where, people, terms, holders, names, now, onC
   const revokeAgent = () => stop("assetRevokeAgent", "Stop the agent", "The agent can do nothing more. What it already did stays. Members can still leave.");
 
   /** Opens the approval of the proposed rules. */
-  const signProposal = () => {
+  const signProposal = (more: [string, string][] = []) => {
     if (!proposal) return;
     signedHere.current = proposal.hash;
     setReview({
       title: "Sign the new rules", intent: { kind: "APPROVE", hash: proposal.hash, told: proposal, encoded: proposal.paramsXdr },
-      facts: [["Rules reference", `${proposal.hash.slice(0, 8)}…${proposal.hash.slice(-8)}`]],
+      facts: [...more, ["Rules reference", `${proposal.hash.slice(0, 8)}…${proposal.hash.slice(-8)}`]],
       privately: { action: "approve", hash: proposal.hash },
       prepare: (key) => assetApi("approveAssetTerms", { params: { id: groupId, hash: proposal.hash }, body: {}, key }),
     });

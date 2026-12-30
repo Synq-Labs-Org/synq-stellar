@@ -861,6 +861,14 @@ export async function checkGuestPayment(payment: GuestPaymentDto, checkout: Chec
   const descriptor = await verifyCheckout(checkout);
   if (descriptor.problems.length) return { problems: descriptor.problems, details: null };
   const d = checkout.descriptor;
+  return checkGuestMove(payment, { recipient: d.recipient, assetId: d.assetId, amountAtoms: d.amountAtoms, reference: await referenceFor(descriptor.digest!) }, from, now);
+}
+
+/** What a guest's one transaction must do. `what` names the thing being paid in the words shown. */
+export interface GuestMove { recipient: { kind: "CLASSIC_G" | "CONTRACT_C"; address: string }; assetId: string; amountAtoms: string; reference: string }
+
+export async function checkGuestMove(payment: Pick<GuestPaymentDto, "xdr" | "txHash" | "validUntil">, d: GuestMove, from: string,
+  now = Date.now(), what: "invoice" | "request" = "invoice"): Promise<GuestPaymentCheck> {
   const problems: string[] = [];
   if (!/^G[A-Z2-7]{55}$/.test(from)) problems.push("Your wallet's address is not a Stellar account address.");
   const validUntil = Date.parse(payment.validUntil);
@@ -871,8 +879,8 @@ export async function checkGuestPayment(payment: GuestPaymentDto, checkout: Chec
   if (problems.length) return { problems, details: null };
 
   const code = assetCodeOf(d.assetId);
-  if (!code) return { problems: ["This invoice's asset is not one this page can check, so your wallet is not asked to sign."], details: null };
-  const expectedReference = await referenceFor(descriptor.digest!);
+  if (!code) return { problems: [`This ${what}'s asset is not one this page can check, so your wallet is not asked to sign.`], details: null };
+  const expectedReference = d.reference;
   const networkIdBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(TESTNET_PASSPHRASE)));
   let tx: DecodedTx;
   try {
@@ -899,10 +907,10 @@ export async function checkGuestPayment(payment: GuestPaymentDto, checkout: Chec
   let details: GuestTxDetails | null = null;
   if (op && op.kind === "PAYMENT" && d.recipient.kind === "CLASSIC_G") {
     const assetMatches = code === "XLM" ? op.asset === "native" : op.asset !== "native" && op.asset.code === "USDC" && op.asset.issuer === USDC_ISSUER;
-    if (tx.memoHash !== expectedReference) problems.push("The transaction's memo is not this invoice's reference.");
-    if (op.to !== d.recipient.address) problems.push("The payment goes to another address than the invoice's.");
-    if (!assetMatches) problems.push("The payment moves another asset than the invoice's.");
-    if (op.amount !== BigInt(d.amountAtoms)) problems.push("The payment is for another amount than the invoice's.");
+    if (tx.memoHash !== expectedReference) problems.push(`The transaction's memo is not this ${what}'s reference.`);
+    if (op.to !== d.recipient.address) problems.push(`The payment goes to another address than the ${what}'s.`);
+    if (!assetMatches) problems.push(`The payment moves another asset than the ${what}'s.`);
+    if (op.amount !== BigInt(d.amountAtoms)) problems.push(`The payment is for another amount than the ${what}'s.`);
     details = {
       source: tx.source, feeStroops: String(tx.fee), to: op.to, asset: code, amountAtoms: op.amount.toString(),
       memoHash: tx.memoHash, validUntil: payment.validUntil, kind: "PAYMENT",
@@ -911,15 +919,15 @@ export async function checkGuestPayment(payment: GuestPaymentDto, checkout: Chec
     // A contract call cannot carry a memo on Stellar, so nothing in this transaction names the invoice: the server finds
     // it again by its hash.
     if (tx.memoType !== "NONE") problems.push("The token transfer carries a memo, which a contract call cannot have.");
-    if (op.contract !== ASSET_CONTRACT[code]) problems.push("The contract called is not the invoice's asset.");
+    if (op.contract !== ASSET_CONTRACT[code]) problems.push(`The contract called is not the ${what}'s asset.`);
     if (op.fn !== "transfer") problems.push("The contract call is not a transfer.");
     const [fromArg, toArg, amountArg] = op.args;
     const fromOk = op.args.length === 3 && fromArg?.t === "address" && fromArg.address?.kind === "G" && fromArg.address.address === from;
     const toOk = toArg?.t === "address" && toArg.address?.kind === "C" && toArg.address.address === d.recipient.address;
     const amountOk = amountArg?.t === "i128" && amountArg.v === d.amountAtoms;
     if (!fromOk) problems.push("The transfer is not from your wallet's address.");
-    if (!toOk) problems.push("The transfer goes to another address than the invoice's.");
-    if (!amountOk) problems.push("The transfer is for another amount than the invoice's.");
+    if (!toOk) problems.push(`The transfer goes to another address than the ${what}'s.`);
+    if (!amountOk) problems.push(`The transfer is for another amount than the ${what}'s.`);
     details = {
       source: tx.source, feeStroops: String(tx.fee), to: d.recipient.address, asset: code, amountAtoms: amountOk ? d.amountAtoms : amountArg?.v ?? "0",
       memoHash: tx.memoHash, validUntil: payment.validUntil, kind: "TRANSFER",

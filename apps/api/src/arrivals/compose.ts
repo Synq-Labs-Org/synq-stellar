@@ -1,12 +1,14 @@
 /** Wires the arrival routes to the chain. The API signs nothing for a relayer: the worker in workers/arrivals sends. */
+import type { AssetGroupsPort } from "../asset-groups.ts";
 import { createPipeline, type ChainClient, type EnvelopeSigner, type ExecutionStore } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
-import { createArrivalChainPort, createArrivalStore, type ArrivalRouteGate } from "@sync-stellar/funding";
+import { createArrivalChainPort, createArrivalStore, createGroupStatus, type ArrivalRouteGate } from "@sync-stellar/funding";
 import { createAccountBindings, TESTNET_SMART_ACCOUNT } from "@sync-stellar/identity";
 import { createExecutionStore, readWorkerPasses, type Pool } from "@sync-stellar/ledger";
-import { ARRIVAL_RECEIVER } from "@sync-stellar/plugin-cctp";
+import { arrivalGate, ARRIVAL_RECEIVER, createRouteChecks, DEPOSIT_RECEIVER_CODE_HASH, STELLAR, type RouteChecks } from "@sync-stellar/plugin-cctp";
 import type { Quota } from "@sync-stellar/sponsor";
 import { createContractDeployer } from "../contract-deployer.ts";
+import { createGroupArrivals } from "./group.ts";
 import type { ArrivalsPort } from "./port.ts";
 import { createArrivalsPort, type ArrivalInvoicePort, type ArrivalReceiverDeployer } from "./service.ts";
 
@@ -32,8 +34,12 @@ export interface ArrivalsComposeOptions {
   readonly store?: ExecutionStore;
   readonly limits: { readonly maxFeeStroops: bigint; readonly perSession: Quota; readonly perAccount: Quota; readonly global: Quota };
   readonly invoices?: ArrivalInvoicePort;
+  /** The asset groups, so that money from another chain can join one. */
+  readonly groups?: AssetGroupsPort;
   /** The routes this server was started with; without it every one is closed. */
   readonly gate?: ArrivalRouteGate;
+  /** The pin check per source chain; the real one unless a test says otherwise. */
+  readonly routes?: Pick<RouteChecks, "open">;
   readonly poll?: { attempts: number; intervalMs: number };
 }
 
@@ -80,14 +86,35 @@ export function composeArrivals(options: ArrivalsComposeOptions): ArrivalsPort {
       },
     };
   }
+  const routes = options.routes ?? createRouteChecks({ stellar: client });
+  const store = createArrivalStore({
+    pool, networkId: client.network.networkId, groupStatus: createGroupStatus({ pool, client }),
+    ...(options.invoices ? { invoiceStatus: (arrival, now) => options.invoices!.status(arrival.claimRef!, now) } : {}),
+  });
+  // Receivers of group money are made like the receivers of a group's own deposits, and counted against the same ceilings.
+  let intoGroup: ArrivalsPort["intoGroup"] | undefined;
+  if (sponsor && options.groups) {
+    const { maxFeeStroops, ...quotas } = options.limits;
+    const receivers = createContractDeployer({
+      client, store: executions, signer: sponsor, allowedWasm: [DEPOSIT_RECEIVER_CODE_HASH], maxFeeStroops, quotas, pool: "receiver",
+      ...(options.poll ? { poll: options.poll } : {}),
+    });
+    const gate = options.gate ?? arrivalGate(undefined, client.network.passphrase);
+    intoGroup = createGroupArrivals({
+      pool, client, store, groups: options.groups, receivers, ownAccount,
+      async routeOpen(domain) {
+        gate.assert(domain, STELLAR.domain);
+        if (!(await routes.open(domain))) throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "pins" });
+        if (!(await readWorkerPasses(pool)).otherChainPayments.running) throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "worker" });
+      },
+    });
+  }
   return createArrivalsPort({
+    ...(intoGroup ? { intoGroup } : {}),
+    pinned: (domain) => routes.open(domain),
     ...(options.gate ? { gate: options.gate } : {}),
     following: async () => (await readWorkerPasses(pool)).otherChainPayments.running,
-    store: createArrivalStore({
-      pool, networkId: client.network.networkId,
-      ...(options.invoices ? { invoiceStatus: (arrival, now) => options.invoices!.status(arrival.claimRef!, now) } : {}),
-    }),
-    chain, passphrase: client.network.passphrase, ownAccount,
+    store, chain, passphrase: client.network.passphrase, ownAccount,
     ...(receivers ? { receivers } : {}),
     ...(options.invoices ? { invoices: options.invoices } : {}),
   });

@@ -10,6 +10,12 @@ const base64 = z.string().min(1).max(16_384).regex(/^[A-Za-z0-9+/]+={0,2}$/);
 
 export const PAYMENT_ASSETS = ["XLM", "USDC"] as const;
 const assetSchema = z.enum(PAYMENT_ASSETS);
+/**
+ * What a member may hold, receive and send from their own wallet. Payments through the app's router, requests, invoices
+ * and swaps move PAYMENT_ASSETS only: the router takes no other token.
+ */
+export const WALLET_ASSETS = ["XLM", "USDC", "EURC"] as const;
+const walletAssetSchema = z.enum(WALLET_ASSETS);
 export const PAYMENT_STATES = [
   "DRAFT", "QUOTED", "AWAITING_SIGNATURE", "SIGNED", "SUBMITTED", "CONFIRMED", "FAILED", "EXPIRED", "CANCELLED", "UNKNOWN",
 ] as const;
@@ -141,7 +147,7 @@ export const authorisePaymentRequestSchema = z.strictObject({
   ])).min(1).max(2),
 });
 
-export const balanceSchema = z.object({ asset: assetSchema, atoms: atomsSchema });
+export const balanceSchema = z.object({ asset: walletAssetSchema, atoms: atomsSchema });
 export const balancesSchema = z.object({
   networkId: hex32Schema,
   /** The member's smart account, or the address it will have. Balances are null when they could not be read. */
@@ -158,7 +164,7 @@ export const receiveAddressSchema = z.object({
   address: contract.nullable(),
   reason: z.string().nullable(),
   networkId: hex32Schema,
-  assets: z.array(assetSchema),
+  assets: z.array(walletAssetSchema),
   /** An address this member was shown once that is not their account's. The same passkey controls what was sent there. */
   earlierAddress: contract.optional(),
 });
@@ -211,7 +217,7 @@ export const createWalletSendRequestSchema = z.strictObject({
     z.strictObject({ type: z.literal("PERSON"), personId: uuidSchema }),
     z.strictObject({ type: z.literal("ADDRESS"), address }),
   ]),
-  asset: assetSchema,
+  asset: walletAssetSchema,
   amountAtoms: positive,
   /** The member chose to open the destination account with this payment, having been told it does not exist. */
   createAccount: z.boolean().optional(),
@@ -224,7 +230,7 @@ export const walletSendSchema = z.object({
   source: classic,
   destination: address,
   personId: uuidSchema.nullable(),
-  asset: assetSchema,
+  asset: walletAssetSchema,
   amountAtoms: atomsSchema,
   /** PAYMENT or CREATE_ACCOUNT on the classic ledger, TRANSFER into a contract account. */
   operation: z.enum(["PAYMENT", "CREATE_ACCOUNT", "TRANSFER"]),
@@ -244,6 +250,8 @@ export const walletSpendableSchema = z.object({
   xlmAtoms: atomsSchema,
   /** Null without a USDC trustline. */
   usdcAtoms: atomsSchema.nullable(),
+  /** Null without a EURC trustline. */
+  eurcAtoms: atomsSchema.nullable().optional(),
   reserveStroops: atomsSchema,
   /** The most a payment to a classic account can cost. A payment into a contract account states its own. */
   classicFeeStroops: atomsSchema,

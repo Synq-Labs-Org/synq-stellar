@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { StrKey } from "@stellar/stellar-sdk";
 import { cctpToStellar, Refusal, stellarToCctp } from "@sync-stellar/domain";
 import {
-  ARC, ARRIVAL_RECEIVER, STELLAR, arrivalExpectation, arrivalRouteStatus, personalAccount, verifiedArrivalReceiver,
+  ARRIVAL_RECEIVER, DEPOSIT_RECEIVER_CODE_HASH, STELLAR, arrivalExpectation, arrivalRouteStatus, personalAccount, verifiedArrivalReceiver, verifiedReceiver,
   type ArrivalExpectation, type ArrivalKind, type ArrivalRecipient,
 } from "@sync-stellar/plugin-cctp";
 
@@ -57,7 +57,7 @@ function refuse(code: string, field: string): never {
 }
 
 export function normalizeArrivalRequest(request: ArrivalRequest): ArrivalIntent {
-  if (request.kind !== "PERSONAL" && request.kind !== "INVOICE") refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
+  if (!["PERSONAL", "INVOICE", "GROUP"].includes(request.kind)) refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
   arrivalRouteStatus(request.sourceDomain, STELLAR.domain);
   if (!HEX32.test(request.claimId)) refuse("CCTP_BAD_CLAIM_ID", "claimId");
   if (!validArrivalAddress(request.recovery) || StrKey.isValidMuxedContract(request.recovery)) refuse("CCTP_BAD_RECOVERY", "recovery");
@@ -78,7 +78,7 @@ export function normalizeArrivalRequest(request: ArrivalRequest): ArrivalIntent 
 
   let destination: ArrivalDestination;
   if (request.destination.type === "ACCOUNT") {
-    if (request.kind !== "PERSONAL") refuse("CCTP_INVOICE_REQUIRES_RECEIVER", "destination");
+    if (request.kind !== "PERSONAL") refuse(request.kind === "GROUP" ? "CCTP_RECEIVER_NOT_CONTRACT" : "CCTP_INVOICE_REQUIRES_RECEIVER", "destination");
     personalAccount(request.destination.address);
     destination = { type: "ACCOUNT", address: request.destination.address };
   } else if (request.destination.type === "RECEIVER") {
@@ -122,7 +122,10 @@ export function arrivalIntentId(request: Omit<ArrivalIntent, "id"> | ArrivalRequ
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-/** The receiver constructor configuration this intent requires, verified on chain before a burn. */
+/**
+ * The receiver configuration this intent requires, verified on chain before a burn. For a group, `recipient` is the
+ * vault, `claimId` the vault intent's id and `recovery` the member's own account.
+ */
 export function expectedReceiverConfig(intent: ArrivalIntent): ArrivalReceiverConfig {
   if (intent.destination.type !== "RECEIVER") throw new Refusal("INTENT_HAS_NO_RECEIVER", { id: intent.id });
   return {
@@ -148,13 +151,52 @@ export interface VerifiedDestination {
   readonly receiver: { readonly address: string; readonly config: ArrivalReceiverConfig; readonly codeHash: string } | null;
 }
 
+/** What a deposit receiver and its vault hold on the chain for a group arrival. */
+export interface GroupReceiverFacts {
+  readonly vault: string;
+  readonly asset: string;
+  readonly intentId: string;
+  readonly member: string;
+  readonly recovery: string;
+  /** The intent the member registered in the vault; null until they have. */
+  readonly registered: { readonly member: string; readonly receiver: string; readonly maxAmount: bigint; readonly expiresAt: number } | null;
+}
+
+/** The deployed receiver and the member's registration against the arrival's terms. */
+function checkGroupReceiver(intent: ArrivalIntent, facts: GroupReceiverFacts): void {
+  const d = intent.destination as Extract<ArrivalDestination, { type: "RECEIVER" }>;
+  const r = facts.registered;
+  if (!r) throw new Refusal("RECEIVER_NOT_READY", { field: "registered" });
+  const wrong = Object.entries({
+    asset: facts.asset === STELLAR.usdc, vault: facts.vault === d.recipient, intentId: facts.intentId === intent.claimId,
+    member: facts.member === intent.recovery, recovery: facts.recovery === intent.recovery, registeredMember: r.member === intent.recovery,
+    registeredReceiver: r.receiver === d.address, maxAmount: r.maxAmount === intent.amountAtoms, expiresAt: r.expiresAt === d.expiresAt,
+  }).filter(([, ok]) => !ok).map(([name]) => name);
+  if (wrong.length) throw new Refusal("RECEIVER_CONFIG_MISMATCH", { fields: wrong.join(",") });
+}
+
 export function verifiedDestinationFor(
   intent: ArrivalIntent,
-  receiver: { readonly exists: boolean; readonly codeHash: string | null; readonly config: ArrivalReceiverConfig | null } | null,
+  receiver: {
+    readonly exists: boolean; readonly codeHash: string | null; readonly config: ArrivalReceiverConfig | null; readonly group?: GroupReceiverFacts;
+  } | null,
 ): VerifiedDestination {
   if (intent.destination.type === "ACCOUNT") {
     const recipient = personalAccount(intent.destination.address);
     return { recipient, hookRecipient: intent.destination.address, payee: intent.destination.address, receiver: null };
+  }
+  if (intent.kind === "GROUP") {
+    if (!receiver?.exists || !receiver.group) throw new Refusal("RECEIVER_NOT_READY", { field: "deployed" });
+    if (receiver.codeHash !== DEPOSIT_RECEIVER_CODE_HASH) throw new Refusal("RECEIVER_CODE_MISMATCH", { field: "codeHash" });
+    checkGroupReceiver(intent, receiver.group);
+    const config = expectedReceiverConfig(intent);
+    return {
+      recipient: verifiedReceiver({
+        address: intent.destination.address, kind: "GROUP", codeHash: receiver.codeHash, pinnedCodeHash: DEPOSIT_RECEIVER_CODE_HASH,
+      }),
+      hookRecipient: intent.destination.address, payee: intent.destination.recipient,
+      receiver: { address: intent.destination.address, config, codeHash: receiver.codeHash },
+    };
   }
   if (!receiver || !receiver.exists || receiver.codeHash === null || receiver.config === null) {
     throw new Refusal("RECEIVER_NOT_READY", { field: "deployed" });
@@ -172,11 +214,10 @@ export function verifiedDestinationFor(
 
 export function expectationFor(intent: ArrivalIntent, viewed: VerifiedDestination): ArrivalExpectation {
   return arrivalExpectation({
-    kind: intent.kind, recipient: viewed.recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms,
+    kind: intent.kind, sourceDomain: intent.sourceDomain, recipient: viewed.recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms,
     maxFeeAtoms: intent.maxFeeAtoms, feeCapAtoms: intent.feeCapAtoms, minReceivedAtoms: intent.minReceivedAtoms,
   });
 }
 
 export const arrivalAsset = STELLAR.usdc;
 export const arrivalForwarder = STELLAR.forwarder;
-export const arrivalSourceDomain = ARC.domain;

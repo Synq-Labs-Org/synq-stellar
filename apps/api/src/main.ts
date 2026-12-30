@@ -14,10 +14,12 @@ import { assistantSettings, memoryKeys, wishesOn } from "./assistant/config.ts";
 import { createAssistant } from "./assistant/index.ts";
 import { composeTools } from "./assistant/tools/compose.ts";
 import { createMemory } from "./assistant/memory.ts";
+import { alertKeysFromEnv, createAlerts } from "./alerts/index.ts";
 import { composePorts, DEFAULT_LIMITS } from "./compose.ts";
 import { describeError } from "./errors.ts";
 import { healthPort } from "./health.ts";
 import { composeInvoices } from "./invoices/index.ts";
+import { composeSplits } from "./splits/index.ts";
 import { paymentsFromEnv, verifiedPayments } from "./payments/config.ts";
 import { checkSwapsAtStart, swapsFromEnv } from "./swaps/config.ts";
 import { loadVenues } from "./recurring-venue.ts";
@@ -94,7 +96,7 @@ const exitCheckPool = exitCheckOn ? createPool(required("DATABASE_URL"), 2) : nu
 const composed = composePorts({
   ...(exitCheckPool ? { exitCheck: { enabled: true, work: exitCheckPool } } : {}),
   privateMembers: { enabled: process.env.PRIVATE_PREVIEW === "1" },
-  pool, client, publicOrigin, allowEmulator, payments, swaps, externalWallets: process.env.WALLETS_EXTERNAL === "1", walletLogin: process.env.WALLET_LOGIN === "1", closing: process.env.ACCOUNT_CLOSING === "1", arrivalGate: routes, limits: configured("SPONSOR_LIMITS", DEFAULT_LIMITS), registrationsPerIpPerDay,
+  pool, client, publicOrigin, allowEmulator, payments, swaps, externalWallets: process.env.WALLETS_EXTERNAL === "1", walletLogin: process.env.WALLET_LOGIN === "1", closing: process.env.ACCOUNT_CLOSING === "1", arrivalGate: routes, departureRoutes: process.env.DEPARTURE_ROUTES, limits: configured("SPONSOR_LIMITS", DEFAULT_LIMITS), registrationsPerIpPerDay,
   ...(emailConfig ? { email: { keys: emailConfig.keys } } : {}),
   ...(sponsor ? { sponsor } : {}), ...(exitSponsor ? { exitSponsor } : {}),
   log: (line) => console.log(line),
@@ -103,9 +105,13 @@ const composed = composePorts({
 });
 // Before the server and the first pass over payments, which tells invoices what was confirmed.
 const invoicing = composeInvoices({ pool, client, publicOrigin, composed, env: process.env });
+composeSplits({ pool, client, composed, env: process.env });
 const privacy = privateSettings ? await composed.startPrivate!(privateSettings) : null;
 const assistant = aiSettings ? createAssistant({ settings: aiSettings, tools: composeTools(pool, composed, client), report: (code, turnId) => console.log(`assistant: ${code}${turnId ? ` ${turnId}` : ""}`) }) : undefined;
 const memory = createMemory({ databaseUrl: required("DATABASE_URL"), ...remembered, wishes: wishesOn(process.env), reading: aiSettings !== null, drafts: aiSettings?.lookups?.drafts?.rules === true, report: (code) => console.log(`assistant: ${code}`) });
+// Alerts are off without the sending keys of scripts/alerts/keys.ts. They only tell; a failure here stops nothing else.
+const alertKeys = alertKeysFromEnv(process.env);
+const alerts = alertKeys ? createAlerts(pool, alertKeys, (line) => console.log(line)) : null;
 const app = await buildServer({
   assistant,
   memory,
@@ -114,7 +120,7 @@ const app = await buildServer({
   registrationsPerIpPerDay,
   trustedProxies: (process.env.TRUSTED_PROXIES ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   health: healthPort(pool, { temporalAddress: process.env.TEMPORAL_ADDRESS, rpcUrl }),
-  ports: composed.ports,
+  ports: { ...composed.ports, ...(alerts ? { alerts: alerts.port } : {}) },
   ...(emailConfig?.mode === "resend" && emailConfig.webhookSecret ? { emailWebhook: { secret: emailConfig.webhookSecret } } : {}),
   ...(composed.deployment ? { deployment: composed.deployment } : {}),
 });
@@ -138,7 +144,7 @@ const recover = () => {
 let closingPass: Promise<void> | undefined;
 const closingTimer = setInterval(() => {
   closingPass ??= composed.ports.closing!.tick()
-    .then(async (problems) => [...problems, ...await composed.privateMembers?.tick() ?? []])
+    .then(async (problems) => [...problems, ...await composed.privateMembers?.tick() ?? [], ...await composed.accountSends?.tick() ?? []])
     .then((problems) => { for (const problem of problems) app.log.warn({ problem }, "account closing"); })
     .catch((error: unknown) => app.log.error({ failure: describeError(error) }, "account closing failed"))
     .finally(() => { closingPass = undefined; });
@@ -147,6 +153,7 @@ const closingTimer = setInterval(() => {
 const watch = createWatch({ pool, chain: rpcWatchChain(client, REVIEWED_POOLS), log: (line) => app.log.warn({ line }, "watch") });
 watch.start();
 composed.exitCheck?.start();
+alerts?.worker.start();
 const stopWatch = invoicing.watch(15_000, (problem) => app.log.warn({ problem }, "invoice watch"));
 const timer = composed.payments ? setInterval(recover, 15_000) : undefined;
 let privatePass: Promise<void> | undefined;
@@ -175,6 +182,7 @@ const stop = (): Promise<void> => {
     .then(() => privacy?.close())
     .then(stopWatch)
     .then(() => watch.stop())
+    .then(() => alerts?.worker.stop())
     .then(() => composed.exitCheck?.stop())
     .then(() => exitCheckPool?.end())
     .then(() => pool.end()));

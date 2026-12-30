@@ -35,6 +35,10 @@ export async function closeAccount(db: PoolClient, emit: Emit, userId: string, o
   await db.query("DELETE FROM private_receiving_keys WHERE user_id = $1", [userId]);
   await db.query("DELETE FROM private_retired_keys WHERE user_id = $1", [userId]);
   await db.query("DELETE FROM private_pay_ins WHERE user_id = $1", [userId]);
+  // No pay link goes on asking for money on their behalf.
+  await db.query(
+    "UPDATE bill_links SET revoked_at = now() WHERE revoked_at IS NULL AND part_id IN (SELECT p.id FROM bill_parts p JOIN bill_splits s ON s.id = p.split_id WHERE s.creator = $1)",
+    [userId]);
   // Money records stay. The business is theirs no longer, and nothing new is received in their name.
   await db.query(
     "UPDATE businesses SET receiving_kind = NULL, receiving_address = NULL, receiving_binding = NULL, receiving_by = NULL WHERE receiving_by = $1", [userId]);

@@ -32,6 +32,8 @@ export interface ApprovalSheetProps extends ApprovalProps {
   /** One line under "Confirmed", only with what stays true whatever was read since. */
   done?: ReactNode;
   onBack?: () => void;
+  /** Words and a way back to the form for one that failed, in place of the usual ones. */
+  failed?: { words: string; again: () => void } | undefined;
   /** What is read from the request that was prepared and checked: the only place its figures may come from. */
   prepared?: ((operation: AssetOperation) => Prepared) | undefined;
   /** Given once what is under review no longer holds. It is then made anew; a passkey already asked for is not undone. */
@@ -70,7 +72,7 @@ function State({ kind, title, children }: { kind: "confirming" | "confirmed" | "
 const Link = ({ transaction }: { transaction: Transaction }) => (transaction.txHash ? <TxLink hash={transaction.txHash} /> : null);
 
 /** What became of what was sent, as the ledger has it. */
-function Outcome({ record, done, onClose }: { record: TrackedOperation; done: ReactNode; onClose: () => void }) {
+function Outcome({ record, done, onClose, failed }: { record: TrackedOperation; done: ReactNode; onClose: () => void; failed: ApprovalSheetProps["failed"] }) {
   const transaction = useOutcome(record);
   if (!transaction) {
     return <State kind="unknown" title="We don't know yet"><p>No answer yet about whether it was sent. Do not do it again before the balances have been checked.</p></State>;
@@ -84,6 +86,14 @@ function Outcome({ record, done, onClose }: { record: TrackedOperation; done: Re
     );
   }
   if (transaction.finality === "FAILED") {
+    if (failed) {
+      return (
+        <>
+          <State kind="failed" title={failed.words}><Link transaction={transaction} /></State>
+          <Pill kind="pri" className="approve-main" onClick={failed.again}>Try again</Pill>
+        </>
+      );
+    }
     return (
       <>
         <State kind="failed" title="Failed"><p>{TRANSACTION_DETAIL[transaction.state]}. Nothing moved.</p><Link transaction={transaction} /></State>
@@ -115,7 +125,7 @@ function Exact({ a }: { a: ApprovalState }) {
   );
 }
 
-export function ApprovalSheet({ title, intent, where, facts, prepare, onClose, onBack, prepared, remake, before, rules, children, heading, lead, done, stale, still, privately }: ApprovalSheetProps) {
+export function ApprovalSheet({ title, intent, where, facts, prepare, onClose, onBack, prepared, remake, before, rules, children, heading, lead, done, stale, still, privately, failed }: ApprovalSheetProps) {
   const a = useApproval({ title, intent, where, prepare, privately, ...(still ? { still } : {}) });
   const { operation, ready, problems, error, phase, off, online, expired } = a;
   const asking = phase.at === "review" || phase.at === "signing";
@@ -197,7 +207,7 @@ export function ApprovalSheet({ title, intent, where, facts, prepare, onClose, o
           </>
         )}
         {phase.at === "sending" && <State kind="confirming" title="Sending…"><p>{NOT_YET}</p></State>}
-        {phase.at === "sent" && <Outcome record={phase.record} done={done} onClose={onClose} />}
+        {phase.at === "sent" && <Outcome record={phase.record} done={done} onClose={onClose} failed={failed} />}
         {phase.at === "uncertain" && operation && (
           <>
             <State kind="unknown" title="We don't know yet"><p>The server did not say whether this was sent. Do not sign again.</p></State>

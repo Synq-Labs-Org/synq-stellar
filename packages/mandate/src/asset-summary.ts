@@ -4,18 +4,20 @@
  * hash and the signed bytes are the same terms. Every field is described, including fields that are off or empty.
  */
 import { formatAtoms, Refusal, USDC_STELLAR_DECIMALS } from "@sync-stellar/domain";
+import { REVIEWED_COINS } from "@sync-stellar/schemas/coins";
 import {
-  allowsAsset, decodeAssetParams, encodeAssetParams, type AssetIndex, type AssetMandateParams, type AssetPriceTerms,
+  allowsAsset, decodeAssetParams, encodeAssetParams, type AssetIndex, type AssetMode, type AssetMandateParams, type AssetPriceTerms,
   type DecodedAssetParams,
 } from "./asset-params.ts";
 
-const ASSET_NAMES: Readonly<Record<AssetIndex, string>> = { 0: "USDC", 1: "XLM" };
+/** The first coin slot (the contract's `usdc`) holds euros in a euro group. */
+const assetName = (mode: AssetMode, asset: AssetIndex): string => (asset === 1 ? "XLM" : mode === "EURC_ONLY" ? "EURC" : "USDC");
 const pct = (bps: number | bigint): string => {
   const value = typeof bps === "bigint" ? bps : BigInt(bps);
   return `${formatAtoms(value, 2)}% (${value} bps)`;
 };
-const atoms = (value: bigint, asset: AssetIndex): string =>
-  `${formatAtoms(value, USDC_STELLAR_DECIMALS)} ${ASSET_NAMES[asset]} (${value} atoms at ${USDC_STELLAR_DECIMALS} decimals)`;
+const atoms = (value: bigint, name: string): string =>
+  `${formatAtoms(value, USDC_STELLAR_DECIMALS)} ${name} (${value} atoms at ${USDC_STELLAR_DECIMALS} decimals)`;
 const plainAtoms = (value: bigint): string => `${formatAtoms(value, USDC_STELLAR_DECIMALS)} (${value} atoms)`;
 const rate = (value: bigint): string => `${formatAtoms(value, 7)} USDC per XLM (${value} at 1e7)`;
 function time(seconds: bigint): string {
@@ -69,7 +71,7 @@ function priceLines(price: AssetPriceTerms, terms: AssetMandateParams, now: bigi
 }
 
 function assetLines(terms: AssetMandateParams, asset: AssetIndex, lines: string[]): void {
-  const name = ASSET_NAMES[asset];
+  const name = assetName(terms.mode, asset);
   if (!allowsAsset(terms.mode, asset)) {
     lines.push(`${name}: not accepted in this mode; all terms for it are zero and no pool may hold it`);
     return;
@@ -78,16 +80,17 @@ function assetLines(terms: AssetMandateParams, asset: AssetIndex, lines: string[
   const pools = terms.pools.filter((p) => p.asset === asset);
   lines.push(
     `${name} terms:`,
-    `  Largest single action: ${atoms(t.maxAction, asset)}`,
-    `  Agent lifetime budget: ${atoms(t.agentBudget, asset)}`,
-    `  Agent spend limit: ${atoms(t.maxPeriodSpend, asset)} per ${duration(terms.periodSecs)} (${terms.periodSecs} seconds)`,
+    `  Largest single action: ${atoms(t.maxAction, name)}`,
+    `  Agent lifetime budget: ${atoms(t.agentBudget, name)}`,
+    `  Agent spend limit: ${atoms(t.maxPeriodSpend, name)} per ${duration(terms.periodSecs)} (${terms.periodSecs} seconds)`,
     `  Cash kept liquid after agent actions: at least ${pct(t.minLiquidBps)} of holdings plus the queued exits' part`,
-    `  Expense limit per operation: ${atoms(t.expenseMaxOp, asset)}`,
-    `  Expense limit per period: ${atoms(t.expenseMaxPeriod, asset)}`,
+    `  Expense limit per operation: ${atoms(t.expenseMaxOp, name)}`,
+    `  Expense limit per period: ${atoms(t.expenseMaxPeriod, name)}`,
     pools.length === 0
       ? `  Allowed pools (each keyed by pool and ${name}): none`
       : `  Allowed pools (${pools.length}, each keyed by pool and ${name}):`,
     ...pools.map((p) => `    - pool ${p.pool} (code ${p.wasmHash}), at most ${pct(p.maxExposureBps)} of ${name} holdings`),
+    ...(name === "EURC" && pools.length === 0 ? ["  Nothing is lent: these rules name no lending pool, so the euros stay as cash in the vault."] : []),
   );
 }
 
@@ -110,12 +113,16 @@ export function describeAssetParams(decoded: DecodedAssetParams, options: { read
     `Vault: ${p.vault}`,
     `Authority contract: ${p.authority}`,
     `Mode: ${p.mode}`,
-    p.mode === "USDC_ONLY"
+    p.mode === "EURC_ONLY"
+      ? `  Accepts euros only: the EURC coin. Accounting unit is EURC atoms (7 decimals); no price is ever read. A euro is never counted as a dollar. ${REVIEWED_COINS.EURC.issuerName} can freeze this coin.`
+      : p.mode === "USDC_ONLY"
       ? "  Accepts USDC only; accounting unit is USDC atoms (7 decimals); no price is ever read."
       : p.mode === "XLM_ONLY"
         ? "  Accepts native XLM through its SAC only; accounting unit is XLM stroops (7 decimals); no price is ever read."
         : "  Accepts USDC and XLM; accounting unit is USDC atoms (7 decimals); reads a price only for a priced one-asset deposit while it is ON below.",
-    `USDC token contract: ${p.usdc}`,
+    p.mode === "EURC_ONLY"
+      ? `EURC token contract (the contract's own field for it is named usdc): ${p.usdc}`
+      : `USDC token contract: ${p.usdc}`,
     `XLM token contract: ${p.xlm}`,
     `Members (${p.members.length}), each must approve; any other holder must also approve or wait out the 7-day outside-holder wait:`,
     ...p.members.map((m) => `  - ${m}`),

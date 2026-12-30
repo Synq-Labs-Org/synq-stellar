@@ -4,7 +4,7 @@
  */
 import { asOneAction, createChainClient, type ChainClient, type RpcPort } from "../../../packages/chain-stellar/src/index.ts";
 import { Address, nativeToScVal, scValToNative, SorobanDataBuilder, Transaction, xdr } from "../../../packages/identity/test/sdk.ts";
-import { BLEND_BACKSTOP, BLEND_FACTORY, BLEND_POOL } from "../../../plugins/blend/src/pins.ts";
+import { BLEND_BACKSTOP, BLEND_FACTORY, BLEND_ORACLE, BLEND_POOL, BLEND_RESERVES } from "../../../plugins/blend/src/pins.ts";
 
 export const UNIT = 10_000_000n;
 export interface PoolFigures {
@@ -31,12 +31,16 @@ export function withPool(client: ChainClient, ledger: () => number, pool: PoolFi
   const answer = (contract: string, fn: string, args: readonly xdr.ScVal[]): xdr.ScVal | "FAIL" | null => {
     if (contract === BLEND_FACTORY.address && fn === "is_pool") return xdr.ScVal.scvBool(true);
     if (contract === BLEND_BACKSTOP.address && fn === "pool_data") {
-      return map({ tokens: i128(1_000_000n * UNIT), blnd: i128(1_000_000n * UNIT), usdc: i128(100_000n * UNIT) });
+      return map({ tokens: i128(1_000_000n * UNIT), blnd: i128(1_000_000n * UNIT), usdc: i128(100_000n * UNIT), q4w_pct: i128(0n) });
     }
     if (fn === "balance" && args[0] && String(scValToNative(args[0])) === BLEND_POOL.address) return pool.status === null ? "FAIL" : i128(pool.cash);
+    // What the review of a listed pool asks besides: the price of each of its coins, from the price source it names.
+    if (contract === BLEND_ORACLE.address && fn === "lastprice") return map({ price: i128(UNIT), timestamp: u64(BigInt(Math.floor(Date.now() / 1000))) });
     if (contract !== BLEND_POOL.address) return null;
     if (pool.status === null) return "FAIL";
-    if (fn === "get_config") return map({ status: u32(pool.status), bstop_rate: u32(2_000_000), max_positions: u32(4), min_collateral: i128(0n), oracle: Address.fromString(BLEND_POOL.address).toScVal() });
+    if (fn === "get_config") return map({ status: u32(pool.status), bstop_rate: u32(2_000_000), max_positions: u32(4), min_collateral: i128(0n), oracle: Address.fromString(BLEND_ORACLE.address).toScVal() });
+    if (fn === "get_admin") return Address.fromString(BLEND_POOL.admin).toScVal();
+    if (fn === "get_reserve_list") return xdr.ScVal.scvVec(BLEND_RESERVES.map((r) => Address.fromString(r.address).toScVal()));
     if (fn === "get_positions") return map({ supply: xdr.ScVal.scvMap([]), collateral: xdr.ScVal.scvMap([]), liabilities: xdr.ScVal.scvMap([]) });
     if (fn !== "get_reserve") return null;
     return map({

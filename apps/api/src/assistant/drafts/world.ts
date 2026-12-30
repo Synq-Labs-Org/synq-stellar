@@ -4,8 +4,8 @@
  */
 import { stripUnseen } from "@sync-stellar/assistant/clean";
 import type { RulesContext } from "@sync-stellar/assistant/words/drafting";
-import type { AssetTermsDto, GroupAsset } from "@sync-stellar/schemas";
-import { must, Stop, type Reader, type Wired } from "../tools/kit.ts";
+import type { AssetTermsDto } from "@sync-stellar/schemas";
+import { must, Stop, type Coin, type Reader, type Wired } from "../tools/kit.ts";
 
 /** The period the rules form offers where no rules are signed. */
 const FORM_PERIOD_SECONDS = 86_400;
@@ -13,7 +13,7 @@ const FORM_PERIOD_SECONDS = 86_400;
 export type Ctx = Reader & { readonly deps: Wired };
 
 export interface GroupWorld {
-  readonly coins: readonly GroupAsset[];
+  readonly coins: readonly Coin[];
   readonly terms: AssetTermsDto | null;
   readonly periodSeconds: number;
   /** The one reviewed pool of each coin; null where there is none or more than one. */
@@ -32,11 +32,14 @@ export async function groupWorld(ctx: Ctx, userId: string, groupId: string): Pro
     must(ctx, () => service.reviewedPools(userId, groupId)),
   ]);
   if (view.mode === null) throw new Stop("NOT_SET_UP");
-  const coins: readonly GroupAsset[] = view.mode === "MIXED" ? ["USDC", "XLM"] : view.mode === "USDC_ONLY" ? ["USDC"] : ["XLM"];
-  const pools: Partial<Record<GroupAsset, string | null>> = {};
+  // Sync drafts no rules for a euro group: its words and forms are for USDC and XLM.
+  if (view.mode === "EURC_ONLY") throw new Stop("NOT_OFFERED");
+  const coins: readonly Coin[] = view.mode === "MIXED" ? ["USDC", "XLM"] : view.mode === "USDC_ONLY" ? ["USDC"] : ["XLM"];
+  const pools: Partial<Record<Coin, string | null>> = {};
   for (const coin of coins) {
     const listed = reviewed.coins.find((c) => c.asset === coin)?.pools ?? [];
-    pools[coin] = listed.length === 1 ? listed[0]!.pool : null;
+    // The first of the list, which is the long-standing pool where it lends the coin.
+    pools[coin] = listed[0]?.pool ?? null;
   }
   return { coins, terms: terms.active, periodSeconds: terms.active?.periodSeconds ?? FORM_PERIOD_SECONDS, pools };
 }

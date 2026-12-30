@@ -7,6 +7,8 @@
  *   node scripts/try/exit-own-fee-payer.ts prepare --account C.. --vault C.. --fee-payer G.. --origin <app origin> --out exit.json \
  *        redeem_in_kind <shares|all>   |   request_redeem <shares|all>   |   cancel_redeem <request_id>   |   cancel_intent <intent_id_hex>
  *        [--passkey <rule number>] [--margin-bps 50] [--give-up cash:USDC|reserved:XLM|pool:C..:USDC]...
+ *   node scripts/try/exit-own-fee-payer.ts prepare --account C.. --fee-payer G.. --origin <app origin> --out send.json \
+ *        send_eurc <G.. or C..> <atoms|all>      (euros from the account to anywhere; no vault)
  *   FEE_PAYER_SECRET=S.. node scripts/try/exit-own-fee-payer.ts submit --in exit.json --assertion assertion.json --origin <app origin>
  *
  * A second `submit` of the same file never sends again: it looks the first transaction up by its hash.
@@ -18,31 +20,35 @@ import { parseArgs } from "node:util";
 import * as coin from "../../packages/asset-groups/src/calls.ts";
 import { contractError } from "../../packages/asset-groups/src/errors.ts";
 import type { AssetGroup, GroupAsset } from "../../packages/asset-groups/src/types.ts";
-import { assertExactAuth, createChainClient, readContract, readContractIdentity, toWire, type ChainClient, type Invocation } from "../../packages/chain-stellar/src/index.ts";
-import { Refusal, TESTNET_PASSPHRASE } from "../../packages/domain/src/index.ts";
+import { assertExactAuth, createChainClient, ledgerMs, readContract, readContractIdentity, restoreFirst, toWire, type ChainClient, type Invocation } from "../../packages/chain-stellar/src/index.ts";
+import { wake } from "./wake.ts";
+import { ledgersFor, Refusal, TESTNET_PASSPHRASE } from "../../packages/domain/src/index.ts";
 import { authDigest, authPayload, readRules, verifyAssertion, withSignature, type Assertion, type ContextRule } from "../../packages/identity/src/index.ts";
 import { Account, Address, Asset, Keypair, nativeToScVal, Operation, rpc, scValToNative, Transaction, TransactionBuilder, xdr } from "../../packages/identity/test/sdk.ts";
 import { GROUP_WASM_PINS } from "../../packages/ledger/src/groups.ts";
 import { TESTNET_ASSET_GROUPS } from "../../packages/schemas/src/testnet.ts";
+import { REVIEWED_COINS } from "../../packages/schemas/src/coins.ts";
 
-/** COIN holds USDC, XLM or both; BASE is the older vault of one coin. */
+/** COIN holds USDC, XLM, EURC or XLM with USDC; BASE is the older vault of one coin. */
 export type VaultKind = "COIN" | "BASE";
+const EURC = REVIEWED_COINS.EURC.contract!;
 const EXITS = ["redeem_in_kind", "request_redeem", "cancel_redeem", "cancel_intent"] as const;
 type ExitFn = (typeof EXITS)[number];
 export const NO_MINIMUM_FLAG = "no-minimum-i-accept-whatever-the-vault-pays";
 const DEFAULT_MARGIN_BPS = 50;
 const MAX_MARGIN_BPS = 1000;
 /** About half an hour to sign and send. */
-const SIGNING_LEDGERS = 360;
+const SIGNING_SECONDS = 30 * 60;
 const REQUEST_SECONDS = 7n * 86_400n;
 /** What an account keeps back and cannot pay fees from. */
 const PAYER_KEEPS = 10_000_000n;
 
 export interface PreparedExit {
-  readonly kind: VaultKind;
+  /** EURC: no vault, a transfer of the account's own euros. */
+  readonly kind: VaultKind | "EURC";
   readonly account: string;
   readonly contract: string;
-  readonly fn: ExitFn;
+  readonly fn: ExitFn | "transfer";
   readonly args: string[];
   readonly feePayer: string;
   readonly ruleId: number;
@@ -108,8 +114,8 @@ const coinGroup = (vault: string) => ({ addresses: { vault } }) as AssetGroup;
 function legOf(text: string): coin.Leg {
   const [leg, a, b] = text.split(":");
   const asset = (name: string | undefined): GroupAsset => {
-    if (name === "USDC" || name === "XLM") return name;
-    throw new Error(`--give-up names USDC or XLM, not: ${text}`);
+    if (name === "USDC" || name === "XLM" || name === "EURC") return name;
+    throw new Error(`--give-up names USDC, EURC or XLM, not: ${text}`);
   };
   if (leg === "cash" && a && !b) return { leg: "FREE", asset: asset(a) };
   if (leg === "reserved" && a && !b) return { leg: "RESERVED", asset: asset(a) };
@@ -127,8 +133,6 @@ async function simulate(client: ChainClient, source: string, call: Invocation) {
     // The names are the coin vault's; the older vault numbers its errors otherwise.
     throw new Error(`the vault refuses this call${name && !/#3\d\d\)/.test(found.error) ? ` (${name})` : ""}: ${found.error}`);
   }
-  // Nothing here restores an archived entry.
-  if (rpc.Api.isSimulationRestore(found)) throw new Error("an archived ledger entry must be restored before this call; nothing was prepared");
   if (!found.result) throw new Error("the node gave no result for the simulation");
   return { auth: found.result.auth ?? [], value: scValToNative(found.result.retval) as unknown, ledger: found.latestLedger };
 }
@@ -175,9 +179,54 @@ export interface PrepareInput {
   giveUp?: readonly string[];
 }
 
+/** The exact entry the passkey must sign for `call`, and what is shown with it. Shared by every kind of call. */
+async function sealed(client: ChainClient, input: { account: string; feePayer: string }, call: Invocation, rules: readonly ContextRule[], rule: ReturnType<typeof pickRule>, shown: string[]) {
+  // Asked again with the final numbers, so that what is signed is what was just shown to work.
+  const final = await simulate(client, input.feePayer, call);
+  assertExactAuth(final.auth, [{ address: input.account, invocation: toWire(call) }], input.feePayer);
+  const expiration = final.ledger + ledgersFor(SIGNING_SECONDS, await ledgerMs(client));
+  const unsigned = withSignature(final.auth[0]!, expiration, xdr.ScVal.scvVoid());
+  const credentialId = credentialOf(rule.keyData);
+  const others = rules.filter((r) => r.ownerShaped && r.id !== rule.id);
+  shown.push(`passkey:    rule ${rule.id} (${rule.name}), credential ${credentialId.slice(0, 12)}...${others.length ? `; also ${others.map((r) => `rule ${r.id} (${r.name})`).join(", ")}, chosen with --passkey` : ""}`);
+  shown.push(`sign by:    about 30 minutes from now (ledger ${expiration})`);
+  return {
+    account: input.account, contract: call.contract, args: call.args.map((a) => a.toXdr("base64")), feePayer: input.feePayer,
+    ruleId: rule.id, verifier: rule.verifier, credentialId, publicKey: rule.keyData.subarray(0, 65).toString("hex"),
+    unsignedEntry: unsigned.toXdr("base64"), signatureExpirationLedger: expiration,
+    challenge: authDigest(unsigned, [rule.id], TESTNET_PASSPHRASE).toString("base64url"), shown,
+  };
+}
+
+/** Euros from the member's own account to an address they give: the token's own `transfer`. Sends nothing. */
+async function prepareSend(client: ChainClient, input: PrepareInput): Promise<PreparedExit> {
+  const [to, wanted] = input.values;
+  if (!to || !/^[GC][A-Z2-7]{55}$/.test(to)) throw new Error("send_eurc takes a G or C address, then the atoms or all");
+  Address.fromString(to);
+  if (to === input.account) throw new Error("that is the account itself");
+  if (await payerBalance(client, input.feePayer) <= PAYER_KEEPS) {
+    throw new Error(`the fee payer ${input.feePayer} has 1 XLM or less, which it must keep; it cannot pay a fee`);
+  }
+  const held = await number(client, EURC, "balance", [address(input.account)]);
+  const atoms = wanted === "all" ? held : whole(wanted, "atoms, or all");
+  if (atoms <= 0n || atoms > held) throw new Error(`cannot send ${atoms} atoms: the account holds ${held} (${amount(held)} EURC)`);
+  const rules = await readRules(client, input.account, 0, true);
+  const rule = pickRule(rules, input.passkey);
+  const shown = [
+    `coin:       EURC, contract ${EURC}`,
+    `from:       ${input.account}`,
+    `to:         ${to} (no memo goes with it; a transfer cannot be taken back)`,
+    `amount:     ${amount(atoms)} EURC (${atoms} atoms) of ${amount(held)} held`,
+    `paid by:    ${input.feePayer} pays the network fee; no sponsor and no Sync server is used`,
+  ];
+  const call: Invocation = { contract: EURC, fn: "transfer", args: [address(input.account), address(to), i128(atoms)], sub: [] };
+  return { kind: "EURC", fn: "transfer", ...await sealed(client, input, call, rules, rule, shown) };
+}
+
 /** Records what the member must sign for this call, after reading what it would do. Sends nothing. */
 export async function prepareExit(client: ChainClient, input: PrepareInput): Promise<PreparedExit> {
   testnetOnly(client);
+  if (input.fn === "send_eurc") return prepareSend(client, input);
   const fn = EXITS.find((f) => f === input.fn);
   if (!fn) throw new Error(`expected ${EXITS.join(", ")}`);
   const marginBps = input.marginBps ?? DEFAULT_MARGIN_BPS;
@@ -198,8 +247,10 @@ export async function prepareExit(client: ChainClient, input: PrepareInput): Pro
   const rules = await readRules(client, me, 0, true);
   const rule = pickRule(rules, input.passkey);
 
+  // A euro vault keeps its euros where the contract says "usdc", so the coin is named by its address.
+  const first = kind === "COIN" && ((await readContract(client, vault, "config")).value as { usdc?: unknown } | null)?.usdc === EURC ? "EURC" : "USDC";
   const shown: string[] = [
-    `vault:      ${vault} (${kind === "COIN" ? "holds USDC, XLM or both" : "older one-coin vault"})`,
+    `vault:      ${vault} (${kind !== "COIN" ? "older one-coin vault" : first === "EURC" ? "holds EURC (euros); the contract calls its slot usdc" : "holds USDC, XLM or both"})`,
     `call:       ${fn}`,
     `account:    ${me} (anything paid goes here)`,
     `paid by:    ${input.feePayer} pays the network fee; no sponsor and no Sync server is used`,
@@ -255,7 +306,7 @@ export async function prepareExit(client: ChainClient, input: PrepareInput): Pro
     if (kind === "COIN") {
       const paid = probe.value;
       if (!Array.isArray(paid) || paid.length !== 2 || paid.some((n) => typeof n !== "bigint")) throw new Error("the simulation did not say what would be paid");
-      mins = leasts([{ name: "USDC", expected: paid[0] as bigint }, { name: "XLM", expected: paid[1] as bigint }]);
+      mins = leasts([{ name: first, expected: paid[0] as bigint }, { name: "XLM", expected: paid[1] as bigint }]);
     } else {
       const base = (probe.value as { base?: unknown } | null)?.base;
       if (typeof base !== "bigint") throw new Error("the simulation did not say what would be paid");
@@ -284,7 +335,7 @@ export async function prepareExit(client: ChainClient, input: PrepareInput): Pro
       if (input.noMinimum) return null;
       throw new Error(`what these shares are worth could not be read, so no least amount can be set; redeem_in_kind may still work, or add --${NO_MINIMUM_FLAG} (${error instanceof Error ? error.message : "no answer"})`);
     });
-    const names = kind === "COIN" ? ["USDC", "XLM"] : [await coinNames()];
+    const names = kind === "COIN" ? [first, "XLM"] : [await coinNames()];
     const mins = leasts(names.map((name, i) => ({ name, expected: expected?.[i] ?? null })));
     const opId = randomBytes(32).toString("hex");
     call = kind === "COIN"
@@ -309,21 +360,7 @@ export async function prepareExit(client: ChainClient, input: PrepareInput): Pro
     call = baseCall(fn, [member, xdr.ScVal.scvBytes(Buffer.from(id, "hex"))]);
   }
 
-  // Asked again with the final numbers, so that what is signed is what was just shown to work.
-  const final = await simulate(client, input.feePayer, call);
-  assertExactAuth(final.auth, [{ address: me, invocation: toWire(call) }], input.feePayer);
-  const expiration = final.ledger + SIGNING_LEDGERS;
-  const unsigned = withSignature(final.auth[0]!, expiration, xdr.ScVal.scvVoid());
-  const credentialId = credentialOf(rule.keyData);
-  const others = rules.filter((r) => r.ownerShaped && r.id !== rule.id);
-  shown.push(`passkey:    rule ${rule.id} (${rule.name}), credential ${credentialId.slice(0, 12)}...${others.length ? `; also ${others.map((r) => `rule ${r.id} (${r.name})`).join(", ")}, chosen with --passkey` : ""}`);
-  shown.push(`sign by:    about 30 minutes from now (ledger ${expiration})`);
-  return {
-    kind, account: me, contract: vault, fn, args: call.args.map((a) => a.toXdr("base64")), feePayer: input.feePayer,
-    ruleId: rule.id, verifier: rule.verifier, credentialId, publicKey: rule.keyData.subarray(0, 65).toString("hex"),
-    unsignedEntry: unsigned.toXdr("base64"), signatureExpirationLedger: expiration,
-    challenge: authDigest(unsigned, [rule.id], TESTNET_PASSPHRASE).toString("base64url"), shown,
-  };
+  return { kind, fn, ...await sealed(client, input, call, rules, rule, shown) };
 }
 
 /** Run in the browser console on a page of the app's own site: a passkey signs for no other. */
@@ -340,7 +377,9 @@ export const consoleSnippet = (prepared: PreparedExit, rpId: string) => `(async 
 function signedCall(prepared: PreparedExit) {
   const changed = () => new Error("the file does not match what was prepared for signing (the call was changed); prepare again. Nothing was sent.");
   try {
-    if (!EXITS.includes(prepared.fn)) throw changed();
+    const sends = prepared.kind === "EURC";
+    // A transfer is taken only of the reviewed euro contract, and only as a send.
+    if (sends ? prepared.fn !== "transfer" || prepared.contract !== EURC : !EXITS.includes(prepared.fn as ExitFn)) throw changed();
     const args = prepared.args.map((a) => xdr.ScVal.fromXdr(a, "base64"));
     const unsigned = xdr.SorobanAuthorizationEntry.fromXdr(prepared.unsignedEntry, "base64");
     assertExactAuth([unsigned], [{ address: prepared.account, invocation: toWire({ contract: prepared.contract, fn: prepared.fn, args }) }], prepared.feePayer);
@@ -380,7 +419,7 @@ export async function submitExit(client: ChainClient, prepared: PreparedExit, as
   if (earlier) return reconcile(client, prepared, earlier, options);
   if (feePayer.publicKey() !== prepared.feePayer) throw new Error("this fee payer is not the one the call was prepared for");
   const { args, unsigned } = signedCall(prepared);
-  if (await vaultKind(client, prepared.contract) !== prepared.kind) throw new Error("the vault does not run the code this was prepared for; prepare again. Nothing was sent.");
+  if (prepared.kind !== "EURC" && await vaultKind(client, prepared.contract) !== prepared.kind) throw new Error("the vault does not run the code this was prepared for; prepare again. Nothing was sent.");
   const server = await client.rpc();
   if ((await server.getLatestLedger()).sequence >= prepared.signatureExpirationLedger) {
     throw new Error("the time to send this signature has passed; prepare and sign again. Nothing was sent.");
@@ -397,13 +436,22 @@ export async function submitExit(client: ChainClient, prepared: PreparedExit, as
   const signed = withSignature(unsigned, prepared.signatureExpirationLedger,
     authPayload(prepared.verifier, { credentialId: prepared.credentialId, publicKey }, [prepared.ruleId], verified));
   const balance = await payerBalance(client, feePayer.publicKey());
-  const account = await server.getAccount(feePayer.publicKey());
-  const built = new TransactionBuilder(account, { fee: "1000", networkPassphrase: TESTNET_PASSPHRASE })
-    .addOperation(Operation.invokeContractFunction({ contract: prepared.contract, function: prepared.fn, args, auth: [signed] })).setTimeout(120).build();
-  const simulation = await server.simulateTransaction(built, undefined, "enforce");
-  if (rpc.Api.isSimulationError(simulation)) throw new Error(`refused before sending: ${simulation.error}`);
-  if (rpc.Api.isSimulationRestore(simulation)) throw new Error("refused before sending: an archived entry must be restored first");
-  const tx: Transaction = rpc.assembleTransaction(built, simulation).build();
+  const check = async () => {
+    const account = await server.getAccount(feePayer.publicKey());
+    const built = new TransactionBuilder(account, { fee: "1000", networkPassphrase: TESTNET_PASSPHRASE })
+      .addOperation(Operation.invokeContractFunction({ contract: prepared.contract, function: prepared.fn, args, auth: [signed] })).setTimeout(120).build();
+    const simulation = await server.simulateTransaction(built, undefined, "enforce");
+    if (rpc.Api.isSimulationError(simulation)) throw new Error(`refused before sending: ${simulation.error}`);
+    return { built, simulation, asleep: await restoreFirst(server, simulation) };
+  };
+  let found = await check();
+  // Usually the call restores what it needs itself. If it cannot, the restore goes first and needs no further signature.
+  if (found.asleep.length) {
+    await wake(client, feePayer, found.asleep, balance - PAYER_KEEPS, options.log, options.intervalMs);
+    found = await check();
+    if (found.asleep.length) throw new Error("refused before sending: entries are still archived after restoring them. Nothing of the exit was sent.");
+  }
+  const tx: Transaction = rpc.assembleTransaction(found.built, found.simulation).build();
   if (balance < BigInt(tx.fee) + PAYER_KEEPS) {
     throw new Error(`the fee payer has ${amount(balance)} XLM; it needs the fee, at most ${amount(BigInt(tx.fee))} XLM, and 1 XLM it must keep. Nothing was sent.`);
   }
@@ -475,7 +523,7 @@ async function main() {
     freeOutput(out);
     const margin = values["margin-bps"];
     const prepared = await prepareExit(client, {
-      account: need("account"), vault: need("vault"), fn, values: rest, feePayer: need("fee-payer"),
+      account: need("account"), vault: fn === "send_eurc" ? "" : need("vault"), fn, values: rest, feePayer: need("fee-payer"),
       ...(typeof values.passkey === "string" ? { passkey: values.passkey } : {}),
       ...(typeof margin === "string" ? { marginBps: Number(whole(margin, "margin in basis points")) } : {}),
       noMinimum: values[NO_MINIMUM_FLAG] === true,

@@ -1,23 +1,28 @@
-/** Words and whole-atom sums for groups that hold USDC, XLM or both. No floats: every figure is rounded down. */
+/** Words and whole-atom sums for groups that hold USDC, XLM, both, or euros (EURC). No floats: every figure is rounded down. */
 import { formatAtoms, grouped, parseDecimal, USDC_DECIMALS } from "./amount.ts";
 
-export type Mode = "USDC_ONLY" | "XLM_ONLY" | "MIXED";
-export type Coin = "USDC" | "XLM";
-/** The vault's order: 0 is USDC, 1 is XLM. */
+export type Mode = "USDC_ONLY" | "XLM_ONLY" | "MIXED" | "EURC_ONLY";
+export type Coin = "USDC" | "XLM" | "EURC";
+/** The two coins of a two-coin group, in the vault's order. */
 export const COINS: readonly Coin[] = ["USDC", "XLM"];
+/** A vault has two coin slots: 0 holds the group's first coin (USDC, or EURC in a euro group), 1 holds XLM. */
+export const slotOf = (coin: Coin): 0 | 1 => (coin === "XLM" ? 1 : 0);
+export const coinAt = (mode: Mode, slot: number): Coin => (slot === 1 ? "XLM" : mode === "EURC_ONLY" ? "EURC" : "USDC");
 export type Pair = [bigint, bigint];
 
-export const MODES: readonly Mode[] = ["USDC_ONLY", "XLM_ONLY", "MIXED"];
-export const MODE_NAME: Record<Mode, string> = { USDC_ONLY: "USDC only", XLM_ONLY: "XLM only", MIXED: "USDC and XLM" };
+/** The choices a new group is offered on screen. A euro group is not among them until its screen is approved. */
+export const MODES: readonly Mode[] = ["USDC_ONLY", "XLM_ONLY", "MIXED", "EURC_ONLY"];
+export const MODE_NAME: Record<Mode, string> = { USDC_ONLY: "USDC only", XLM_ONLY: "XLM only", MIXED: "USDC and XLM", EURC_ONLY: "EURC only (euros)" };
 export const MODE_MEANING: Record<Mode, string> = {
   USDC_ONLY: "The group takes and holds USDC. XLM cannot be added. Everyone's share is counted in USDC.",
   XLM_ONLY: "The group takes and holds XLM. USDC cannot be added. The value of your share in dollars moves with the price of XLM.",
   MIXED: "The group holds both. Your share is a part of everything in it, not the coins you put in. Nothing is converted for you. Bring both when you start. Later, adding the other one alone needs a price, is limited, is off unless the group turns it on, and is for testing only.",
+  EURC_ONLY: "The group takes and holds euros (EURC). No other coin can be added. Everyone's share is counted in EURC. Circle issues EURC. It can freeze it, but not take it back.",
 };
 export const FIXED_CHOICE = "You cannot change this later. To hold something else, start another group.";
 export const NO_CONVERSION = "Nothing is converted. What you add stays as that coin in the group.";
-export const accepts = (mode: Mode, coin: Coin): boolean => mode === "MIXED" || mode === `${coin}_ONLY`;
-export const coinsOf = (mode: Mode): readonly Coin[] => COINS.filter((c) => accepts(mode, c));
+export const coinsOf = (mode: Mode): readonly Coin[] => (mode === "MIXED" ? COINS : [mode === "XLM_ONLY" ? "XLM" : coinAt(mode, 0)]);
+export const accepts = (mode: Mode, coin: Coin): boolean => coinsOf(mode).includes(coin);
 
 export const coinAmount = (atoms: string | bigint, coin: Coin): string => `${grouped(atoms)} ${coin}`;
 export const shareCount = (shares: string | bigint): string => grouped(shares);

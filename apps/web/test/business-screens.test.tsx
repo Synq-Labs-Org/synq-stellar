@@ -359,6 +359,8 @@ describe("creating and issuing an invoice", () => {
     await approveIssue();
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/issue"))).toBe(true));
     expect((get.mock.calls[0]![0].publicKey as { allowCredentials?: unknown[] }).allowCredentials).toEqual([]);
+    // The page moves to the invoice once the answer is in; wait for it here, or it lands in the next test.
+    await waitFor(() => expect(location.hash).toBe(`#/invoices/${INVOICE}`));
   });
 
   it("sends nothing when the passkey prompt is cancelled", async () => {

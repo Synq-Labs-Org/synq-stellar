@@ -25,7 +25,7 @@ export const CARD_TITLES = {
   OPTIONS: ["What the group could do with its USDC", "What the group could do with its XLM"],
   DRAFT: ["Rules from your chat", "A payment for you to check", "A request for you to check", "Adding money for you to check", "Swapping"],
   LOOK_BACK: ["If some had been kept in cash", "How bad it got"],
-  POOL: ["Blend lending pool, test money", "Aquarius swap pool, test money", "A pool Sync has no record of"],
+  POOL: ["Blend lending pool, test money", "Aquarius swap pool, test money", "A pool Sync has no record of", "Second Blend lending pool, test money", "Sync's own test pool, test money"],
   COIN: ["About XLM", "About USDC"],
   UNKNOWN_COIN: ["A coin Sync has no record of"],
   MOOD: ["The market's mood"],

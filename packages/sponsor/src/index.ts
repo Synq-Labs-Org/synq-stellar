@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Address, StrKey, xdr } from "@stellar/stellar-sdk";
 import {
   createPipeline, credentialsOf, decodeAuth, EstimateUnavailable,
-  type ChainClient, type EnvelopeSigner, type ExecutionRecord, type ExecutionStore, type ExpectedAuth, type Invocation, type PipelineDeps, type Reservation, type WireInvocation,
-} from "@sync-stellar/chain-stellar";
+  type ChainClient, type EnvelopeSigner, type ExecutionRecord, type ExecutionStore, type ExpectedAuth, type Invocation, type PipelineDeps, type Reservation, type WireInvocation, type ActionRequest } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
 
 export interface AllowedCall {
@@ -18,6 +17,10 @@ export interface Quota { readonly maxStroops: bigint; readonly maxOperations: nu
 export interface SponsorPolicy {
   readonly allow: readonly AllowedCall[];
   readonly maxFeeStroops: bigint;
+  /** For ways out and safety calls: see `ActionRequest.restoreFeeStroops`. */
+  readonly restoreFeeStroops?: bigint;
+  /** See `ActionRequest.memberRestores`. */
+  readonly memberRestores?: boolean;
   readonly perSession: Quota;
   readonly perAccount: Quota;
   readonly global: Quota;
@@ -39,6 +42,8 @@ export interface SponsorRequest {
   /** Authorization entries already signed by their owners. The sponsor never signs one. */
   readonly auth: readonly string[];
   readonly groupId?: string;
+  /** A member's payment that restores entries for them: see `ActionRequest.wake`. */
+  readonly wake?: ActionRequest["wake"];
 }
 
 export interface SponsorDeps {
@@ -164,6 +169,8 @@ export function createSponsor(deps: SponsorDeps) {
         auth,
         presignedAuth: request.auth,
         maxFeeStroops: policy.maxFeeStroops,
+        ...(policy.restoreFeeStroops === undefined ? {} : { restoreFeeStroops: policy.restoreFeeStroops }),
+        ...(request.wake ? { wake: request.wake } : policy.memberRestores ? { memberRestores: true } : {}),
         ...(request.groupId ? { groupId: request.groupId } : {}),
       }).catch((error: unknown) => {
         // The row is left resumable: the same request key may be sent again. The caller is still told a code.

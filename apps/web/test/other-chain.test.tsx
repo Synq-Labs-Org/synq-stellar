@@ -39,7 +39,9 @@ const OFFER = { sourceDomain: 26, sourceName: "Arc testnet", sourceToken: "0x360
 
 const d = descriptorOf({ assetId: USDC.id, amountAtoms: "50000000" });
 const offered = checkoutOf(d, { arrivals: OFFER });
-const soon = Math.floor(Date.now() / 1000) + 3600;
+// The made-up invoice has fixed dates, so the clock stands inside them.
+const NOW = Date.parse("2026-12-23T10:00:00.000Z");
+const soon = NOW / 1000 + 3600;
 const made = (over: object = {}) => quoteAndBurn({ payee: d.recipient.address, claimId: offered.reference, atoms: 50_000_000n, recovery: GUEST, expiresAt: soon, ...over });
 const statusOf = (state: ArrivalStatus["state"], over: Partial<ArrivalStatus> = {}): ArrivalStatus => ({
   id: ARRIVAL_ID, kind: "INVOICE", state, claimId: offered.reference, amountAtoms: "50000000", minReceivedAtoms: "50000000",
@@ -64,8 +66,8 @@ async function review() {
   await click("See what it would do");
 }
 
-beforeEach(() => { sessionStorage.clear(); forgetCheckoutToken(); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); forgetCheckoutToken(); location.hash = ""; });
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); sessionStorage.clear(); forgetCheckoutToken(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); sessionStorage.clear(); forgetCheckoutToken(); location.hash = ""; });
 
 describe("paying from another chain", () => {
   it("is not shown at all where the server offers none", async () => {

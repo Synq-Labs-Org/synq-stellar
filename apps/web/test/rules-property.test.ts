@@ -114,7 +114,7 @@ function unsaid(before: AssetParams, after: AssetParams): string[] {
 }
 
 const lowest = (...of: bigint[]) => of.reduce((a, b) => (a < b ? a : b));
-const COIN = { USDC_ONLY: [0], XLM_ONLY: [1], MIXED: [0, 1] } as const;
+const COIN = { USDC_ONLY: [0], XLM_ONLY: [1], MIXED: [0, 1], EURC_ONLY: [0] } as const;
 /**
  * What the agent may do, in numbers that only ever grow with more power. Written from the contract, not from the card:
  * a limit for a period starts again when the period is over, so a stretch of time can hold two full ones close together.

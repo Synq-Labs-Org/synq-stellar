@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["common", "mandate", "authority", "group-vault", "deposit-receiver", "arrival-receiver", "venue-defindex", "venue-spectra", "venue-soroswap", "account-factory", "payment-router", "asset-common", "asset-mandate", "asset-authority", "asset-vault", "asset-swap", "tests"]
+members = ["common", "mandate", "authority", "group-vault", "deposit-receiver", "arrival-receiver", "venue-defindex", "venue-spectra", "venue-soroswap", "account-factory", "payment-router", "asset-common", "asset-mandate", "asset-authority", "asset-vault", "asset-swap", "goal-vault", "test-oracle", "tests"]
 
 [workspace.package]
 version = "0.1.0"

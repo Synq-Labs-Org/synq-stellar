@@ -34,8 +34,22 @@ function useResult(executionId: string | null, known: Transaction | null): Trans
   return (executionId ? latest.current : null) ?? known;
 }
 
+/**
+ * A send whose answer was lost has no record to follow here. The server is asked what it holds for that very
+ * operation, which is a read and sends nothing. Until it has one, nothing changes: no guess from balances or time.
+ */
+function useFound(operation: TrackedOperation): void {
+  const lost = operation.executionId === null;
+  const read = useResource(`operation:${lost ? operation.operationId : ""}`, async (signal) =>
+    (lost ? api("operationExecution", { params: { id: operation.operationId }, signal }) : null), lost ? 5000 : undefined);
+  useEffect(() => {
+    if (lost && read.data) track({ ...operation, executionId: read.data.executionId, transaction: read.data.transaction });
+  }, [lost, read.data]);
+}
+
 /** What became of a signed operation. Null: no answer yet about whether it was sent. It signs and sends nothing. */
 export function useOutcome(operation: TrackedOperation): Transaction | null {
+  useFound(operation);
   const transaction = useResult(operation.executionId, operation.transaction);
   // Kept, so that a later action is not warned about one that has ended.
   useEffect(() => {

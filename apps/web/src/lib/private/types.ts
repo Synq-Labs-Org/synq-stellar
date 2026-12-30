@@ -70,6 +70,8 @@ export interface Flight {
   merge: boolean;
   /** How often it has been handed to the server. */
   tries: number;
+  /** The transaction, once the server has named it. */
+  txHash?: string | undefined;
 }
 
 /**
@@ -107,6 +109,10 @@ export interface ActionRecord {
   personId?: string;
   memo?: string;
   notice?: boolean;
+  /** pay: the private request this pays. */
+  partId?: string | undefined;
+  /** pay: what opens the note made for the payee, kept for a proof of this one payment. */
+  paid?: SentOpening | undefined;
   /** takeOut, exitNote */
   to?: string;
   /** putIn: the note to come, and the signed request */
@@ -148,7 +154,10 @@ export interface ActionRecord {
   before?: string;
 }
 
-export interface SentEntry { type: "SENT" | "TOOK_OUT" | "SWAPPED" | "GROUP_IN" | "GROUP_OUT" | "LENT" | "LENT_BACK"; asset: AssetId; amount: string; at: number; id: string; personId?: string | undefined; to?: string | undefined; groupId?: string | undefined }
+/** The note made for the payee: enough to find and prove that one note, and nothing else. */
+export interface SentOpening { owner: string; rho: string; leaf: string; txHash: string | null }
+
+export interface SentEntry { type: "SENT" | "TOOK_OUT" | "SWAPPED" | "GROUP_IN" | "GROUP_OUT" | "LENT" | "LENT_BACK"; asset: AssetId; amount: string; at: number; id: string; personId?: string | undefined; to?: string | undefined; groupId?: string | undefined; paid?: SentOpening | undefined }
 
 export interface Balance { asset: AssetId; symbol: "XLM" | "TEST_DOLLAR"; available: bigint | null; pending: bigint | null }
 

@@ -131,9 +131,14 @@ export interface ArrivalStoreOptions {
    * nothing is claimed or credited on a guess. A person's arrival is always payable.
    */
   readonly invoiceStatus?: (arrival: ArrivalRow, now: number) => Promise<ArrivalClaimStatus>;
+  /**
+   * Whether the vault can still take a group arrival, or already has. Without it every group question is refused. Where
+   * it says no, the money is given back.
+   */
+  readonly groupStatus?: (arrival: ArrivalRow) => Promise<ArrivalClaimStatus>;
 }
 
-export function createArrivalStore({ pool, networkId, invoiceStatus }: ArrivalStoreOptions) {
+export function createArrivalStore({ pool, networkId, invoiceStatus, groupStatus }: ArrivalStoreOptions) {
   const arrivals = async (db: Queryable, where: string, values: unknown[]) =>
     (await db.query<Row>(`${ARRIVAL} WHERE network_id = $1 AND ${where}`, [networkId, ...values])).rows.map(toArrival);
   const byId = async (id: string): Promise<ArrivalRow | null> => (await arrivals(pool, "id = $2", [id]))[0] ?? null;
@@ -204,6 +209,10 @@ export function createArrivalStore({ pool, networkId, invoiceStatus }: ArrivalSt
     async claimStatus(intent: ArrivalIntent, now: number): Promise<ArrivalClaimStatus> {
       if (intent.kind === "PERSONAL") return { claimable: true };
       const arrival = await byId(intent.id);
+      if (intent.kind === "GROUP") {
+        if (!groupStatus || !arrival) throw new Refusal("CAPABILITY_UNAVAILABLE", { capability: "funding.group" });
+        return groupStatus(arrival);
+      }
       if (!invoiceStatus || !arrival) throw new Refusal("CAPABILITY_UNAVAILABLE", { capability: "invoices" });
       return invoiceStatus(arrival, now);
     },
@@ -319,9 +328,9 @@ export function createArrivalStore({ pool, networkId, invoiceStatus }: ArrivalSt
         : ["user_id = $3 ORDER BY created_at DESC", [of]] as const;
       return (await arrivals(pool, `claim_ref = $2 AND ${where} LIMIT 1`, [claimRef, ...values]))[0] ?? null;
     },
-    /** A member's own personal arrivals whose calls were given out, newest first. */
+    /** A member's own arrivals whose calls were given out, into their account or a group, newest first. */
     async issuedPersonal(userId: string): Promise<ArrivalRow[]> {
-      return arrivals(pool, "user_id = $2 AND kind = 'PERSONAL' AND burn_issued_at IS NOT NULL ORDER BY burn_issued_at DESC, created_at DESC LIMIT 20", [userId]);
+      return arrivals(pool, "user_id = $2 AND kind IN ('PERSONAL','GROUP') AND burn_issued_at IS NOT NULL ORDER BY burn_issued_at DESC, created_at DESC LIMIT 20", [userId]);
     },
     /** Whether another arrival holds this invoice's receiver now. For an early answer only: `holdReceiver` decides. */
     async receiverHeld(claimId: string, now: number): Promise<boolean> {

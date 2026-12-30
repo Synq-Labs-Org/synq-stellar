@@ -1,5 +1,6 @@
 /** USDC arriving from another chain for a person or an invoice (docs/BRIDGE_ARRIVALS.md). Browser-safe. */
 import { z } from "zod";
+import { assetOperationSchema } from "./asset-groups.ts";
 import { atomsSchema, hex32Schema } from "./common.ts";
 import type { RouteDef } from "./routes.ts";
 
@@ -78,13 +79,26 @@ export const arrivalBurnSchema = z.object({
 });
 export type ArrivalBurn = z.infer<typeof arrivalBurnSchema>;
 
+/**
+ * USDC from another chain into a one-coin group. No address is named: the server makes the receiver, and what cannot
+ * join goes to the member's own account. `operation` is what the passkey signs, and null once it is registered.
+ */
+export const groupArrivalRequestSchema = z.strictObject({ sourceDomain, sourceToken, amountAtoms: positive, minSharesAtoms: positive });
+export type GroupArrivalRequest = z.infer<typeof groupArrivalRequestSchema>;
+export const groupArrivalSchema = z.object({
+  id: hex32Schema, groupId: z.string(), receiver: account, expiresAt: z.number().int().positive(), operation: assetOperationSchema.nullable(),
+});
+export type GroupArrival = z.infer<typeof groupArrivalSchema>;
+
 export const ARRIVAL_STATES = [
   "READY", "AWAITING_SOURCE", "BRIDGING", "AWAITING_ATTESTATION", "DESTINATION_PENDING", "CREDITED", "RECOVERY_NEEDED", "RECOVERED",
   "PAID_WITHOUT_CREDIT", "SOURCE_REJECTED",
 ] as const;
 
 export const arrivalStatusSchema = z.object({
-  id: hex32Schema, kind: z.enum(["PERSONAL", "INVOICE"]), state: z.enum(ARRIVAL_STATES), claimId: hex32Schema,
+  id: hex32Schema, kind: z.enum(["PERSONAL", "INVOICE", "GROUP"]), state: z.enum(ARRIVAL_STATES), claimId: hex32Schema,
+  /** The chain it comes from, by Circle's number. */
+  sourceDomain: z.number().int().nonnegative().optional(),
   amountAtoms: atomsSchema, minReceivedAtoms: atomsSchema, recipient, payee: recipient, recovery: account,
   expiresAt: z.number().int().positive().nullable(),
   sources: z.array(z.object({
@@ -135,6 +149,7 @@ export const arrivalRoutes = {
   // The calls are given out once. A stored copy would be handed back without proving the destination again.
   arrivalBurn: { ...mine, method: "POST", path: "/v1/bridge-arrivals/:id/burn", summary: "The source chain calls, once, after the destination is proven again", body: z.strictObject({}), response: arrivalBurnSchema, replay: false },
   arrivalSource: { ...mine, method: "POST", path: "/v1/bridge-arrivals/:id/source", summary: "The source transaction; followed and recovered even with the pair off", body: z.strictObject({ txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }), response: z.object({ ok: z.literal(true) }) },
+  groupArrival: { method: "POST", path: "/v1/groups/:id/chain-deposits", summary: "Prepare USDC from another chain joining this group: the receiver, and the call to sign", auth: "session", group: true, notFound: "GROUP_NOT_FOUND", params: z.strictObject({ id: z.string().min(1).max(64) }), body: groupArrivalRequestSchema, response: groupArrivalSchema, replay: "rerun" },
   arrival: { ...mine, method: "GET", path: "/v1/bridge-arrivals/:id", summary: "Where the money is", response: arrivalStatusSchema },
   myArrivals: { method: "GET", path: "/v1/bridge-arrivals", summary: "What may be sent from another chain now, and the member's own transfers", auth: "session", personal: true, response: myArrivalsSchema },
   latestArrival: { method: "POST", path: "/v1/bridge-arrivals/latest", summary: "The member's own latest transfer for a checkout", auth: "session", personal: true, body: latestArrivalRequestSchema, response: latestArrivalSchema, replay: "rerun" },

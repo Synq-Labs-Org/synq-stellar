@@ -1,0 +1,2 @@
+{ "name": "@sync-stellar/goals", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./terms": "./src/terms.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*", "@sync-stellar/ledger": "workspace:*", "@sync-stellar/registry": "workspace:*", "@sync-stellar/schemas": "workspace:*", "pg": "8.18.0" } }

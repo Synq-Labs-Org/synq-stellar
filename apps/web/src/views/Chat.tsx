@@ -6,7 +6,8 @@ import { coinsOf, MODE_NAME, type Mode } from "../lib/asset-groups.ts";
 import { useGroupMode } from "../lib/group-look.ts";
 import { InvitedNames } from "../lib/invited.ts";
 import { dateTime, shortTime } from "../lib/network.ts";
-import { chatLines, describeEvent, messageText } from "../lib/events.ts";
+import { chatLines, describeEvent, eventAction, messageText } from "../lib/events.ts";
+import { GoalCard } from "./goals/GoalCard.tsx";
 import { isErased, isNotice } from "../lib/leaving.ts";
 import type { StreamState } from "../lib/stream.ts";
 import type { Names } from "../types.ts";
@@ -15,6 +16,7 @@ import { CoinMark } from "../ui/Coin.tsx";
 import { Avatar } from "../ui/icons.tsx";
 import { isMoneyEvent, MoneyCard } from "../ui/MoneyCard.tsx";
 import { Differ } from "./assistant/Differ.tsx";
+import { useBills } from "./split/Bills.tsx";
 import { useSync } from "./assistant/useSync.tsx";
 import { Bubble } from "./leaving/Bubble.tsx";
 import { chatWords, dropChatWords } from "./private/chat-words.ts";
@@ -58,11 +60,13 @@ export function Chat({ groupId, events, names, me, colours, onPosted, panel = fa
     },
   });
   const wishes = useContext(WishesOn);
+  // No bills until it is known who is here.
+  const bills = useBills({ place: colours ? { groupId } : null, me, revision: String(events.length), people: [...colours?.keys() ?? []].filter((id) => id !== me).map((id) => ({ userId: id, name: names(id) })) });
   const [marksGrown, setMarksGrown] = useState("");
   useEffect(() => {
     if (!panel) end.current?.scrollIntoView?.({ block: "end" });
     else if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [events.length, outbox.length, panel, sync?.grown, sync?.onlyMe, marksGrown]);
+  }, [events.length, outbox.length, bills.count, panel, sync?.grown, sync?.onlyMe, marksGrown]);
   // A reader at the newest message stays there when the room for messages changes, as when a row appears above them.
   useEffect(() => {
     const element = list.current;
@@ -80,12 +84,15 @@ export function Chat({ groupId, events, names, me, colours, onPosted, panel = fa
       {/* Everything below is rendered as text. No message content is ever parsed as markup or turned into a link. */}
       <div className="chat-log" role="log" aria-label="Group messages" hidden={sync?.onlyMe}>
       <ol ref={list} className="messages" tabIndex={panel ? 0 : undefined} inert={quiet}>
-        {events.length === 0 && <li className="empty">{stream === "live" ? "No messages yet. Say what the group should aim for."
+        {events.length === 0 && bills.count === 0 && <li className="empty">{stream === "live" ? "No messages yet. Say what the group should aim for."
           : stream === "connecting" ? "Reading the messages…" : "The messages cannot be read right now."}</li>}
         {/* A transaction's earlier states would read as its state now: only the last is shown. */}
-        {chatLines(events).map((event) => {
+        {bills.weave(chatLines(events), (event) => event.seq, (event) => {
           // Who left or was removed reads as a line of the group's, not as somebody's message.
           const text = isNotice(event) ? null : messageText(event);
+          if (event.kind === "TX_STATE" && eventAction(event) === "GOAL_CREATE") {
+            return <GoalCard key={event.seq} groupId={groupId} event={event} names={names} me={me} fallback={<li className="system"><span>{describeEvent(event, names)}</span></li>} />;
+          }
           if (isMoneyEvent(event)) return <MoneyCard key={event.seq} event={event} names={names} />;
           if (mode && startedGroup(event)) return <Started key={event.seq} mode={mode} who={event.actor === me ? "You" : names(event.actor)} />;
           return text === null ? (
@@ -110,6 +117,7 @@ export function Chat({ groupId, events, names, me, colours, onPosted, panel = fa
         })}
         {invited.length > 0 && <li className="invited"><span>Invited <bdi>{listed(invited)}</bdi>. Waiting for them to accept.</span></li>}
         <Unsent outbox={outbox} onRetry={(message) => void send(message)} />
+        {bills.starts}
         {wishes && <Differ key={groupId} groupId={groupId} events={events} stream={stream} onGrown={setMarksGrown} />}
         {sync?.tail}
       </ol>

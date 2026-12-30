@@ -1,0 +1,31 @@
+.safety-orb { position: relative; align-self: center; }
+.safety-orb p { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; text-align: center; text-shadow: 0 1px 14px #000; line-height: 1.15; }
+.safety-orb strong { font-size: 32px; font-weight: 450; letter-spacing: -.045em; }
+.safety-orb small { color: var(--muted); }
+.safety-line { text-align: center; overflow-wrap: anywhere; }
+/* A sheet is narrow however wide the window is: the name keeps to itself and the value takes the rest. */
+.safety-facts .facts > div { grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; }
+.safety-facts .facts dd { text-align: right; overflow-wrap: anywhere; }
+.money-sheet button.safety-later { align-self: center; min-height: 44px; padding: 0 16px; border: 0; box-shadow: none; background: none; color: var(--muted); text-decoration: underline; }
+.safety-icon { display: block; margin: 0 auto; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--edge); }
+.safety-heading { margin: 0; font-size: 20px; font-weight: 500; }
+/* The two steps in Safari, with the marks of the drawing: the first is the one to do now. */
+.safety-steps { margin: 0; padding: 0; list-style: none; }
+.safety-steps li { position: relative; display: flex; align-items: flex-start; gap: 14px; padding: 10px 0; }
+.safety-steps li + li::before { content: ""; position: absolute; left: 11px; top: -10px; width: 2px; height: 18px; background: #30323a; }
+.safety-steps i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px #4a4d56; }
+.safety-steps li:first-child i { box-shadow: inset 0 0 0 2px #fff; }
+.safety-steps li:first-child i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px rgb(255 255 255 / 0.35); }
+.safety-steps li:not(:first-child) { color: #9a9da6; }
+.safety-steps small { display: block; color: var(--muted); }
+.safety-page { display: flex; flex-direction: column; gap: 16px; width: min(560px, 100%); margin: 0 auto; }
+.safety-kinds { margin: 0; padding: 0; list-style: none; }
+.safety-kinds li { border-top: 1px solid var(--line); }
+.safety-kinds label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; }
+.safety-kinds small { display: block; color: var(--muted); }
+.safety-kinds input { appearance: none; position: relative; flex-shrink: 0; width: 44px; height: 26px; margin: 0; border: 0; border-radius: 13px; background: #33363f; transition: background .2s; }
+.safety-kinds input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #c9ccd6; transition: transform .2s; }
+.safety-kinds input:checked { background: #fff; }
+.safety-kinds input:checked::after { transform: translateX(18px); background: #000; }
+.safety-foot { display: flex; flex-direction: column; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { .safety-kinds input, .safety-kinds input::after { transition: none; } }

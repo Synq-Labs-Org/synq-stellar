@@ -27,6 +27,8 @@ export function composePayments(deps: {
   const requests = createRequests({ pool, client, payments: () => payments, enabled: deps.options.flags.requests });
   const log = deps.log ?? ((line: string) => console.warn(line));
   const also: PaymentHooks[] = [];
+  /** Passes of services that have no say over a payment. */
+  const passes: PaymentHooks["tick"][] = [];
   /** Nothing but invoices attaches a hook. Without one, a payment made for an invoice may not go anywhere new. */
   const invoicing = () => also.length > 0;
   /** Every one is asked before an approval and before a send; any may refuse. */
@@ -79,9 +81,10 @@ export function composePayments(deps: {
     problems.push(...await payments.sweepActivations());
     problems.push(...await walletSends.tick());
     for (const hook of also) problems.push(...await hook.tick().catch(() => ["hook: UNAVAILABLE"]));
+    for (const pass of passes) problems.push(...await pass().catch(() => ["pass: UNAVAILABLE"]));
     return problems;
   }
 
-  return { payments, requests, walletSends, tick, attach: (hooks: PaymentHooks): void => void also.push(hooks) };
+  return { payments, requests, walletSends, tick, attach: (hooks: PaymentHooks): void => void also.push(hooks), attachPass: (pass: PaymentHooks["tick"]): void => void passes.push(pass) };
 }
 export type PaymentServices = ReturnType<typeof composePayments>;

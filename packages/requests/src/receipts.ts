@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { announcing, appendCard, areContacts, lock, lockPair, notFound, requireId, requireUser } from "@sync-stellar/conversation";
 import { formatAtoms, parseAtoms, Refusal } from "@sync-stellar/domain";
-import { ASSETS } from "@sync-stellar/registry";
+import { ASSETS, EURC } from "@sync-stellar/registry";
 import type { Pool } from "pg";
 import { z } from "zod";
 import type { ConfirmedEffect } from "./ports.ts";
@@ -200,7 +200,8 @@ const cell = (value: string): string => {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 const amount = (assetId: string, atoms: string): [string, string] => {
-  const asset = ASSETS.find((a) => a.id === assetId);
+  // EURC is not among the coins payments route, and a member may still have sent it.
+  const asset = [...ASSETS, EURC].find((a) => a.id === assetId);
   return asset ? [formatAtoms(BigInt(atoms), asset.decimals), asset.symbol] : [`${atoms} atoms`, assetId];
 };
 export const CSV_HEADER = "confirmed_at,direction,amount,asset,fee,fee_asset,with_username,your_address,paid_to_address,transaction,ledger,receipt_id";

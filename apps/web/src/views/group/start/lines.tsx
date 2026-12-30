@@ -9,6 +9,7 @@ import { isolated } from "./faces.tsx";
 import { inDays } from "../decisions-tab/plain.ts";
 import type { CodeCheck, KnownPool } from "./pools.ts";
 import { ruleLines, shortAddress, type Shown } from "./words.ts";
+import { reviewedPools } from "../../../lib/asset-groups-terms.ts";
 
 export function RuleList({ shown }: { shown: Shown }) {
   return (
@@ -67,15 +68,17 @@ function PoolNote({ address, known, check, onAgain, signing, otherHash = false }
   address: string; known: KnownPool | undefined; check: CodeCheck; onAgain: () => void; signing: boolean; otherHash?: boolean;
 }) {
   const [whole, setWhole] = useState(false);
+  const listed = reviewedPools().find((p) => p.pool === address);
   return (
     <li>
-      <strong>{known?.name ?? "Lending pool"}</strong>
+      <strong>{known?.name ?? listed?.name ?? "Lending pool"}</strong>
       <button type="button" className="start-address" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? address : shortAddress(address)}</button>
       {otherHash ? <p className="start-amber" role="status">The code hash in these rules is not the code Sync reviewed, so it cannot be {signing ? "signed" : "proposed"}.</p>
         : check === "other" ? <p className="start-amber" role="status">This pool does not run the code Sync reviewed, so it cannot be {signing ? "signed" : "proposed"}.</p>
           : check === "unread" ? <><p className="start-amber" role="status">{signing ? NOT_KNOWN : "The pool's code could not be checked."}</p><button type="button" className="start-quiet" onClick={onAgain}>Check again</button></>
             : check === "reading" ? <small role="status">Checking its code…</small>
               : <small>{signing ? "It runs the code Sync reviewed." : known ? "From Sync's list" : "An address you added"}</small>}
+      {listed?.warnings?.map((line) => <p key={line} className="start-amber">{line}</p>)}
     </li>
   );
 }

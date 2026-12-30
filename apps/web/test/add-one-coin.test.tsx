@@ -3,6 +3,8 @@
 import { createHash } from "node:crypto";
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ApiFailure } from "../src/lib/api.ts";
+import { assetRefusal } from "../src/lib/asset-groups-words.ts";
 import { atLeast } from "../src/lib/asset-groups.ts";
 import { bytes, treeOf } from "./asset-groups-fixtures.ts";
 import { firstParams } from "./asset-groups-terms-fixtures.ts";
@@ -87,5 +89,34 @@ describe("one coin alone without a price", () => {
     await click("Approve with passkey");
     expect(await screen.findByText(/The group holds XLM now, so USDC cannot be added on its own\./)).toBeTruthy();
     expect(passkey).not.toHaveBeenCalled();
+  });
+});
+
+describe("both coins while the group's money is lent out", () => {
+  it("is said before anything can be approved", async () => {
+    holding(() => "50000000");
+    on("GET", /\/deposit-preview/, () => json({ error: { code: "REQUEST_INVALID", field: "BOTH_WHILE_LENT", requestId: "r1" } }, 400));
+    page("add");
+    await user().type(await screen.findByLabelText("USDC, at most"), "5");
+    expect(await screen.findByText("Some of this group's money is lent out, so both coins can't be added together just now. Nothing was sent.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(true);
+    expect(posted(/deposits$/)).toEqual([]);
+  });
+
+  it("never shows a member the network's own name for a refusal", () => {
+    expect(assetRefusal(new ApiFailure("REQUEST_INVALID", 400, "r1", "SIMULATION_FAILED"))).toBe("The network would not take this request, so nothing was sent. Go back and try again.");
+  });
+});
+
+describe("an amount typed before the group's figures are read", () => {
+  it("fills in the other coin once they are there", async () => {
+    let answer: () => void = () => {};
+    const read = new Promise<void>((resolve) => { answer = resolve; });
+    on("GET", /\/balances$/, async () => { await read; return json(balances()); });
+    page("add");
+    await user().type(await screen.findByLabelText("USDC, at most"), "5");
+    expect((screen.getByLabelText("XLM, at most") as HTMLInputElement).value).toBe("");
+    answer();
+    await waitFor(() => expect((screen.getByLabelText("XLM, at most") as HTMLInputElement).value).not.toBe(""));
   });
 });

@@ -2,7 +2,7 @@
 import type { SwapsPort } from "./swaps/port.ts";
 import type { WalletSendPort } from "./wallet-send/port.ts";
 import { Refusal } from "@sync-stellar/domain";
-import type { EmailSignInPort, LoginMethodsPort, WalletSignInPort, AccountPort, AgentPort, GroupPort, DeploymentPort, FundingPort, IdentityPort, MarketPort, RecurringPort, SponsorPort, StrategyPort, VaultPort, WalletPort, PaymentPort, InvoicePort, RequestPort, Ports } from "./ports.ts";
+import type { EmailSignInPort, LoginMethodsPort, WalletSignInPort, AccountPort, AgentPort, GroupPort, DeploymentPort, FundingPort, IdentityPort, MarketPort, RecurringPort, SponsorPort, StrategyPort, VaultPort, WalletPort, PaymentPort, InvoicePort, RequestPort, Ports, SplitPort } from "./ports.ts";
 
 const unavailable = (capability: string) => async (): Promise<never> => {
   throw new Refusal("CAPABILITY_UNAVAILABLE", { capability });
@@ -50,6 +50,12 @@ export const unavailablePayments: PaymentPort = {
 export const unavailableInvoices: InvoicePort = {
   service: () => { throw new Refusal("CAPABILITY_UNAVAILABLE", { capability: "invoices" }); },
   capabilities: async () => ["invoices", "checkout.guest"].map((capability) => ({ capability, status: "NOT_RUN" as const })),
+};
+export const unavailableSplits: SplitPort = {
+  bills: () => { throw new Refusal("CAPABILITY_UNAVAILABLE", { capability: "requests" }); },
+  links: () => { throw new Refusal("CAPABILITY_UNAVAILABLE", { capability: "requests" }); },
+  strong: unavailable("requests"),
+  pool: () => null,
 };
 export const unavailableRequests: RequestPort = {
   create: unavailable("requests"), list: unavailable("requests"), get: unavailable("requests"), pay: unavailable("requests"),

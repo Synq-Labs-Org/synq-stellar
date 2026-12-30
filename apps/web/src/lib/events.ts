@@ -39,6 +39,8 @@ const REFUSED_WHY: Record<string, string> = Object.fromEntries(([
   ["the rules do not allow that pool", "POOL_NOT_ALLOWED", "TOO_MANY_POOLS"],
   ["the pool is not the one this app knows", "POOL_WASM_MISMATCH", "POOL_NOT_PINNED"],
   ["the pool is not taking new money", "POOL_NOT_OPEN"],
+  ["the pool did not pass its check, so nothing new goes in", "POOL_FAILED_REVIEW"],
+  ["the agent has made all its moves for today", "DAILY_MOVE_LIMIT"],
   ["the rules do not allow borrowing", "BORROW_NOT_PERMITTED"],
   ["the same move was already used", "NONCE_USED"],
   ["the amount was not valid", "INVALID_AMOUNT", "BAD_AMOUNT", "OVERFLOW"],
@@ -212,6 +214,13 @@ export const WORDS: Record<string, readonly [done: string, notYet: string, kind:
   MANDATE_ACTIVATE: ["Rules came into force", "Putting rules into force", "decisions"],
   PAUSE: ["The group was paused", "Pausing the group", "decisions"],
   AGENT_REVOKE: ["The agent was stopped", "Stopping the agent", "decisions"],
+  GOAL_CREATE: ["A goal was started", "Starting a goal", "money"],
+  GOAL_GIVE: ["Money was put into a goal", "Putting money into a goal", "money"],
+  GOAL_GIVE_FROM_VAULT: ["A vault share was put into a goal", "Putting a vault share into a goal", "money"],
+  GOAL_TAKE_BACK: ["Money was taken back from a goal", "Taking money back from a goal", "money"],
+  GOAL_CANCEL: ["A goal was cancelled", "Cancelling a goal", "money"],
+  GOAL_PAY: ["A goal was paid", "Paying a goal", "money"],
+  GOAL_SEND_BACK: ["Money from a goal was sent back", "Sending money from a goal back", "money"],
 };
 
 /** The same, said of the member whose signed operation it was: "<name> added money", "<name> is adding money". */
@@ -230,6 +239,11 @@ export const BY_MEMBER: Record<string, readonly [did: string, doing: string]> = 
   MANDATE_APPROVAL: ["signed the rules", "is signing the rules"],
   PAUSE: ["paused the group", "is pausing the group"],
   AGENT_REVOKE: ["stopped the agent", "is stopping the agent"],
+  GOAL_CREATE: ["started a goal", "is starting a goal"],
+  GOAL_GIVE: ["put money into a goal", "is putting money into a goal"],
+  GOAL_GIVE_FROM_VAULT: ["said yes with their vault share", "is saying yes with their vault share"],
+  GOAL_TAKE_BACK: ["took money back from a goal", "is taking money back from a goal"],
+  GOAL_CANCEL: ["cancelled a goal", "is cancelling a goal"],
 };
 
 /** What a transaction was, as a title. An action not listed here is not named. */
@@ -241,6 +255,8 @@ const ACTION: Record<string, string> = {
   REDEMPTION_PAY: "Withdrawal payment", REDEMPTION_CANCEL: "Expired withdrawal release", REDEMPTION_UNWIND: "Freeing money for a withdrawal",
   REDEMPTION_RELEASE: "Release of spare set-aside money",
   ASSET_UNWIND: "Freeing money for a withdrawal", ASSET_PAY_OUT: "Payment to a former member", ASSET_AGENT: "Agent move", DCA_SLOT: "Recurring buy",
+  GOAL_CREATE: "New goal", GOAL_GIVE: "Goal money", GOAL_GIVE_FROM_VAULT: "Vault share for a goal", GOAL_TAKE_BACK: "Taking goal money back",
+  GOAL_CANCEL: "Goal cancellation", GOAL_PAY: "Goal payment", GOAL_SEND_BACK: "Goal money sent back",
   CCTP_MINT: "Money arriving from another chain", RECEIVER_FINALIZE: "Deposit from another chain", RECEIVER_RECOVER: "Return of a deposit from another chain",
 };
 export const actionName = (action: unknown): string => (typeof action === "string" && Object.hasOwn(ACTION, action) ? ACTION[action]! : "Transaction");

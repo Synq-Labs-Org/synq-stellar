@@ -11,8 +11,9 @@ import { shortTime } from "../lib/network.ts";
 import { normalizeUsername, usernameProblem } from "../lib/names.ts";
 import { useOnline } from "../lib/online.ts";
 import { plain } from "../lib/plain.ts";
-import { money, type AssetCode } from "../lib/payments.ts";
+import { ASSET_CODES, money, type AssetCode, type HeldAsset } from "../lib/payments.ts";
 import { startPayment } from "../lib/startPayment.ts";
+import type { AskedSend } from "../lib/accountSend.ts";
 import type { PeopleLive } from "../lib/usePeople.ts";
 import { Failure, Notice, Pill } from "../ui/components.tsx";
 import { Icon } from "../ui/icons.tsx";
@@ -22,6 +23,7 @@ import { ExampleNotice } from "../ui/PayParts.tsx";
 import { FillNote, Missing, NamedPerson, Wrote } from "../ui/Filled.tsx";
 import "../styles/wallet.css";
 import { PayChoice } from "./private/PayChoice.tsx";
+import { EuroSend } from "./asset-groups/EuroSend.tsx";
 
 const WRONG_ADDRESS = "Testnet only. Check every character: money sent to a wrong address does not come back.";
 const NOT_A_CONTACT = "You can pay a contact by name. Add this person under People first, or ask them for their address.";
@@ -44,12 +46,14 @@ export function Send({ people, toUser }: { people: PeopleLive; toUser: string | 
 function SendForm({ draftRef, people, toUser }: { draftRef: string | null; people: PeopleLive; toUser: string | null }) {
   const contacts = people.data?.contacts ?? [];
   const [typed, setTyped] = useState("");
-  const [asset, setAsset] = useState<AssetCode>("USDC");
+  const [asset, setAsset] = useState<HeldAsset>("USDC");
   const [amount, setAmount] = useState("");
   const [fee, setFee] = useState<AssetCode | null>(null);
   const [limit, setLimit] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ field: "to" | "amount" | "limit"; text: string } | null>(null);
   const [step, setStep] = useState<"amount" | "who">("amount");
+  /** A euro transfer on its way to being signed. It takes no fee choice, so it has its own last step. */
+  const [euro, setEuro] = useState<{ asked: AskedSend; to: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // Each step takes the keyboard when it arrives.
   useEffect(() => { heading.current?.focus(); }, [step]);
@@ -58,8 +62,24 @@ function SendForm({ draftRef, people, toUser }: { draftRef: string | null; peopl
   const online = useOnline();
   const balances = useResource("balances", (signal) => api("myBalances", { signal }), 15000);
   const off = balances.error instanceof ApiFailure && balances.error.code === "CAPABILITY_UNAVAILABLE";
+  // Someone who holds one coin only starts on it. Only the first reading does this, and never over a choice made
+  // here or a coin a card wrote.
+  const started = useRef(false);
+  const readings = balances.data?.account?.balances;
+  useEffect(() => {
+    if (started.current || !readings) return;
+    started.current = true;
+    const held = readings.filter((b) => b.atoms !== "0");
+    if (!draftRef && held.length === 1) setAsset(held[0]!.asset);
+  }, [readings, draftRef]);
   const has = balances.data?.account?.balances?.find((b) => b.asset === asset)?.atoms;
-  const feeMode = fee ?? asset;
+  // Euros leave by the coin's own transfer, which needs no payments on the server: then only the account is read.
+  const eurosOnly = off && asset === "EURC";
+  const feeMode: AssetCode = fee ?? (asset === "EURC" ? "USDC" : asset);
+  /** Offered to someone who holds euros, and while what they hold cannot be read. */
+  const holdsEuros = balances.data?.account?.balances === null
+    || !!balances.data?.account?.balances?.some((b) => b.asset === "EURC" && b.atoms !== "0");
+  const codes: readonly HeldAsset[] = holdsEuros || asset === "EURC" ? [...ASSET_CODES, "EURC"] : ASSET_CODES;
 
   /** A contact as the list and the summary name it. */
   const label = (c: (typeof contacts)[number]): string => `${plain(c.displayName)}${c.username ? ` (@${c.username})` : ""}`;
@@ -131,6 +151,16 @@ function SendForm({ draftRef, people, toUser }: { draftRef: string | null; peopl
         }
         to = { personId: person.userId };
       } else to = chosen;
+      if (asset === "EURC") {
+        const account = balances.data?.account?.address ?? (await api("account")).smartAccount;
+        if (!account) return setProblem({ field: "to", text: "Your account could not be read just now, so nothing was built. Try again." });
+        const contact = "personId" in to ? contacts.find((c) => c.userId === (to as { personId: string }).personId) : undefined;
+        setEuro({
+          asked: { account, amountAtoms: atoms, payee: "personId" in to ? { type: "PERSON", personId: to.personId } : { type: "ADDRESS", address: to.address } },
+          to: contact ? label(contact) : "address" in to ? "a Stellar address" : "username" in chosen ? `@${chosen.username}` : "your contact",
+        });
+        return;
+      }
       const payee = "personId" in to ? { type: "PERSON" as const, personId: to.personId } : { type: "ADDRESS" as const, address: to.address };
       // The review says so when who or how much is still what a card filled in.
       const stillFilled = amountStands || (!!filled?.person && "personId" in to && to.personId === filled.person.userId);
@@ -155,9 +185,20 @@ function SendForm({ draftRef, people, toUser }: { draftRef: string | null; peopl
       <Failure error={balances.error} what="Your balances" />
       <Failure error={action.error} what="The payment" />
       {!online && <Notice tone="warn">You are offline. Nothing can be sent until the connection is back.</Notice>}
-      {action.busy && <p className="muted" role="status">Getting the fee…</p>}
+      {action.busy && <p className="muted" role="status">{asset === "EURC" ? "Checking…" : "Getting the fee…"}</p>}
     </>
   );
+
+  if (euro) {
+    return (
+      <div className="wallet-page narrow send-flow">
+        <div className="send-orb" aria-hidden="true"><Orb look="silver" size={120} spin live /></div>
+        <h1>Send euros</h1>
+        {!online && <Notice tone="warn">You are offline. Nothing can be sent until the connection is back.</Notice>}
+        <EuroSend asked={euro.asked} to={euro.to} onBack={() => setEuro(null)} />
+      </div>
+    );
+  }
 
   return (
     <div className="wallet-page narrow send-flow">
@@ -167,10 +208,15 @@ function SendForm({ draftRef, people, toUser }: { draftRef: string | null; peopl
       <h1 ref={heading} tabIndex={-1}>{step === "amount" ? "How much?" : "To who?"}</h1>
       <ExampleNotice />
       <FillNote note={note} />
-      {off ? <Notice tone="warn"><strong>Sending is unavailable.</strong> This server does not have personal payments yet.</Notice> : step === "amount" ? (
+      {off && !eurosOnly ? (
+        <>
+          <Notice tone="warn"><strong>Sending is unavailable.</strong> This server does not have personal payments yet.</Notice>
+          <Pill kind="sur" onClick={() => { started.current = true; setAsset("EURC"); }}>Send euros (EURC) instead</Pill>
+        </>
+      ) : step === "amount" ? (
         <form className="send-step" onSubmit={next} noValidate>
           {named && !filled && <p className="muted">To <bdi>{label(named)}</bdi></p>}
-          {named && !filled && <PayChoice userId={named.userId} />}
+          {named && !filled && asset !== "EURC" && <PayChoice userId={named.userId} />}
           {named && filled?.draft.person.filled && <NamedPerson person={named} words={filled.draft.person.words} lastPaidAt={filled.draft.person.lastPaidAt}
             onOther={() => { touched(); setOther(true); }} />}
           {noPerson && <Missing sentence={noPerson} />}
@@ -180,11 +226,11 @@ function SendForm({ draftRef, people, toUser }: { draftRef: string | null; peopl
           {filled?.draft.amount.filled && amountStands && <Wrote words={filled.draft.amount.words}
             {...(filled.draft.amount.readAt ? { more: `All of your ${asset} when this was read, ${shortTime(filled.draft.amount.readAt)}` } : {})} />}
           {filled && !filled.draft.amount.filled && <Missing sentence={filled.draft.amount.sentence} />}
-          <AssetChoice legend="Coin" name="asset" value={asset} onChange={(a) => {
+          <AssetChoice legend="Coin" name="asset" value={asset} codes={codes} onChange={(a) => {
             touched();
             // A filled amount was written in the filled coin and no other.
             if (amountStands && a !== asset) setAmount("");
-            setAsset(a); setFee(null); setLimit(null); setProblem(null);
+            started.current = true; setAsset(a); setFee(null); setLimit(null); setProblem(null);
           }} />
           {filled?.draft.coin.filled && asset === filled.coin && <Wrote words={filled.draft.coin.words} />}
           {filled && !filled.draft.coin.filled && <Missing sentence={filled.draft.coin.sentence} />}
@@ -195,7 +241,7 @@ function SendForm({ draftRef, people, toUser }: { draftRef: string | null; peopl
         </form>
       ) : (
         <div className="send-step">
-          <p className="muted">{money({ asset, atoms: (amountOf(amount) as { atoms: string }).atoms })}. You see the exact fee before you approve.</p>
+          <p className="muted">{money({ asset, atoms: (amountOf(amount) as { atoms: string }).atoms })}. {asset === "EURC" ? "Sync pays the network fee." : "You see the exact fee before you approve."}</p>
           {noPerson && <Missing sentence={noPerson} />}
           {contacts.length > 0 && (
             <ul className="send-people" aria-label="Contacts">
@@ -214,13 +260,17 @@ function SendForm({ draftRef, people, toUser }: { draftRef: string | null; peopl
             <button type="submit" disabled={action.busy || !online}>Next</button>
           </form>
           {problem?.field === "to" && <p className="bad" role="alert">{problem.text}</p>}
-          <details className="send-fee">
-            <summary>Network fee</summary>
-            <AssetChoice legend="Pay the network fee in" name="fee" value={feeMode} onChange={(a) => { touched(); setFee(a); setLimit(null); }} />
-            <AmountField label="Most you will pay in fees" hint={`In ${feeMode}.`} value={limit ?? FEE_LIMIT[feeMode]}
-              invalid={problem?.field === "limit"} onChange={(v) => { touched(); setLimit(v); setProblem(null); }} />
-          </details>
-          {problem?.field === "limit" && <p className="bad" role="alert">{problem.text}</p>}
+          {asset !== "EURC" && (
+            <>
+              <details className="send-fee">
+                <summary>Network fee</summary>
+                <AssetChoice legend="Pay the network fee in" name="fee" value={feeMode} onChange={(a) => { touched(); setFee(a); setLimit(null); }} />
+                <AmountField label="Most you will pay in fees" hint={`In ${feeMode}.`} value={limit ?? FEE_LIMIT[feeMode]}
+                  invalid={problem?.field === "limit"} onChange={(v) => { touched(); setLimit(v); setProblem(null); }} />
+              </details>
+              {problem?.field === "limit" && <p className="bad" role="alert">{problem.text}</p>}
+            </>
+          )}
           {said}
         </div>
       )}

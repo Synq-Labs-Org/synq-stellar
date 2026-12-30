@@ -10,13 +10,17 @@ import { Failure, Notice } from "../../ui/components.tsx";
 import { ExampleNotice } from "../../ui/PayParts.tsx";
 import { RoundAction, RoundActions } from "../../ui/RoundActions.tsx";
 import { AddMoney } from "../asset-groups/AddMoney.tsx";
+import { GoalsSection } from "../goals/GoalsSection.tsx";
 import { SignedHere } from "../asset-groups/Approval.tsx";
 import { Leave } from "../asset-groups/Leave.tsx";
 import type { AssetPageProps } from "../asset-groups/Page.tsx";
 import { AssetFailure } from "../asset-groups/parts.tsx";
 import { useSignedTerms } from "../asset-groups/RulesWords.tsx";
 import { Value } from "../asset-groups/Value.tsx";
+import { euroHeld, euroRows } from "../asset-groups/euro-money.ts";
+import { EuroPeople, EuroTop } from "../asset-groups/EuroMoney.tsx";
 import { AssetWithdrawals } from "../asset-groups/Withdrawals.tsx";
+import { GroupChainChoice, GroupChainSheet } from "../from-chain/GroupChainSheet.tsx";
 import { Funding } from "../Funding.tsx";
 import { usePrivateMember } from "../private/moves/GroupData.tsx";
 import { GroupRouteOnSheet } from "../private/moves/GroupRoute.tsx";
@@ -29,19 +33,22 @@ import { useGroupReads } from "./reads.tsx";
 import "./money-tab.css";
 
 export function MoneyTab() {
-  const { groupId, tab, me, name, members, names, asset, revision, stream, detail } = useGroupPage();
+  const { groupId, tab, me, name, members, names, asset, revision, stream, detail, people } = useGroupPage();
+  const goals = tab === "funding" ? null : <GoalsSection groupId={groupId} members={members} me={me} names={names} people={people} vaultMode={asset.group ? asset.group.mode as Mode : null} />;
   if (asset.group) {
     return (
       <>
         {stream === "reconnecting" && <Notice tone="warn">Live updates are interrupted. What you see may be out of date.</Notice>}
         <Failure error={detail.error} what="Group" />
         <MoneyAsset groupId={groupId} group={asset.group} part={tab === "funding" ? "add" : "money"} name={name} people={members} me={me} names={names} onSetUp={asset.reload} />
+        {goals}
       </>
     );
   }
   return (
     <OldSection>
       {tab === "funding" ? <Funding groupId={groupId} me={me} /> : <Vault groupId={groupId} revision={revision("SHARES_CREDITED", "REDEEM_STATE", "TX_STATE")} />}
+      {goals}
     </OldSection>
   );
 }
@@ -58,7 +65,7 @@ const fit = (figure: string) => ({ "--chars": figure.length }) as CSSProperties;
 const BEHIND_MS = 2_000;
 
 /** The money of a group that holds coins. */
-export function MoneyAsset({ groupId, group, part, people, me }: AssetPageProps & { part: "money" | "add" }) {
+export function MoneyAsset({ groupId, group, name, part, people, me }: AssetPageProps & { part: "money" | "add" }) {
   const mode = group.mode as Mode;
   const coins = coinsOf(mode);
   const { balances, terms, holders, withdrawals, reload } = useGroupReads();
@@ -97,12 +104,15 @@ export function MoneyAsset({ groupId, group, part, people, me }: AssetPageProps 
   const myPart = data && mine !== null ? (BigInt(data.totalShares) === 0n ? "0%" : partOf(mine, BigInt(data.totalShares))) : reading ? "…" : "Not known";
   const paused = !!terms.data?.active?.paused || !group.newDepositsEnabled;
   const list = withdrawals.data?.withdrawals ?? [];
+  const euro = mode === "EURC_ONLY";
+  const takeOut = () => { location.hash = hidden ? privately("out") : `#/g/${groupId}/vault?leave`; };
 
   return (
     <div className="money-page">
       <h2 className="sr-only">Money</h2>
       <ExampleNotice />
-      <OrbSlot size="large">
+      {euro && <EuroTop held={data ? euroHeld(data) : null} reading={reading} closed={paused} addHref={`#/g/${groupId}/funding`} onTakeOut={takeOut} />}
+      {!euro && <><OrbSlot size="large">
         <div className="money-orb">
           {coins.map((coin, i) => (
             <p key={coin} className={i ? "money-second" : "money-first"} style={fit(figure(coin))}>
@@ -114,27 +124,30 @@ export function MoneyAsset({ groupId, group, part, people, me }: AssetPageProps 
       <div className="money-actions" data-closed={paused ? "" : undefined}>
         <RoundActions>
           <RoundAction icon="plus" label="Add money" first href={hidden ? privately("add") : `#/g/${groupId}/funding`} />
-          <RoundAction icon="up" label="Take out" onClick={() => { location.hash = hidden ? privately("out") : `#/g/${groupId}/vault?leave`; }} />
+          <RoundAction icon="up" label="Take out" onClick={takeOut} />
         </RoundActions>
-      </div>
+      </div></>}
       <AssetFailure error={balances.error} what="Balances" />
       {balances.loading && !balances.data && <p className="money-note" role="status">Reading the group's money…</p>}
       {behind && <p className="money-note" role="status">Updating the figures…</p>}
       <AssetFailure error={withdrawals.error} what="Withdrawals" />
       <AssetWithdrawals where={where} list={list} balances={data} now={now} onChanged={reload} />
-      <section className="money-yours">
+      {euro && <EuroPeople rows={euroRows(people, me, data, behind ? null : holders.data ?? null)} reading={reading || holders.loading} />}
+      {!euro && <><section className="money-yours">
         <h2 className="sr-only">Your share</h2>
         <strong>{myPart}</strong>
         <p>
           <span>{hidden ? "Yours · private part" : "Yours"}</span>
-          <small>{data ? `Leaving now: about ${coins.map((c) => coinAmount(c === "USDC" ? data.me.claim.usdcAtoms : data.me.claim.xlmAtoms, c)).join(" and ")}` : reading ? "…" : "What leaving would pay is not known."}</small>
+          <small>{data ? `Leaving now: about ${coins.map((c) => coinAmount(c === "XLM" ? data.me.claim.xlmAtoms : data.me.claim.usdcAtoms, c)).join(" and ")}` : reading ? "…" : "What leaving would pay is not known."}</small>
         </p>
       </section>
       {(data || behind) && <WhereItIs coins={coins} balances={data} now={now} />}
-      {data && <div className="asset-value"><Value balances={data} readAt={data.readAt} terms={signed.params} now={now} /></div>}
+      {data && <div className="asset-value"><Value balances={data} readAt={data.readAt} terms={signed.params} now={now} /></div>}</>}
       <SignedHere groupId={groupId} />
-      {!hidden && part === "add" && !leaving && <AddMoney where={where} balances={data} terms={terms.data} now={now} onClose={close}
-        top={<GroupRouteOnSheet groupId={groupId} mixed={mode !== "XLM_ONLY"} />} />}
+      {!hidden && part === "add" && !leaving && (hash.endsWith("?chain") && mode === "USDC_ONLY"
+        ? <GroupChainSheet groupId={groupId} name={name} group={group} member={member} rules={terms.data?.active ?? null} now={now} onClose={close} />
+        : <AddMoney where={where} name={name} balances={data} terms={terms.data} now={now} onClose={close}
+          top={<><GroupRouteOnSheet groupId={groupId} mixed={mode !== "XLM_ONLY"} />{mode === "USDC_ONLY" && <GroupChainChoice groupId={groupId} member={member} />}</>} />)}
       {!hidden && leaving && <Leave where={where} balances={data} holders={behind ? null : holders.data} onClose={close} />}
     </div>
   );

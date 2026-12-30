@@ -10,3 +10,5 @@ export * from "./swap.ts";
 export * from "./sync.ts";
 export * from "./wasm.ts";
 export * from "./xdr.ts";
+export * from "./proof.ts";
+export * from "./requests.ts";

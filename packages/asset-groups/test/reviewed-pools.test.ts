@@ -2,7 +2,7 @@
 import { Address } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { createChainClient, type RpcPort } from "../../chain-stellar/src/index.ts";
-import { BLEND_POOL, CIRCLE_USDC, XLM } from "../../../plugins/blend/src/index.ts";
+import { BLEND_POOL, CIRCLE_USDC, OWN_POOL, SECOND_POOL, XLM } from "../../../plugins/blend/src/index.ts";
 import { readReviewedPools } from "../src/index.ts";
 
 const COINS = [{ asset: "USDC" as const, token: CIRCLE_USDC }, { asset: "XLM" as const, token: XLM }];
@@ -21,15 +21,20 @@ const client = (code: string | null) => createChainClient({
 });
 
 describe("the reviewed lending pools", () => {
-  it("names the pinned pool for each coin it lends, and whether it takes deposits now", async () => {
+  it("names the listed pools for each coin they lend, and whether each takes deposits now", async () => {
     const found = await readReviewedPools(client(BLEND_POOL.wasmHash), COINS, async () => true);
-    const pool = (coin: string) => ({ pool: BLEND_POOL.address, name: "Blend lending pool", coin, codeHash: BLEND_POOL.wasmHash, takesDeposits: true });
-    expect(found).toEqual([{ asset: "USDC", pools: [pool(CIRCLE_USDC)] }, { asset: "XLM", pools: [pool(XLM)] }]);
+    const pool = (pin: { address: string; name: string }, coin: string) => (
+      { pool: pin.address, name: pin.name, coin, codeHash: BLEND_POOL.wasmHash, takesDeposits: true });
+    const main = { address: BLEND_POOL.address, name: "Blend lending pool" };
+    expect(found).toEqual([
+      { asset: "USDC", pools: [pool(main, CIRCLE_USDC), pool(OWN_POOL, CIRCLE_USDC)] },
+      { asset: "XLM", pools: [pool(main, XLM), pool(SECOND_POOL, XLM)] },
+    ]);
   });
 
   it("says it cannot tell about deposits rather than guess", async () => {
     const found = await readReviewedPools(client(BLEND_POOL.wasmHash), COINS, async () => { throw new Error("FIXTURE"); });
-    expect(found.map((c) => c.pools[0]!.takesDeposits)).toEqual([null, null]);
+    expect(found.flatMap((c) => c.pools.map((p) => p.takesDeposits))).toEqual([null, null, null, null]);
   });
 
   it("offers nothing where the pool runs other code", async () => {

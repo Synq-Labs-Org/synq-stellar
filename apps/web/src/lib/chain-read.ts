@@ -4,6 +4,7 @@
  * one that cannot be read, is an error: whoever asks must then refuse. Never ask on the way out of a group, because a
  * node that is down must not keep a member's money in.
  */
+import { boundedLedgerMs } from "@sync-stellar/domain/ledger-time";
 import { addressBytes, strkey } from "./signing.ts";
 
 export const NODE_URL = "https://soroban-testnet.stellar.org";
@@ -106,6 +107,26 @@ async function ask(method: string, params?: unknown): Promise<Record<string, unk
 export async function currentLedger(): Promise<number> {
   const { status, latestLedger } = await ask("getHealth");
   return status === "healthy" && typeof latestLedger === "number" && Number.isSafeInteger(latestLedger) && latestLedger > 0 ? latestLedger : bad();
+}
+
+/** LedgerKey of the network setting SCP_TIMING: config setting, number 16. */
+const TIMING_KEY = "AAAACAAAABA=";
+const TIMING_KEPT_MS = 5 * 60_000;
+let timing: { ms: number; at: number } | null = null;
+
+/**
+ * The network's target close time, held to its bounds, from the node and never from the server. An error if the node does
+ * not give it. `fresh` asks again instead of using the answer of the last five minutes.
+ */
+export async function ledgerTargetMs(fresh = false): Promise<number> {
+  if (!fresh && timing && Date.now() - timing.at < TIMING_KEPT_MS) return timing.ms;
+  const { entries } = await ask("getLedgerEntries", { keys: [TIMING_KEY] });
+  const data = Array.isArray(entries) && entries.length === 1 ? bytesOf(String((entries[0] as { xdr?: unknown }).xdr)) : bad();
+  if (data.length < 12) return bad();
+  const view = new DataView(data.buffer);
+  if (view.getUint32(0) !== 8 || view.getUint32(4) !== 16) return bad();
+  timing = { ms: boundedLedgerMs(view.getUint32(8)), at: Date.now() };
+  return timing.ms;
 }
 
 /** Every contract asked about, or an error: one that does not exist or has expired is never left out quietly. */

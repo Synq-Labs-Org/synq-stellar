@@ -22,7 +22,7 @@ import { STELLAR } from "../../../plugins/cctp/src/index.ts";
 import { fixtureContract } from "../../../tests/integration/identity-api/local-chain.ts";
 import { addPasskey, httpClient, ORIGIN, signInRequest, signUp, sponsorSigner, type Http, type Member } from "../../../tests/integration/identity-api/support.ts";
 import { GroupChain } from "../../../tests/integration/wiring/group-chain.ts";
-import { ASSET_WALK, EXIT, SAFETY, WALK, type Sends, PRIVATE_WALK } from "./exit-walk-lists.ts";
+import { ASSET_WALK, EXIT, SAFETY, WALK, type Sends, PRIVATE_WALK, WAKE_WALK, EURO_WALK } from "./exit-walk-lists.ts";
 
 /** The only calls that send, by the kind of the operation signed. A consent is stored for the redemption worker. */
 const SIGNATURES: Record<string, Sends> = {
@@ -33,9 +33,11 @@ const SIGNATURES: Record<string, Sends> = {
 const PASSED_ON: Record<string, string> = { "lib/private/session.ts": "name, options" };
 /** Calls the web app makes that nobody needs in order to leave. */
 const NOT_ON_THE_WAY: readonly RouteName[] = [
+  // Clears a "no answer" note. Leaving has its own way past one: asking again with the same signature.
+  "operationExecution",
   // Throws away rules that were never in force, so no money is in the group to leave with. The plain pause is on the way.
   "assetDiscardTerms",
-  "assetReviewedPools",
+  "assetReviewedPools", "assetSplitDraft",
   // Chosen before there is money in, or once it is all out.
   "setPrivateMember",
   "me", "usernameCheck", "openInviteLink", "capabilities", "market", "authLogout", "deployAccount",
@@ -55,6 +57,10 @@ const NOT_ON_THE_WAY: readonly RouteName[] = [
   "completeProfile", "loginMethods", "removeLoginMethod", "mySessions", "endSession", "logoutEverywhere",
   // Setting a USDC or XLM group up, agreeing its rules and putting money in.
   "createAssetGroup", "proposeAssetTerms", "approveAssetTerms", "activateAssetTerms", "assetDepositPreview", "assetDeposit",
+  // Putting money into a goal, starting or cancelling one. Cancelling frees nobody who could not take back already.
+  "createGoal", "giveToGoal", "giveToGoalFromVault", "declineGoal", "cancelGoal",
+  // Alerts on a device tell of things; no step of getting out waits for one.
+  "alertSettings", "saveAlertPreferences", "addAlertDevice", "testAlert",
   // Chat, preferences and contacts.
   // The last one only looks up whether a message whose erasing got no answer was erased.
   "checkLeave", "leaveGroup", "removeMember", "eraseMessage", "eraseChatMessage", "listMessages",
@@ -67,9 +73,15 @@ const NOT_ON_THE_WAY: readonly RouteName[] = [
   "listPayments", "payment", "createPayment", "quotePayment", "paymentSigningPayload", "authorisePayment", "submitPayment", "cancelPayment",
   "createPaymentRequest", "listPaymentRequests", "paymentRequest", "payPaymentRequest", "abandonPaymentRequest", "declinePaymentRequest",
   "cancelPaymentRequest", "listReceipts", "walletGroupMoves", "receipt", "paymentNotices", "readPaymentNotice", "chatCards",
+  // Bills and pay links: asking for money and paying it.
+  "proofPool",
+  "createBill", "listBills", "groupBills", "chatBills", "bill", "billPartPaidOutside", "cancelBillPart", "declineBillPart", "remindBillPart",
+  "newPayLink", "revokePayLink", "claimPrivatePart", "sentPrivatePart", "privatePartReceived", "payLink", "payLinkPrepare", "payLinkSubmit", "payLinkStatus",
   // Paying an invoice from another chain.
   "myArrivals", "latestArrival", "guestLatestArrival", "quoteArrival", "arrivalBurn", "arrivalSource", "arrival",
   "guestArrivalQuote", "guestArrivalBurn", "guestArrivalSource", "guestArrival",
+  // Putting money into a group from another chain, and sending a member's own money to one. Neither is part of leaving.
+  "groupArrival", "myDepartures", "createDeparture", "prepareDeparture", "signDeparture",
   "swapAvailability", "listSwaps", "swap", "createSwap", "swapSigningPayload", "authoriseSwap", "submitSwap", "cancelSwap",
 ];
 const agent = keypairEnvelopeSigner(Keypair.random()).publicKey;
@@ -406,14 +418,14 @@ describe("the whole way out, for a member who lost their owner passkey", () => {
     for (const file of files) {
       const text = readFileSync(join(web, file), "utf8");
       // A name passed through a variable is read where the variable gets it, or where its type lists what it may be.
-      for (const call of text.matchAll(/(?<!function )\b(?:api|assetApi)\(([^;{}]*?)(?:,\s*\{|\))|(?:const route = |\broute: (?="))([^;)]+)[;)]/g)) {
+      for (const call of text.matchAll(/(?<!function )\b(?:api|assetApi|goalApi)\(([^;{}]*?)(?:,\s*\{|\))|(?:const route = |\broute: (?="))([^;)]+)[;)]/g)) {
         const found = [...(call[1] ?? call[2]!).matchAll(/"(\w+)"/g)].map((q) => q[1]!).filter((n) => n in routes) as RouteName[];
         // A call whose route cannot be read here would be a step this list cannot know about.
         if (call[1] !== undefined && call[1] !== "route" && PASSED_ON[file] !== call[1]) expect([file, call[1], found.length > 0]).toEqual([file, call[1], true]);
         for (const name of found) names.add(name);
       }
     }
-    const walks = { ...WALK, ...ASSET_WALK, ...PRIVATE_WALK };
+    const walks = { ...WALK, ...ASSET_WALK, ...PRIVATE_WALK, ...WAKE_WALK, ...EURO_WALK };
     expect([...names].filter((n) => !(n in walks) && !NOT_ON_THE_WAY.includes(n)).sort()).toEqual([]);
     expect(Object.keys(walks).filter((n) => !names.has(n as RouteName))).toEqual([]);
     expect(NOT_ON_THE_WAY.filter((n) => n in walks)).toEqual([]);

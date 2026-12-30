@@ -59,7 +59,7 @@ export async function syncAccount(
 
 /** Account changes that were sent and have not been followed. */
 const PENDING = `SELECT o.user_id::text AS id FROM operations o JOIN executions e ON e.action_key = 'sponsor:' || o.user_id || ':' || o.id
-  WHERE o.group_id IS NULL AND o.synced_at IS NULL AND e.state NOT IN ('PROPOSED','VALIDATED','RESERVED','SIMULATED') AND o.user_id::text > $1
+  WHERE o.group_id IS NULL AND o.kind <> 'WAKE_PAYMENT' AND o.synced_at IS NULL AND e.state NOT IN ('PROPOSED','VALIDATED','RESERVED','SIMULATED') AND o.user_id::text > $1
   GROUP BY 1 ORDER BY 1 LIMIT $2`;
 /** Members who are signed in and have a passkey that could have been removed. */
 const SIGNED_IN = `SELECT u.id::text AS id FROM users u WHERE u.smart_account IS NOT NULL AND u.id::text > $1
@@ -88,7 +88,7 @@ export function createAccountFollower(deps: FollowDeps & { limit?: number; log?:
     // Only changes that had ended before the read are marked as followed.
     const ended = (await pool.query<{ id: string }>(
       `SELECT o.id FROM operations o JOIN executions e ON e.action_key = 'sponsor:' || o.user_id || ':' || o.id
-       WHERE o.user_id = $1 AND o.group_id IS NULL AND o.synced_at IS NULL AND e.state IN ('CONFIRMED','RECONCILED','FAILED','REJECTED')`, [userId])).rows;
+       WHERE o.user_id = $1 AND o.group_id IS NULL AND o.kind <> 'WAKE_PAYMENT' AND o.synced_at IS NULL AND e.state IN ('CONFIRMED','RECONCILED','FAILED','REJECTED')`, [userId])).rows;
     // No read from behind the network's latest ledger: a passkey just added must not look removed.
     const minLedger = (await (await client.rpc()).getLatestLedger()).sequence;
     await syncAccount(deps, userId, account, { minLedger, archived: true });

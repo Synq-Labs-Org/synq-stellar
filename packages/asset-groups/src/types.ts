@@ -10,11 +10,13 @@ export const ROLES = ["mandate", "authority", "vault"] as const;
 export type Role = (typeof ROLES)[number];
 export type CodeHashes = Readonly<Record<Role, string>>;
 
-export const ASSET_INDEX = { USDC: 0, XLM: 1 } as const;
-export const assetOfIndex = (index: number): GroupAsset => (index === 0 ? "USDC" : "XLM");
+/** The contract's two coin slots. A euro group's one coin sits in slot 0, which the contract calls `usdc`. */
+export const ASSET_INDEX = { USDC: 0, XLM: 1, EURC: 0 } as const;
+export const assetOfIndex = (mode: AssetGroupMode, index: number): GroupAsset => (index === 1 ? "XLM" : mode === "EURC_ONLY" ? "EURC" : "USDC");
 export const assetsOf = (mode: AssetGroupMode): readonly GroupAsset[] =>
-  mode === "USDC_ONLY" ? ["USDC"] : mode === "XLM_ONLY" ? ["XLM"] : ["USDC", "XLM"];
-export const baseAssetOf = (mode: AssetGroupMode): GroupAsset => (mode === "XLM_ONLY" ? "XLM" : "USDC");
+  mode === "MIXED" ? ["USDC", "XLM"] : [baseAssetOf(mode)];
+export const baseAssetOf = (mode: AssetGroupMode): GroupAsset =>
+  mode === "XLM_ONLY" ? "XLM" : mode === "EURC_ONLY" ? "EURC" : "USDC";
 /** Checked before anything is prepared. There is no conversion. */
 export function requireAsset(mode: AssetGroupMode, asset: GroupAsset): void {
   if (!assetsOf(mode).includes(asset)) throw new Refusal("ASSET_MISMATCH", { field: "asset" });
@@ -35,7 +37,7 @@ export interface AssetGroup {
   readonly ready: boolean;
 }
 
-export const tokenOf = (g: { usdc: string; xlm: string }, asset: GroupAsset): string => (asset === "USDC" ? g.usdc : g.xlm);
+export const tokenOf = (g: { usdc: string; xlm: string }, asset: GroupAsset): string => (ASSET_INDEX[asset] === 0 ? g.usdc : g.xlm);
 
 /** The vault accepts an operation ID once, so a repeated request under one idempotency key can take effect once. */
 export const operationIdFor = (userId: string, groupId: string, key: string): string =>

@@ -4,7 +4,7 @@ import { addressesIn } from "@sync-stellar/assistant/clean";
 import { cardForModel, readCardLookup, type Coin, type ToolInput, type ToolResult } from "@sync-stellar/assistant/shapes";
 import { parsePriceMove } from "@sync-stellar/intelligence";
 import { AQUARIUS_POOL } from "@sync-stellar/plugin-aquarius";
-import { BLEND_POOL } from "@sync-stellar/plugin-blend";
+import { LENDING_POOLS } from "@sync-stellar/plugin-blend";
 import { poolCards, poolTargets, type GroupPart, type LossAmount, type PoolCardMove, type SwapsStatus } from "../pools.ts";
 import { MOST_CARDS, must, read, refuse, Stop, type Ctx } from "./kit.ts";
 
@@ -17,26 +17,33 @@ function moveOf(raw: string): PoolCardMove {
 }
 
 /**
- * The group's part in the reviewed lending pool. The vault says what of a coin is lent in all pools together, and which
- * pools hold some of it, not how much each. So a coin lent in this pool and in another is not known here.
+ * The group's part in one reviewed lending pool. The balances say what of a coin is lent in all pools together, and which
+ * pools hold some of it; where a coin is in this pool and another, each pool's own figure is read, and not known otherwise.
  */
-async function groupPartOf(ctx: Ctx): Promise<GroupPart> {
+async function groupPartOf(ctx: Ctx, pool: string): Promise<GroupPart> {
   if (ctx.groupId === null) return { kind: "PRIVATE" };
   const service = ctx.deps.ports.assetGroups.service;
   if (!service) return { kind: "UNREAD" };
   const balances = await read(ctx, () => service.balances(ctx.userId, ctx.groupId!));
   if (!balances.ok) return { kind: "UNREAD" };
   const { mode, assets, positions } = balances.value;
+  const split = (["USDC", "XLM"] as const).some((coin) => {
+    const holding = positions.filter((p) => p.asset === coin).map((p) => p.pool);
+    return holding.includes(pool) && holding.some((other) => other !== pool);
+  });
+  const each = split ? await read(ctx, () => service.poolFacts(ctx.userId, ctx.groupId!, null)) : null;
   const here = (coin: Coin): bigint | null => {
     // A group of one coin holds none of the other.
-    if (mode === (coin === "USDC" ? "XLM_ONLY" : "USDC_ONLY")) return 0n;
+    if (mode === "EURC_ONLY" || mode === (coin === "USDC" ? "XLM_ONLY" : "USDC_ONLY")) return 0n;
     const row = assets.find((a) => a.asset === coin);
     if (!row) return null;
     const lent = BigInt(row.inPoolsAtoms);
     if (lent === 0n) return 0n;
     const pools = positions.filter((p) => p.asset === coin).map((p) => p.pool);
-    if (!pools.includes(BLEND_POOL.address)) return pools.length > 0 ? 0n : null;
-    return pools.every((p) => p === BLEND_POOL.address) ? lent : null;
+    if (!pools.includes(pool)) return pools.length > 0 ? 0n : null;
+    if (pools.every((p) => p === pool)) return lent;
+    const own = each?.ok ? each.value.pools.find((p) => p.pool === pool && p.asset === coin)?.positionAtoms : null;
+    return own === null || own === undefined ? null : BigInt(own);
   };
   return { kind: "READ", USDC: here("USDC"), XLM: here("XLM") };
 }
@@ -68,21 +75,22 @@ export async function poolFacts(ctx: Ctx, input: ToolInput<"pool_facts">): Promi
   // a pool there would hide that the coin is not the real one.
   if (pools.some((entry) => entry.startsWith("G") || ctx.turn.question.includes(`:${entry}`))) return refuse("NOT_OFFERED");
   const asks = (address: string) => poolTargets(pools).includes(address);
-  const [groupPart, swapsStatus] = await Promise.all([
-    asks(BLEND_POOL.address) ? groupPartOf(ctx) : ({ kind: "PRIVATE" } as const),
+  const [groupParts, swapsStatus] = await Promise.all([
+    Promise.all(LENDING_POOLS.filter((p) => asks(p.address)).map(async (p) => [p.address, await groupPartOf(ctx, p.address)] as const))
+      .then((parts) => Object.fromEntries(parts)),
     asks(AQUARIUS_POOL) ? swapsStatusOf(ctx) : "UNKNOWN" as const,
   ]);
   const lossAmount: LossAmount | null = amount ? { atoms: BigInt(amount.atoms), coin: amount.coin } : null;
   // Each pool has its own time limit: one that is slow gets a card that says so, and the other still comes.
   const made = await poolCards({
-    readers: { blend: () => must(ctx, readers.blend), aquarius: () => must(ctx, readers.aquarius) },
+    readers: { blend: (pool) => must(ctx, () => readers.blend(pool)), aquarius: () => must(ctx, readers.aquarius) },
     question: ctx.turn.question,
     pools,
     what,
     lossAmount,
     move: what === "LOSS" ? moveOf(move) : null,
     now: ctx.now,
-    groupPart,
+    groupParts,
     swapsStatus,
   });
   if (!made.ok) return refuse(made.code);

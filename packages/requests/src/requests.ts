@@ -65,6 +65,10 @@ export interface RequestDeps {
   readonly flags?: { readonly requests?: boolean };
 }
 
+/** Words a person typed that somebody else will read: no control or direction characters. */
+export const cleanText = (text: string, max: number): boolean =>
+  text.length > 0 && [...text].length <= max && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(text);
+
 export const referenceOf = (requestId: string): string => createHash("sha256").update(`sync-stellar/payment-request/1\n${requestId}`).digest("hex");
 const ENDED: Record<Ending, RequestState> = { CONTACT_ENDED: "cancelled", REQUESTER_CANCELLED: "cancelled", PAYER_DECLINED: "declined" };
 const UNSIGNED: readonly IntentStatus["state"][] = ["DRAFT", "QUOTED"];
@@ -85,6 +89,33 @@ export async function viewsOf(pool: Pick<Pool, "query">, viewer: string, rows: r
     payments: paid.rows.filter((p) => p.request_id === r.id)
       .map((p) => ({ receiptId: p.id, assetId: p.asset_id, amountAtoms: p.atoms, txHash: p.tx_hash, toRequester: p.recipient === r.requester })),
   }));
+}
+
+/**
+ * Writes one new request with its card. The caller's transaction holds the requester's sender lock and then the pair's, so
+ * that the limits hold; the arguments are already checked. Used for a single request and for each part of a bill.
+ */
+export async function insertRequest(client: PoolClient, emit: Emit, input: {
+  networkId: string; requester: string; payer: string; assetId: string; atoms: string; note: string | null; ttl: number; clientKey: string;
+}): Promise<string> {
+  const { requester, payer } = input;
+  // Nobody, a stranger, yourself, and someone who blocked or removed you all read the same.
+  if (!(await areContacts(client, requester, payer))) throw new Refusal("CANNOT_REQUEST");
+  const used = await client.query<{ today: number; open: number; here: number }>(
+    `SELECT count(*) FILTER (WHERE created_at > now() - interval '1 day')::int AS today,
+            count(*) FILTER (WHERE state IN ('open','paying') AND expires_at > now())::int AS open,
+            count(*) FILTER (WHERE state IN ('open','paying') AND expires_at > now() AND payer = $2)::int AS here
+       FROM payment_requests WHERE requester = $1`, [requester, payer]);
+  const u = used.rows[0]!;
+  if (u.today >= DAILY_PAYMENT_REQUESTS || u.open >= OPEN_PAYMENT_REQUESTS || u.here >= OPEN_PER_CONTACT) throw new Refusal("REQUEST_LIMIT");
+  const next = randomUUID();
+  await client.query(
+    `INSERT INTO payment_requests (id, requester, payer, network_id, asset_id, atoms, note, reference, client_key, ttl_seconds, expires_at, state)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + make_interval(secs => $10::int), 'open')`,
+    [next, requester, payer, input.networkId, input.assetId, input.atoms, input.note, referenceOf(next), input.clientKey, input.ttl]);
+  await appendCard(client, requester, payer, { kind: "REQUEST", requestId: next, dedupe: `request:${next}` });
+  emit.changed(requester, payer);
+  return next;
 }
 
 export function createPaymentRequests(deps: RequestDeps) {
@@ -133,7 +164,7 @@ export function createPaymentRequests(deps: RequestDeps) {
     const atoms = atomsOf({ assetId: input.assetId, atoms: input.amountAtoms }, asset);
     if (atoms === 0n) throw new Refusal("ZERO_AMOUNT");
     const note = input.note?.trim() || null;
-    if (note !== null && ([...note].length > 140 || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(note))) throw new Refusal("REQUEST_INVALID", { field: "note" });
+    if (note !== null && !cleanText(note, 140)) throw new Refusal("REQUEST_INVALID", { field: "note" });
     const ttl = input.expiresInSeconds ?? DEFAULT_TTL_SECONDS;
     if (!Number.isInteger(ttl) || ttl < MIN_TTL_SECONDS || ttl > MAX_TTL_SECONDS) throw new Refusal("REQUEST_INVALID", { field: "expiresInSeconds" });
 
@@ -149,23 +180,7 @@ export function createPaymentRequests(deps: RequestDeps) {
         }
         return old.id;
       }
-      // Nobody, a stranger, yourself, and someone who blocked or removed you all read the same.
-      if (!(await areContacts(client, userId, payer))) throw new Refusal("CANNOT_REQUEST");
-      const used = await client.query<{ today: number; open: number; here: number }>(
-        `SELECT count(*) FILTER (WHERE created_at > now() - interval '1 day')::int AS today,
-                count(*) FILTER (WHERE state IN ('open','paying') AND expires_at > now())::int AS open,
-                count(*) FILTER (WHERE state IN ('open','paying') AND expires_at > now() AND payer = $2)::int AS here
-           FROM payment_requests WHERE requester = $1`, [userId, payer]);
-      const u = used.rows[0]!;
-      if (u.today >= DAILY_PAYMENT_REQUESTS || u.open >= OPEN_PAYMENT_REQUESTS || u.here >= OPEN_PER_CONTACT) throw new Refusal("REQUEST_LIMIT");
-      const next = randomUUID();
-      await client.query(
-        `INSERT INTO payment_requests (id, requester, payer, network_id, asset_id, atoms, note, reference, client_key, ttl_seconds, expires_at, state)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + make_interval(secs => $10::int), 'open')`,
-        [next, userId, payer, networkId, asset.id, atoms.toString(), note, referenceOf(next), clientKey, ttl]);
-      await appendCard(client, userId, payer, { kind: "REQUEST", requestId: next, dedupe: `request:${next}` });
-      emit.changed(userId, payer);
-      return next;
+      return insertRequest(client, emit, { networkId, requester: userId, payer, assetId: asset.id, atoms: atoms.toString(), note, ttl, clientKey });
     });
     return view(userId, await load(userId, id));
   }

@@ -3,9 +3,9 @@
  * exactly the one payment shown: from that wallet, to that address, that much of that asset, no memo, a short time
  * bound, a bounded fee, unsigned, and nothing else.
  */
-import { TOKENS, USDC_ISSUER } from "./pins.ts";
+import { EURC_ISSUER, TOKENS, USDC_ISSUER } from "./pins.ts";
 import { reader, strkey } from "./signing.ts";
-import type { AssetCode } from "./payments.ts";
+import type { HeldAsset } from "./payments.ts";
 
 /** The most this app lets a wallet bid: for a payment between classic accounts, and for one into a contract account. */
 export const MOST_FEE = { classic: 10_000n, transfer: 5_000_000n } as const;
@@ -16,7 +16,7 @@ export const ABSURD_SEQUENCE = 1n << 62n;
 export interface Expected {
   source: string;
   destination: string;
-  asset: AssetCode;
+  asset: HeldAsset;
   atoms: string;
   /** Only when the member chose to open the destination's account with this payment. */
   createAccount: boolean;
@@ -69,7 +69,8 @@ export function readWalletSend(unsigned: string, expected: Expected, now = Date.
     if (kind === 0) asset = "XLM";
     else if (kind === 1) {
       const code = new TextDecoder().decode(xdr.bytes(4));
-      asset = code === "USDC" && account() === USDC_ISSUER ? "USDC" : "another";
+      const issuer = account();
+      asset = code === "USDC" && issuer === USDC_ISSUER ? "USDC" : code === "EURC" && issuer === EURC_ISSUER ? "EURC" : "another";
     } else asset = "another";
     same(asset, expected.asset, "the asset");
     same(String(u64()), expected.atoms, "the amount");

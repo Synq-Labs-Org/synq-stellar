@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
-import { track } from "../lib/operations.ts";
+import { clearOperations, track } from "../lib/operations.ts";
 import { chatEventFor } from "../../test/app-fixtures.ts";
-import { GROUP, TX, ok, uuid } from "../../.storybook/example.ts";
+import { GROUP, TX, ok, refused, uuid } from "../../.storybook/example.ts";
 import { page } from "../../.storybook/frames.tsx";
 import { ASSET_IDS } from "../lib/requests.ts";
 import { Activity } from "./Activity.tsx";
@@ -27,6 +27,11 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+const FOUND = {
+  executionId: uuid("8"), groupId: GROUP, kind: "DEPOSIT", transaction: { finality: "CONFIRMED", state: "CONFIRMED", txHash: TX, ledger: 9 },
+  denialCode: null, effect: null, updatedAt: "2026-12-30T10:00:00.000Z",
+};
 
 export const Default: Story = {};
 export const Opened: Story = {
@@ -93,10 +98,21 @@ export const OnlyPeople: Story = {
 /** Signed here, and the server never said whether it was sent. */
 export const NoAnswer: Story = {
   args: { events: [] },
+  parameters: { world: { replies: [refused(/\/v1\/operations\/[^/]+\/execution$/, "RESOURCE_NOT_FOUND", 404)] } },
   play: async ({ canvas }) => {
     track({ operationId: "story", groupId: GROUP, kind: "DEPOSIT", subject: null, executionId: null, transaction: null, at: new Date().toISOString() });
     await expect(await canvas.findByText(/Do not sign it again/)).toBeVisible();
   },
+};
+/** The answer was lost, and the server has it confirmed: the line says so by itself, with nothing sent. */
+export const NoAnswerThenFound: Story = {
+  args: { events: [] },
+  parameters: { world: { replies: [ok(/\/v1\/operations\/[^/]+\/execution$/, FOUND), ok(/\/v1\/executions\//, FOUND)] } },
+  beforeEach: () => {
+    clearOperations();
+    track({ operationId: uuid("7"), groupId: GROUP, kind: "DEPOSIT", subject: null, executionId: null, transaction: null, at: new Date().toISOString() });
+  },
+  play: async ({ canvas }) => { await waitFor(() => expect(canvas.getByText("Included in a ledger", { exact: false })).toBeVisible()); },
 };
 export const Nothing: Story = { args: { events: [] } };
 export const Reading: Story = { args: { events: [], stream: "connecting" }, play: async ({ canvas }) => { await waitFor(() => expect(canvas.getByText("Reading the activity…")).toBeVisible()); } };

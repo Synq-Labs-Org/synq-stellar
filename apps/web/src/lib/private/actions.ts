@@ -11,26 +11,69 @@ import { contactKey } from "./contact.ts";
 import type { Core } from "./core.ts";
 import { fail } from "./errors.ts";
 import { deadline, gather, prepareFlight, relayBody, settle, sideOf } from "./flight.ts";
+import { askPaymentId } from "@sync-stellar/private-wallet/requests";
 import type { ActionRecord } from "./types.ts";
 
 const hexOf = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const done = (core: Core, record: ActionRecord) => core.record(record, { step: "DONE" });
 
+/** Holds the request for this device, or keeps holding it: the server lets one device pay at a time. */
+async function hold(core: Core, partId: string): Promise<string> {
+  const claim = core.claims[partId] ??= crypto.randomUUID();
+  await core.save();
+  await core.deps.api("claimPrivatePart", { params: { id: partId }, body: { claim } });
+  return claim;
+}
+const tellSent = (core: Core, partId: string) =>
+  core.deps.api("sentPrivatePart", { params: { id: partId }, body: { claim: core.claims[partId]! } }).catch(() => {});
+
+/**
+ * A request is paid with a payment ID of its own, so the note made for the payee is the same on every try and every
+ * device of this person. If it is already in the pool's tree, the request was paid: nothing is sent again.
+ */
+async function openingOf(core: Core, record: ActionRecord, owner: string) {
+  const { prover, secrets } = core.wallet();
+  const rho = secrets.noteRandom(askPaymentId(record.partId!), 0);
+  return { owner, rho, leaf: await prover.leaf(record.asset, record.amount, await prover.oc(owner, rho)), txHash: null };
+}
+async function refuseIfPaid(core: Core, record: ActionRecord, owner: string): Promise<void> {
+  await core.sync();
+  const opening = await openingOf(core, record, owner);
+  if (!core.state.leaves.includes(opening.leaf)) return;
+  core.log({ type: "SENT", asset: record.asset, amount: record.amount, at: core.now(), id: record.partId!, personId: record.personId, paid: opening });
+  await core.save();
+  await hold(core, record.partId!).then(() => tellSent(core, record.partId!), () => {});
+  return fail("ALREADY_PAID");
+}
+
 export async function runPay(core: Core, record: ActionRecord): Promise<void> {
   if (!record.flight || record.flight.merge) {
     // Checked before anything moves, a merge included.
     const to = await contactKey(core, record.personId!);
+    if (record.partId) {
+      await refuseIfPaid(core, record, to.owner);
+      await hold(core, record.partId);
+    }
     const inputs = await gather(core, record, BigInt(record.amount));
     if (!inputs) return;
+    // Again, right before the send: merging may have taken long.
+    if (record.partId) {
+      await hold(core, record.partId);
+      await refuseIfPaid(core, record, to.owner);
+    }
     await core.record(record, { step: "PROVING" });
     const memo = new TextEncoder().encode(record.memo ?? "");
+    const paymentId = record.partId ? askPaymentId(record.partId) : crypto.getRandomValues(new Uint8Array(16));
     const built = await buildPayment(core.wallet(), core.state, {
-      to, asset: record.asset, amount: BigInt(record.amount), inputs, deadline: await deadline(core), ...(memo.length && { memo }),
+      to, asset: record.asset, amount: BigInt(record.amount), inputs, deadline: await deadline(core), paymentId, ...(memo.length && { memo }),
     });
+    record.paid = { owner: to.owner, rho: core.secrets.noteRandom(paymentId, 0), leaf: built.spend.inputs[3]!, txHash: null };
     await prepareFlight(core, record, built, { via: "relay", body: relayBody(core, built) });
   }
   if (await settle(core, record) === "waiting") return;
-  core.log({ type: "SENT", asset: record.asset, amount: record.amount, at: core.now(), id: record.id, personId: record.personId });
+  const paid = record.paid && { ...record.paid, txHash: record.flight!.txHash ?? null };
+  core.log({ type: "SENT", asset: record.asset, amount: record.amount, at: core.now(), id: record.id, personId: record.personId, paid });
+  if (record.partId) await tellSent(core, record.partId);
   await done(core, record);
   // The payment stands whether or not the notice arrives.
   if (record.notice) await core.deps.api("privateNotice", { body: { personId: record.personId! }, key: record.id }).catch(() => {});

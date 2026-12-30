@@ -204,7 +204,10 @@ const card = z.discriminatedUnion("type", [
     }),
   }),
   z.strictObject({
-    ...common("POOL", ["Blend lending pool, test money", "Aquarius swap pool, test money", "A pool Sync has no record of"]),
+    ...common("POOL", [
+      "Blend lending pool, test money", "Aquarius swap pool, test money", "A pool Sync has no record of",
+      "Second Blend lending pool, test money", "Sync's own test pool, test money",
+    ]),
     net: z.enum(["Test money", "Real market"]),
     body: z.strictObject({
       circle: z.enum(["REVIEWED", "KNOWN", "UNKNOWN"]),

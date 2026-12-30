@@ -129,6 +129,38 @@ export const PreviewRefused: Story = {
   parameters: { world: made.world({ first: [refused(/\/deposit-preview/, "READ_UNAVAILABLE", 503)] }) },
   play: async ({ userEvent }) => { await userEvent.type(await screen.findByLabelText("USDC, at most"), "40"); },
 };
+const lent = [refused(/\/deposit-preview/, "REQUEST_INVALID", 400, "BOTH_WHILE_LENT")];
+const typeWhileLent: Play = async ({ userEvent }) => {
+  await userEvent.type(await screen.findByLabelText("USDC, at most"), "40");
+  await expect(await screen.findByText(/both coins can't be added together just now/)).toBeVisible();
+  await expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+};
+export const BothCoinsWhileLent: Story = { parameters: { world: made.world({ first: lent }) }, play: typeWhileLent };
+export const BothCoinsWhileLentOneAtAPriceAllowed: Story = {
+  args: { where: made.where({ pricedDepositDeployed: true }), terms: made.terms({ price: { pricedDeposit: true } as never }) },
+  parameters: { world: made.world({ first: lent }) },
+  play: async (context) => {
+    await typeWhileLent(context);
+    await expect(screen.getByText(/add one coin at a price instead/)).toBeVisible();
+  },
+};
+export const TypedBeforeTheFiguresWereRead: Story = {
+  args: { balances: null },
+  render: (args) => {
+    const [balances, setBalances] = useState(args.balances);
+    useEffect(() => {
+      const arrive = () => setBalances(made.balances());
+      window.addEventListener("story:arrive", arrive);
+      return () => window.removeEventListener("story:arrive", arrive);
+    }, []);
+    return <AddMoney {...args} balances={balances} />;
+  },
+  play: async ({ userEvent }) => {
+    await userEvent.type(await screen.findByLabelText("USDC, at most"), "40");
+    window.dispatchEvent(new Event("story:arrive"));
+    await waitFor(() => expect(screen.getByLabelText("XLM, at most")).not.toHaveValue(""));
+  },
+};
 export const Paused: Story = { args: { terms: made.terms({ paused: true }) } };
 export const DepositsOff: Story = { args: { where: made.where({ newDepositsEnabled: false }) } };
 export const RulesEnded: Story = { args: { terms: made.terms({ expiresAt: new Date(made.signed.now - 1000).toISOString() }) } };

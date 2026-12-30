@@ -2054,6 +2054,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sync-goal-vault"
+version = "0.1.0"
+dependencies = [
+ "asset-common",
+ "soroban-sdk",
+ "sync-common",
+]
+
+[[package]]
 name = "sync-group-vault"
 version = "0.1.0"
 dependencies = [
@@ -2078,6 +2087,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sync-test-oracle"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sync-tests"
 version = "0.1.0"
 dependencies = [
@@ -2098,9 +2114,11 @@ dependencies = [
  "sync-authority",
  "sync-common",
  "sync-deposit-receiver",
+ "sync-goal-vault",
  "sync-group-vault",
  "sync-mandate",
  "sync-payment-router",
+ "sync-test-oracle",
  "sync-venue-defindex",
  "sync-venue-soroswap",
  "sync-venue-spectra",

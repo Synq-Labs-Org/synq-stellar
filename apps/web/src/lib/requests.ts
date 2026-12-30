@@ -15,7 +15,10 @@ export const ASSET_IDS: Record<AssetCode, string> = {
 };
 export const assetOf = (assetId: string): AssetCode | null =>
   (Object.keys(ASSET_IDS) as AssetCode[]).find((code) => ASSET_IDS[code] === assetId) ?? null;
-export const amountText = (assetId: string, atoms: string): string => `${grouped(atoms)} ${assetOf(assetId) ?? "of an unknown asset"}`;
+/** A euro group's money. Not one of ASSET_IDS: nothing is paid or asked for in it. */
+export const EURC_ASSET_ID = `${NETWORK}:EURC-GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO:CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ:7`;
+export const amountText = (assetId: string, atoms: string): string =>
+  `${grouped(atoms)} ${assetOf(assetId) ?? (assetId === EURC_ASSET_ID ? "EURC" : "of an unknown asset")}`;
 
 export function requestStatus(r: Pick<PaymentRequestDto, "state" | "ending" | "direction">): { status: Status; label: string; detail: string } {
   const mine = r.direction === "OUTGOING";

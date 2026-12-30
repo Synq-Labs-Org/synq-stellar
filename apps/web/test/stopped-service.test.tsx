@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** With a background service stopped, no screen may say that money is on its way. */
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetWithdrawalDto, Redemption } from "@sync-stellar/schemas";
 import { withdrawalView } from "../src/lib/withdrawals.ts";
 import { AssetWithdrawals, withdrawalState } from "../src/views/asset-groups/Withdrawals.tsx";
@@ -9,9 +9,11 @@ import { Services } from "../src/views/Services.tsx";
 import { Withdrawals } from "../src/views/Withdrawals.tsx";
 import { GROUP, json } from "./helpers.ts";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
 const NOW = Date.parse("2026-12-23T10:00:00.000Z");
+// The made-up withdrawals below run out a week after this.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: NOW }); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
 const LATER = "2026-12-30T10:00:00.000Z";
 const PROMISE = /shortly|automatically|You need to do nothing|being brought back|being sold|being unlocked|being checked|is checked again|appears here within/i;
 const older = (over: Partial<Redemption> = {}): Redemption => ({

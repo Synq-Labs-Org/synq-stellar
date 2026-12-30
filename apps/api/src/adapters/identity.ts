@@ -14,6 +14,7 @@ import type { AccountDeployment, AccountOperation, Invocation, OperationKind, Pa
 import { addUnwindConsent } from "@sync-stellar/redemption";
 import { deploymentActionPrefix, type DeploymentSponsor } from "@sync-stellar/sponsor";
 import { isPublicCode, sponsorRefusal } from "../errors.ts";
+import { WAKE_PAYMENT } from "../wake/index.ts";
 import type { AccountPort, SponsorPort } from "../ports.ts";
 import { transactionOf } from "./executions.ts";
 
@@ -72,7 +73,7 @@ const passkeyView = (c: Credential): Passkey => ({ credentialId: c.credentialId,
 async function operationRow(pool: Pool, userId: string, operationId: string, scope: "ACCOUNT" | "GROUP") {
   if (!UUID.test(operationId)) throw new Refusal("RESOURCE_NOT_FOUND");
   const { rows } = await pool.query<{ approval: Approval; group_id: string | null; kind: string }>(
-    "SELECT approval, group_id, kind FROM operations WHERE id = $1 AND user_id = $2 AND (group_id IS NULL) = $3",
+    "SELECT approval, group_id, kind FROM operations WHERE id = $1 AND user_id = $2 AND (group_id IS NULL) = $3 AND kind <> 'WAKE_PAYMENT'",
     [operationId, userId, scope === "ACCOUNT"]);
   if (!rows[0]) throw new Refusal("RESOURCE_NOT_FOUND");
   return rows[0];
@@ -132,7 +133,7 @@ export function accountPort(deps: IdentityAdapterDeps): AccountPort {
   async function follow(userId: string): Promise<void> {
     const { rows } = await pool.query<{ id: string; execution_id: string }>(
       `SELECT o.id, e.id AS execution_id FROM operations o JOIN executions e ON e.action_key = 'sponsor:' || o.user_id || ':' || o.id
-       WHERE o.user_id = $1 AND o.group_id IS NULL AND o.synced_at IS NULL`, [userId]);
+       WHERE o.user_id = $1 AND o.group_id IS NULL AND o.kind <> 'WAKE_PAYMENT' AND o.synced_at IS NULL`, [userId]);
     for (const row of rows) {
       const record = await deployer.reconcile(row.execution_id);
       if (record.state === "UNKNOWN") await settleFromChain(userId, row.id, record.validUntil);
@@ -163,7 +164,7 @@ export function accountPort(deps: IdentityAdapterDeps): AccountPort {
       `SELECT (o.chain_outcome IS NULL AND e.state IN ('SIGNED_PERSISTED','SUBMITTED','UNKNOWN')) AS unresolved
        FROM operations o JOIN executions e ON e.action_key = 'sponsor:' || o.user_id || ':' || o.id
        LEFT JOIN operations mine ON mine.id = $2::uuid
-       WHERE o.user_id = $1 AND o.group_id IS NULL AND o.id IS DISTINCT FROM $2::uuid
+       WHERE o.user_id = $1 AND o.group_id IS NULL AND o.kind <> 'WAKE_PAYMENT' AND o.id IS DISTINCT FROM $2::uuid
          AND ((o.chain_outcome IS NULL AND e.state IN ('SIGNED_PERSISTED','SUBMITTED','UNKNOWN'))
            OR (e.state IN ('CONFIRMED','RECONCILED') AND e.updated_at >= mine.created_at)
            OR (o.chain_outcome = 'APPLIED' AND o.synced_at >= mine.created_at))
@@ -176,7 +177,7 @@ export function accountPort(deps: IdentityAdapterDeps): AccountPort {
     const { rows } = await pool.query<{ operation_id: string; kind: AccountOperation["kind"]; subject: string | null; signer: string; execution_id: string; chain_outcome: "APPLIED" | "NOT_APPLIED" | null; approval: Approval }>(
       `SELECT o.id AS operation_id, o.kind, o.subject, o.approval->>'credentialId' AS signer, e.id AS execution_id, o.chain_outcome, o.approval
        FROM operations o JOIN executions e ON e.action_key = 'sponsor:' || o.user_id || ':' || o.id
-       WHERE o.user_id = $1 AND o.group_id IS NULL AND e.state NOT IN ('PROPOSED','VALIDATED','RESERVED','SIMULATED')
+       WHERE o.user_id = $1 AND o.group_id IS NULL AND o.kind <> 'WAKE_PAYMENT' AND e.state NOT IN ('PROPOSED','VALIDATED','RESERVED','SIMULATED')
        ORDER BY (o.chain_outcome IS NOT NULL OR e.state IN ('CONFIRMED','RECONCILED','FAILED','REJECTED')), o.created_at DESC LIMIT 1`, [userId]);
     const row = rows[0];
     if (!row) return null;
@@ -415,6 +416,8 @@ export function sponsorPort(deps: IdentityAdapterDeps): SponsorPort {
         await stillMember(userId, groupId!).catch(async (error: unknown) => {
           if (!(await deps.holderExit?.(userId, groupId!, kind))) throw error;
         });
+        // A payment for a restore goes only with its restore (apps/api/src/wake): sent alone it would buy nothing.
+        if (kind === WAKE_PAYMENT) throw new Refusal("SPONSOR_CALL_NOT_ALLOWED");
         // A stored consent is for the redemption worker to use, not to be sent from here.
         if (kind === "REDEEM_UNWIND") throw new Refusal("SPONSOR_CALL_NOT_ALLOWED");
         return approvals.complete(approval, signature, { userId, origin });

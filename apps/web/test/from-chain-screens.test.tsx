@@ -95,13 +95,13 @@ describe("how much, connect, approve, send, on its way, arrived", () => {
     const double = await toSend();
     expect(sent(BURN)).toBe(1);
     await click("Send 25 USDC");
-    await sees("On its way");
+    await sees(/on its way/i);
     expect(double.burns()).toHaveLength(1);
     await waitFor(() => expect(sent(SOURCE)).toBeGreaterThanOrEqual(1));
-    expect(dialog().textContent).not.toMatch("Arrived");
+    expect(dialog().textContent).not.toMatch(/arrived/i);
     listed = { sources: SOURCES, arrivals: [statusOf(ACCOUNT, "CREDITED", { creditedAtoms: "250000000", creditTxHash: "9".repeat(64), sources: [{ txHash: double.burns()[0]!.hash, state: "MINTED", reason: null, destinationTxHash: null }] })] };
     await reopen();
-    await sees("Arrived");
+    await sees(/arrived/i);
     expect(within(dialog()).getByRole("link", { name: /Receipt on the ledger/ })).toBeTruthy();
     await click("Done");
     await sees("How much?");
@@ -161,11 +161,11 @@ describe("how much, connect, approve, send, on its way, arrived", () => {
     await sees("Not enough USDC");
     double.state.units = 100_000_000n;
     double.state.native = 25_000_000n * 10n ** 12n;
-    await click("Read it again");
+    await click("Check again");
     await sees("for the fee");
     expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
     double.state.readable = false;
-    await click("Read it again");
+    await click("Check again");
     await sees("Not known");
     expect(sent(BURN)).toBe(0);
   });
@@ -191,7 +191,7 @@ describe("how much, connect, approve, send, on its way, arrived", () => {
     await sees("Nothing was sent");
     double.state.burn = "ok";
     await click("Send 25 USDC");
-    await sees("On its way");
+    await sees(/on its way/i);
     expect(double.burns()).toHaveLength(1);
   });
 
@@ -215,7 +215,7 @@ describe("after a reload, and in a second tab", () => {
     await reopen();
     await click(/Connect/);
     await click("Send 25 USDC");
-    await sees("On its way");
+    await sees(/on its way/i);
     expect([sent(BURN), double.burns().length]).toEqual([1, 1]);
   });
 
@@ -243,7 +243,7 @@ describe("after a reload, and in a second tab", () => {
     await user().clear(box);
     await user().type(box, double.burns()[0]!.hash);
     await click("Follow it");
-    await sees("On its way");
+    await sees(/on its way/i);
     expect([sent(SOURCE) >= 1, double.burns().length]).toEqual([true, 1]);
   });
 
@@ -251,11 +251,11 @@ describe("after a reload, and in a second tab", () => {
     replies[SOURCE] = () => Promise.reject(new TypeError("Failed to fetch"));
     const double = await toSend();
     await click("Send 25 USDC");
-    await sees("On its way");
+    await sees(/on its way/i);
     const before = sent(SOURCE);
     replies[SOURCE] = () => json({ ok: true });
     await reopen();
-    await sees("On its way");
+    await sees(/on its way/i);
     await waitFor(() => expect(sent(SOURCE)).toBeGreaterThan(before));
     expect(double.burns()).toHaveLength(1);
   });
@@ -264,8 +264,8 @@ describe("after a reload, and in a second tab", () => {
     const double = await toSend();
     const second = render(<Wallet />);
     await click("Send 25 USDC");
-    await sees("On its way");
-    await waitFor(() => expect(second.container.textContent).toMatch("On its way"));
+    await sees(/on its way/i);
+    await waitFor(() => expect(second.container.textContent).toMatch(/on its way/i));
     expect(double.burns()).toHaveLength(1);
   });
 
@@ -315,7 +315,7 @@ describe("after a reload, and in a second tab", () => {
     await click("Follow it");
     await sees("That hash was not taken");
     expect(dialog().textContent).toMatch("We don't know if it was sent");
-    expect(dialog().textContent).not.toMatch("On its way");
+    expect(dialog().textContent).not.toMatch(/on its way/i);
   });
 
   it("starts nothing new while the receiving address is not the same account", async () => {
@@ -356,7 +356,7 @@ describe("while the wallet is asking", () => {
     const double = await toSend();
     double.state.mined.burn = null;
     await click("Send 25 USDC");
-    await sees("On its way");
+    await sees(/on its way/i);
     const speeded = `0x${"e".repeat(64)}`;
     double.sent.push({ ...double.burns()[0]!, hash: speeded });
     await user().click(screen.getByText("Sped up or replaced it?"));

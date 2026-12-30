@@ -54,7 +54,7 @@ export async function readForOptions(ctx: Ctx, userId: string, groupId: string, 
     read(ctx, () => service.reviewedPools(userId, groupId)),
   ]);
   const token = view.assets.find((a) => a.asset === coin)?.contract;
-  if (token === undefined || view.mode === null) throw new Stop("NOT_OFFERED");
+  if (token === undefined || view.mode === null || view.mode === "EURC_ONLY") throw new Stop("NOT_OFFERED");
   const listed = reviewed.ok ? reviewed.value.coins.find((c) => c.asset === coin)?.pools[0] ?? null : undefined;
   const lending = ctx.deps.lending;
   const figures = listed && lending ? await read(ctx, () => lending(listed.pool, token)) : null;

@@ -68,6 +68,18 @@ const oneTree: Tree = {
   sub: [transfer(TOKENS.USDC, offered[0])],
 };
 
+/* A euro vault: 60 EURC added, under rules that hold the reviewed EURC in the first coin's slot. */
+const euroRules = firstParams({ fields: { mode: u32(0), usdc: address(TOKENS.EURC), price: xdr.ScVal.scvVec([]) } });
+const euroRulesBytes = Buffer.from(euroRules.toXdr());
+const euroHash = createHash("sha256").update(euroRulesBytes).digest("hex");
+const euro = 600_000_000n;
+const euroLeast = (euro * 9950n) / 10_000n;
+const euroTree: Tree = {
+  ...oneBase,
+  args: [address(MEMBER), address(MEMBER), u32(0), i128(euro), i128(euroLeast), bytes(euroHash), u64(SECONDS + 600), bytes(OP), xdr.ScVal.scvBool(false)],
+  sub: [transfer(TOKENS.EURC, euro)],
+};
+
 writeFileSync(new URL("signed.json", import.meta.url), `${JSON.stringify({
   now: NOW, group: GROUP, member: MEMBER, holder: HOLDER, pool: POOL, agent: AGENT, pins: PINS,
   contracts: [
@@ -85,6 +97,14 @@ writeFileSync(new URL("signed.json", import.meta.url), `${JSON.stringify({
   }),
   depositOne: operation("DEPOSIT", oneTree, {
     operationId: OP, deadline: at(600), sharesAtoms: String(minted), amounts: { usdcAtoms: String(offered[0]), xlmAtoms: "0" }, minSharesAtoms: String(minShares), rulesHash: hash, allowPriced: false,
+  }),
+  euroRules: { hash: euroHash, paramsXdr: euroRulesBytes.toString("hex") },
+  depositEuro: operation("DEPOSIT", euroTree, {
+    operationId: OP, deadline: at(600), sharesAtoms: String(euro), amounts: { usdcAtoms: String(euro), xlmAtoms: "0" }, minSharesAtoms: String(euroLeast), rulesHash: euroHash, allowPriced: false,
+  }),
+  euroNodeEntries: await assetNodeEntries(undefined, {
+    vaultLinks: { mandate: MANDATE, authority: OTHER_CONTRACT, usdc: TOKENS.EURC, xlm: TOKENS.XLM },
+    mandateLinks: { vault: VAULT, authority: OTHER_CONTRACT, usdc: TOKENS.EURC, xlm: TOKENS.XLM },
   }),
   quote: { sharesAtoms: String(minted), takes: { usdcAtoms: String(taken[0]), xlmAtoms: String(taken[1]) }, priced: false, band: null, valueAtoms: null, heldAtoms: null },
 }, (_k, v: unknown) => (typeof v === "bigint" ? String(v) : v), 1)}\n`);

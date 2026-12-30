@@ -10,7 +10,7 @@ import { TESTNET_PASSPHRASE } from "../../../packages/domain/src/index.ts";
 import { withAdvisoryLock } from "../../../packages/ledger/src/index.ts";
 import { temporaryDatabase } from "../../../packages/ledger/test/db.ts";
 import { account, mixedParams } from "../../../packages/mandate/test/asset-helpers.ts";
-import { AssetChain, contract, UNIT } from "./fake-chain.ts";
+import { AssetChain, contract, passes, UNIT } from "./fake-chain.ts";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
 
 const agentOn = (over: Partial<AssetAgentConfig> = {}) => createAssetAgent({
   pool: db.pool, client: chain.client(), enabled: true, agent: chain.agent, source: chain.source, maxFeeStroops: 10_000_000n,
-  planner: rulesPlanner, retryAfterSeconds: 0, poll: { attempts: 2, intervalMs: 1 }, ...over,
+  planner: rulesPlanner, retryAfterSeconds: 0, poll: { attempts: 2, intervalMs: 1 }, review: passes, ...over,
 });
 const says = (answer: unknown): AssetPlanner => ({ label: "hostile", propose: async () => answer });
 const supply = (amount: bigint, pool = chain.pools[0]!, asset = "USDC") => ({ action: "SUPPLY", asset, pool, amount: String(amount) });
@@ -355,5 +355,72 @@ describe("what the signed terms do not name", () => {
     expect((await agentOn({ planner: says(supply(10n * UNIT)) }).tick(group)).result).toMatchObject({ outcome: "DENIED" });
     expect(await reasons()).toContain("PRICE_SOURCES_DIFFER");
     expect(chain.sent).toHaveLength(0);
+  });
+});
+
+describe("two pools and their reviews", () => {
+  const held = (n: number) => chain.positions.get(`${chain.pools[n]}/0`) ?? 0n;
+  const judged = (verdict: () => "OK" | "LEAVE"): NonNullable<AssetAgentConfig["review"]> => async (client, pool, token) => (
+    { ...await passes(client, pool, token), verdict: verdict() });
+  beforeEach(async () => { await db.pool.query("DELETE FROM lending_pool_left"); });
+
+  it("brings money back from both pools when one review throws and the other never answers", async () => {
+    chain.params = { ...chain.params, pools: chain.rules([[0, 0], [1, 0]]) };
+    for (const n of [0, 1]) chain.positions.set(`${chain.pools[n]}/0`, 100n * UNIT);
+    chain.free = [0n, 0n];
+    chain.locked = chain.totalShares;
+    const agent = agentOn({
+      reviewTimeoutMs: 50,
+      review: (_client, pool) => (pool === chain.pools[0] ? Promise.reject(new Error("FIXTURE review")) : new Promise(() => {})),
+    });
+    for (let i = 0; i < 4; i++) await agent.tick(group);
+    expect([held(0), held(1), chain.free[0]]).toEqual([0n, 0n, 200n * UNIT]);
+  });
+
+  it("has a euro group's pool reviewed for euros, never for XLM", async () => {
+    chain = new AssetChain({ mode: "EURC_ONLY" });
+    group = await chain.register(db.pool);
+    const asked: string[] = [];
+    const agent = agentOn({
+      planner: says(supply(10n * UNIT, chain.pools[0], "EURC")),
+      review: async (client, pool, token) => {
+        asked.push(token);
+        return { ...await passes(client, pool, token), verdict: token === chain.usdc ? "OK" : "LEAVE" };
+      },
+    });
+    const { result, records } = await agent.tick(group);
+    expect(result.outcome).toBe("QUEUED");
+    expect(records[0]!.state).toBe("RECONCILED");
+    expect(new Set(asked)).toEqual(new Set([group.usdc]));
+    expect(held(0)).toBeGreaterThan(0n);
+  });
+
+  it("does not lend into a pool it left until a day after that was last seen", async () => {
+    chain.positions.set(`${chain.pools[0]}/0`, 100n * UNIT);
+    let verdict: "OK" | "LEAVE" = "LEAVE";
+    const agent = agentOn({ review: judged(() => verdict) });
+    await agent.tick(group);
+    expect(held(0)).toBe(0n);
+    verdict = "OK";
+    for (let i = 0; i < 3; i++) await agent.tick(group);
+    expect([held(0), chain.calls("execute")]).toEqual([0n, 1]);
+    // An agent with its own planner is held to it too.
+    expect((await agentOn({ review: judged(() => verdict), planner: says(supply(10n * UNIT)) }).tick(group)).result)
+      .toMatchObject({ outcome: "DENIED", reasons: ["POOL_FAILED_REVIEW"] });
+    await db.pool.query("UPDATE lending_pool_left SET left_at = now() - interval '25 hours'");
+    for (let i = 0; i < 2; i++) await agent.tick(group);
+    expect(held(0)).toBeGreaterThan(0n);
+  });
+
+  it("stops lending after the day's moves, and still brings money back", async () => {
+    const lender = agentOn({ maxMovesPerDay: 1, planner: says(supply(10n * UNIT)) });
+    await lender.tick(group);
+    await lender.tick(group);
+    expect(chain.calls("execute")).toBe(1);
+    expect((await events()).at(-1)!.payload.reasons).toEqual(["DAILY_MOVE_LIMIT"]);
+    chain.locked = chain.totalShares;
+    chain.free = [0n, 0n];
+    for (let i = 0; i < 2; i++) await agentOn({ maxMovesPerDay: 1 }).tick(group);
+    expect(held(0)).toBe(0n);
   });
 });

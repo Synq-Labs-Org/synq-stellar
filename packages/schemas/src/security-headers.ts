@@ -40,6 +40,8 @@ export const PAGE_CONTENT_SECURITY_POLICY = serializeCsp([
   ["font-src", "'self'"],
   ["connect-src", `'self' ${STELLAR_TESTNET_RPC_ORIGIN}`],
   ["worker-src", "'self'"],
+  // The install file of the app itself.
+  ["manifest-src", "'self'"],
   ["frame-src", "'none'"],
   ["object-src", "'none'"],
   ["base-uri", "'none'"],
@@ -71,6 +73,7 @@ export function devPageSecurityHeaders(port: number): Readonly<Record<string, st
       ["font-src", "'self'"],
       ["connect-src", `'self' ${STELLAR_TESTNET_RPC_ORIGIN} ${hmr}`],
       ["worker-src", "'self'"],
+      ["manifest-src", "'self'"],
       ["frame-src", "'none'"],
       ["object-src", "'none'"],
       ["base-uri", "'none'"],

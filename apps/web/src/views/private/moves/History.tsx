@@ -1,4 +1,5 @@
 /** What came and went, in a quiet place. And what one payment received looks like. */
+import { useState } from "react";
 import { shortTime } from "../../../lib/network.ts";
 import type { Private } from "../../../lib/private/hooks.ts";
 import type { HistoryEntry } from "../../../lib/private/types.ts";
@@ -9,6 +10,9 @@ import { Move } from "../parts/Move.tsx";
 import { contactOf } from "../parts/use.ts";
 import { amountWords, shortAddress } from "../format.ts";
 import { go, PRIVATE, to } from "../route.ts";
+import { ExportSheet } from "../../proof/ExportSheet.tsx";
+import { ProofSheet } from "../../proof/ProofSheet.tsx";
+import { PrivateContext } from "../context.ts";
 
 const IN = new Set<HistoryEntry["type"]>(["PUT_IN", "RECEIVED", "SWAP_IN", "GROUP_OUT", "LENT_BACK"]);
 
@@ -32,9 +36,15 @@ const when = (entry: HistoryEntry) => (entry.at === null ? null : shortTime(entr
 
 export function History({ wallet, people }: { wallet: Private; people: PeopleLive }) {
   const { history, syncedAt } = wallet.snapshot;
+  const [exporting, setExporting] = useState(false);
+  const [proving, setProving] = useState<{ id: string; other: string | null } | null>(null);
   return (
+    <PrivateContext.Provider value={wallet}>
     <Move title="History" line={history.length ? "What you sent is kept on this device only. Forgetting it loses that list." : syncedAt === null ? "Not read yet…" : "Nothing yet."}
-      actions={<Press kind="ghost" onClick={() => go(PRIVATE)}>Back</Press>}>
+      actions={<>
+        {history.length > 0 && <Press onClick={() => setExporting(true)}>Export history</Press>}
+        <Press kind="ghost" onClick={() => go(PRIVATE)}>Back</Press>
+      </>}>
       <ul className="pv-history">
         {history.map((entry) => {
           const inside = (
@@ -43,10 +53,20 @@ export function History({ wallet, people }: { wallet: Private; people: PeopleLiv
               <b>{IN.has(entry.type) ? "+" : "−"}{amountWords(entry.amount, entry.asset)}</b>
             </>
           );
-          return <li key={entry.id}>{entry.type === "RECEIVED" ? <a href={to("received", entry.id.replace("note:", ""))}>{inside}</a> : <div>{inside}</div>}</li>;
+          return (
+            <li key={entry.id}>
+              {entry.type === "RECEIVED" ? <a href={to("received", entry.id.replace("note:", ""))}>{inside}</a> : <div>{inside}</div>}
+              {(entry.type === "RECEIVED" || entry.type === "SENT") && (
+                <button type="button" className="split-quiet" onClick={() => setProving({ id: entry.id, other: contactOf(people, entry.personId)?.displayName ?? null })}>Make a proof</button>
+              )}
+            </li>
+          );
         })}
       </ul>
     </Move>
+    {exporting && <ExportSheet nameOf={(id) => contactOf(people, id)?.displayName} onClose={() => setExporting(false)} />}
+    {proving && <ProofSheet entryId={proving.id} other={proving.other} onClose={() => setProving(null)} />}
+    </PrivateContext.Provider>
   );
 }
 

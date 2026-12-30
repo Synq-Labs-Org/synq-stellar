@@ -15,3 +15,5 @@ export * from "./signer.ts";
 export * from "./states.ts";
 export * from "./frugal.ts";
 export * from "./node.ts";
+export * from "./restore.ts";
+export * from "./ledger-time.ts";

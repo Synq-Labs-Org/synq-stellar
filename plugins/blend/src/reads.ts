@@ -9,7 +9,8 @@ import {
   type AprQuote, type Atoms, type BTokens, type DTokens, type HealthLeg, type Liquidity, type RateCurve,
 } from "./math.ts";
 import {
-  BLEND_BACKSTOP, BLEND_FACTORY, BLEND_ORACLE, BLEND_POOL, BLEND_RESERVES, MANIFEST, PLUGIN_ID, TRUST,
+  BLEND_BACKSTOP, BLEND_DEPLOYMENTS, BLEND_FACTORY, BLEND_ORACLE, BLEND_POOL, BLEND_RESERVES, lendingPool, MANIFEST, PLUGIN_ID, TRUST,
+  type BlendDeployment,
 } from "./pins.ts";
 import { reserveTokenId, type SimulationClock } from "./simulation.ts";
 
@@ -122,9 +123,11 @@ export async function probeBlend(client: ChainClient): Promise<PluginHealth> {
 }
 
 /** null when it cannot be read. */
-async function readBackstop(client: ChainClient, pool: string, reads: ContractRead[]): Promise<BackstopState | null> {
+async function readBackstop(
+  client: ChainClient, pool: string, reads: ContractRead[], backstop: string = BLEND_BACKSTOP.address,
+): Promise<BackstopState | null> {
   try {
-    const out = await readContract(client, BLEND_BACKSTOP.address, "pool_data", [addressArg(pool)]);
+    const out = await readContract(client, backstop, "pool_data", [addressArg(pool)]);
     const data = record(out.value, "pool_data");
     const state = { tokens: int(data["tokens"], "pool_data"), blnd: int(data["blnd"], "pool_data"), usdc: int(data["usdc"], "pool_data") };
     reads.push(out);
@@ -145,22 +148,36 @@ export interface PoolStanding {
 }
 
 /**
- * What decides whether `pool` takes new money, for any pool of the pinned factory: its status and its backstop. Refuses
- * a contract that is not such a pool. Holdings, reserves and prices are not read.
+ * The factory that made the pool, with that factory's answer. A reviewed pool is asked of its own factory only, so it
+ * can never be taken for the other deployment's; any other pool of the pinned code is looked for in both.
+ */
+async function madeBy(client: ChainClient, pool: string): Promise<{ deployment: BlendDeployment; listed: ContractRead } | null> {
+  const known = lendingPool(pool);
+  for (const deployment of known ? [known.deployment] : BLEND_DEPLOYMENTS) {
+    const listed = await readContract(client, deployment.factory.address, "is_pool", [addressArg(pool)]);
+    if (listed.value === true) return { deployment, listed };
+  }
+  return null;
+}
+
+/**
+ * What decides whether `pool` takes new money, for any pool of a pinned factory: its status and its own deployment's
+ * backstop. Refuses a contract that is not such a pool. Holdings, reserves and prices are not read.
  */
 export async function readPoolStanding(client: ChainClient, pool: string): Promise<PoolStanding> {
   const reads: ContractRead[] = [];
-  const [poolId, backstopId, listed, config] = await Promise.all([
+  const [poolId, made, config] = await Promise.all([
     readContractIdentity(client, pool),
-    readContractIdentity(client, BLEND_BACKSTOP.address).catch(() => null),
-    readContract(client, BLEND_FACTORY.address, "is_pool", [addressArg(pool)]),
+    madeBy(client, pool),
     readContract(client, pool, "get_config"),
   ]);
-  if (poolId.wasmHash !== BLEND_POOL.wasmHash || listed.value !== true) {
+  if (poolId.wasmHash !== BLEND_POOL.wasmHash || !made) {
     throw new Refusal("CAPABILITY_DISABLED", { pluginId: PLUGIN_ID, reasons: `not a pinned-code factory pool: ${pool}` });
   }
-  reads.push(listed, config);
-  const backstop = backstopId?.wasmHash === BLEND_BACKSTOP.wasmHash ? await readBackstop(client, pool, reads) : null;
+  reads.push(made.listed, config);
+  const pinned = made.deployment.backstop;
+  const backstopId = await readContractIdentity(client, pinned.address).catch(() => null);
+  const backstop = backstopId?.wasmHash === pinned.wasmHash ? await readBackstop(client, pool, reads, pinned.address) : null;
   const digest = createHash("sha256");
   for (const x of reads.map((r) => r.raw.toXdr("base64")).sort()) digest.update(x);
   return {

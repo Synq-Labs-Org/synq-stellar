@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { SorobanDataBuilder, StrKey, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
-import {
+import { credentialsOf,
   createChainClient, createPipeline, isBudgetRefusal, keypairAuthSigner, keypairEnvelopeSigner, ledgerFailureCode, localProcessEstimator,
   EstimateUnavailable, settlementFor, type ActionRequest, type Estimate, type EstimateRequest, type Estimator, type ExecutionStore, type LocalEstimate,
   type PipelineDeps, type RpcPort,
@@ -99,8 +99,8 @@ function estimateFor(request: EstimateRequest, over: Partial<Estimate> = {}): Es
   const call = xdr.HostFunction.fromXdr(request.hostFunction, "base64");
   if (call.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
   const nonces = request.auth.flatMap((text) => {
-    const c = xdr.SorobanAuthorizationEntry.fromXdr(text, "base64").credentials;
-    return c.type === "sorobanCredentialsAddress" ? [nonceKey(Address.fromScAddress(c.address.address).toString(), c.address.nonce)] : [];
+    const c = credentialsOf(xdr.SorobanAuthorizationEntry.fromXdr(text, "base64"));
+    return c ? [nonceKey(Address.fromScAddress(c.address).toString(), c.nonce)] : [];
   });
   return {
     ledger: 1000, error: null, instructions: 80_000_000, memoryBytes: 20_000_000, diskReadBytes: 0, writeBytes: 5_000, eventBytes: 900,
@@ -173,7 +173,7 @@ describe("a call the RPC cannot simulate for its own budget", () => {
     const done = await make().run(request);
     expect(done.state).toBe("CONFIRMED");
     expect(rpc.simulations).toEqual(["record", "enforce"]);
-    const nonce = (entriesOf(await persisted(done.id))[0]!.credentials.value as xdr.SorobanAddressCredentials).nonce;
+    const nonce = credentialsOf(entriesOf(await persisted(done.id))[0]!)!.nonce;
     expect(nonce).toBe(7n);
     expect(estimator).toHaveBeenCalledTimes(1);
   });
@@ -492,7 +492,7 @@ describe("no estimate this time", () => {
     expect([Number(tx.timeBounds!.minTime), Number(tx.timeBounds!.maxTime)]).toEqual([t.rpc.now, t.rpc.now + 120]);
     expect(tx.sequence).toBe("102");
     expect(t.signAuthEntry).toHaveBeenCalledTimes(2);
-    const nonces = t.signAuthEntry.mock.calls.map((c) => (xdr.SorobanAuthorizationEntry.fromXdr(c[0], "base64").credentials.value as xdr.SorobanAddressCredentials).nonce);
+    const nonces = t.signAuthEntry.mock.calls.map((c) => credentialsOf(xdr.SorobanAuthorizationEntry.fromXdr(c[0], "base64"))!.nonce);
     expect(nonces[0]).not.toBe(nonces[1]);
     expect(t.estimator).toHaveBeenCalledTimes(2);
     expect(await t.make().run(t.request)).toEqual(done);

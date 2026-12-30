@@ -3,6 +3,7 @@
  * read is never drawn as nothing, an address is shown only once the server has checked it, and a payment is called paid
  * only where its receipt matches.
  */
+import { issuerPowers } from "../lib/coins.ts";
 import { useState, type CSSProperties } from "react";
 import type { ActivationQuote, Balances, PaymentDto, ReceiveAddress } from "@sync-stellar/schemas";
 import { grouped } from "../lib/amount.ts";
@@ -24,6 +25,8 @@ import { Notices, OtherRequests } from "./Requests.tsx";
 import { SwapStart } from "./swaps/Swap.tsx";
 import { WalletActivity } from "./WalletActivity.tsx";
 import { FromChain } from "./from-chain/FromChain.tsx";
+import { ToChain, ToChainRows } from "./to-chain/ToChain.tsx";
+import { useToChain } from "./to-chain/useToChain.ts";
 import { ChainWaiting } from "./from-chain/ChainWaiting.tsx";
 import { useFromChain } from "./from-chain/useFromChain.ts";
 import "../styles/round.css";
@@ -61,6 +64,8 @@ function OwnOrb({ balances }: { balances: { asset: string; atoms: string }[] | n
   const known = balances ? (["USDC", "XLM"] as const).map((asset) => ({ asset, atoms: balances.find((b) => b.asset === asset)?.atoms ?? null })) : [];
   const longest = Math.max(1, ...known.map((b) => (b.atoms === null ? 9 : grouped(b.atoms).length)));
   const inside = known.length > 0 && longest <= 13;
+  // Named only when there is some: the orb keeps its two coins.
+  const euros = balances?.find((b) => b.asset === "EURC" && b.atoms !== "0");
   return (
     <>
       <div className="own-orb">
@@ -78,6 +83,12 @@ function OwnOrb({ balances }: { balances: { asset: string; atoms: string }[] | n
       </div>
       {balances === null && <p className="muted">These balances could not be read.</p>}
       {!inside && !!balances && <Held balances={balances} />}
+      {!!euros && (
+        <>
+          {inside && <Held balances={[euros]} />}
+          <p className="muted">{issuerPowers("EURC")} You can <a className="link" href="#/wallet/send">send it</a> from your account.</p>
+        </>
+      )}
     </>
   );
 }
@@ -119,7 +130,10 @@ export function Wallet({ people = NOBODY }: { people?: PeopleLive }) {
   const asRequest = new Set(incoming.filter((r) => r.state === "paying").map((r) => r.intentId));
   const openRows = open.filter((p) => !asRequest.has(p.id));
   const underway = fromChain.current.kind !== "none";
-  const waiting = incoming.length + openRows.length > 0 || underway;
+  const toChain = useToChain(!!balances.data?.account);
+  const [sending, setSending] = useState<{ id: string | null } | null>(null);
+  const leaving = toChain.departures.some((d) => d.state !== "ARRIVED" && d.state !== "APPROVE");
+  const waiting = incoming.length + openRows.length > 0 || underway || leaving;
   const earlier = receive.data?.earlierAddress;
 
   return (
@@ -148,6 +162,7 @@ export function Wallet({ people = NOBODY }: { people?: PeopleLive }) {
             </div>
           )}
           {balances.data && <LinkedBalances wallets={balances.data.wallets} />}
+          {account && toChain.shown && <button type="button" className="chain-choice" onClick={() => setSending({ id: null })}>Send to another chain<Icon name="right" size={18} /></button>}
           <p className="muted small">Test money. It has no value.</p>
         </>}
       </section>
@@ -162,6 +177,7 @@ export function Wallet({ people = NOBODY }: { people?: PeopleLive }) {
             <h2 id="waiting-title">Waiting for you</h2>
             {incoming.filter((r) => r.state === "attention").map((r) => <RequestCard key={r.id} request={r} people={people} onChange={requests.reload} />)}
             {underway && <ChainWaiting current={fromChain.current} onOpen={() => setAdding("chain")} />}
+            <ToChainRows state={toChain} onOpen={(id) => setSending({ id })} />
             <ul>
               {incoming.filter((r) => r.state !== "attention").map((r) => <RequestRow key={r.id} request={r} people={people} onChange={requests.reload} />)}
               {openRows.map((p) => <PaymentRow key={p.id} payment={p} unproven={unproven(p)} />)}
@@ -183,7 +199,12 @@ export function Wallet({ people = NOBODY }: { people?: PeopleLive }) {
       )}
       {adding === "chain" && (
         <Sheet title="From another chain" onClose={() => setAdding(null)} onBack={() => setAdding("address")}>
-          <FromChain account={account?.address ?? null} confirmed={!!account && receive.data?.address === account.address} state={fromChain} />
+          <FromChain account={account?.address ?? null} confirmed={!!account && receive.data?.address === account.address} state={fromChain} onClose={() => setAdding(null)} />
+        </Sheet>
+      )}
+      {sending && (
+        <Sheet title="To another chain" onClose={() => setSending(null)}>
+          <ToChain account={account?.address ?? null} state={toChain} openId={sending.id} onOpen={(id) => setSending({ id })} onClose={() => setSending(null)} />
         </Sheet>
       )}
       {swapping && (

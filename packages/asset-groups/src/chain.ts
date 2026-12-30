@@ -2,7 +2,7 @@
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { readContract, readContractIdentity, type ChainClient } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
-import { decodeAssetParams, type DecodedAssetParams } from "@sync-stellar/mandate";
+import { ASSET_MODE_CODE, decodeAssetParams, type DecodedAssetParams } from "@sync-stellar/mandate";
 import { contractError } from "./errors.ts";
 import { INTERFACE_VERSION, ROLES, type AssetGroup, type Role } from "./types.ts";
 
@@ -43,7 +43,7 @@ export async function verifyLinks(client: ChainClient, group: AssetGroup): Promi
     read<Record<string, unknown>>(client, vault, "config"), read<Record<string, unknown>>(client, mandate, "config"),
     read<unknown[]>(client, authority, "config"),
   ]);
-  const mode = { USDC_ONLY: 0, XLM_ONLY: 1, MIXED: 2 }[group.mode];
+  const mode = ASSET_MODE_CODE[group.mode];
   const same = (x: unknown, y: unknown) => x === y;
   const founders = (m.founders as string[] | undefined) ?? [];
   const ok = v && m && a
@@ -69,6 +69,10 @@ export async function readValuation(client: ChainClient, vault: string): Promise
 export const readPools = async (client: ChainClient, vault: string, seen?: Seen): Promise<{ pool: string; asset: number }[]> =>
   (await read<{ pool: string; asset: number }[] | null>(client, vault, "pools", [], seen)) ?? [];
 export const readHolders = async (client: ChainClient, vault: string): Promise<string[]> => (await read<string[] | null>(client, vault, "holders")) ?? [];
+/** Whether the coin's issuer has frozen what `holder` holds of it. */
+export const readFrozen = async (client: ChainClient, token: string, holder: string): Promise<boolean> =>
+  !(await read<boolean>(client, token, "authorized", [addressVal(holder)]));
+
 export const readShares = (client: ChainClient, vault: string, member: string, fn: "shares" | "locked" = "shares", seen?: Seen) =>
   read<bigint>(client, vault, fn, [addressVal(member)], seen);
 export const previewRedeem = (client: ChainClient, vault: string, shares: bigint, seen?: Seen) =>

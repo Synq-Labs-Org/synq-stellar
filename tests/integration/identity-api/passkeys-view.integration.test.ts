@@ -61,6 +61,26 @@ const prepareAdd = async (member: Member, added: string): Promise<AccountOperati
   (await http(member.cookie, "POST", "/v1/account/recovery", { signerCredentialId: member.passkey, addCredentialId: added })).body;
 
 describe("the passkeys of an account", () => {
+  it("never counts a payment for waking old data as a change to them", async () => {
+    const member = await deployed("Wyn");
+    const recovery = await addPasskey(server.http, member, "RECOVERY");
+    // A payment from the member's own account is in no group. Here it was sent and nothing has answered yet.
+    const id = randomUUID();
+    const { rows } = await db.pool.query("SELECT user_id FROM credentials WHERE credential_id = $1", [member.passkey]);
+    const user = rows[0]!.user_id as string;
+    await db.pool.query("INSERT INTO challenges (id, challenge, purpose, user_id, origin, rp_id, expires_at) VALUES ($1, $2, 'APPROVE', $3, $4, 'localhost', now())",
+      [id, Buffer.from(id), user, ORIGIN]);
+    await db.pool.query("INSERT INTO operations (id, user_id, kind, approval) VALUES ($1, $2, 'WAKE_PAYMENT', '{}')", [id, user]);
+    await db.pool.query(`INSERT INTO executions (id, action_key, kind, state, tx_hash, valid_until, expected) VALUES ($1, $2, 'SPONSORED', 'UNKNOWN', $3, now() + interval '1 hour', '{}')`,
+      [randomUUID(), `sponsor:${user}:${id}`, "ab".repeat(32)]);
+
+    expect((await view(member)).change).toBeNull();
+    await check(member, await prepareAdd(member, recovery), "ADD", member.passkey, recovery);
+    // Nor can it be sent through the route for account changes.
+    const sent = await http(member.cookie, "POST", `/v1/account/operations/${id}/signature`, member.device.get(member.passkey, "AAAA"));
+    expect(sent.body.error.code).toBe("RESOURCE_NOT_FOUND");
+  });
+
   it("needs a session, and says nothing is on chain before the account exists", async () => {
     expect((await http(null, "GET", "/v1/account/passkeys")).status).toBe(401);
     const member = await signUp(server.http, "Ada");

@@ -3,7 +3,7 @@
  * bytes once it has been. The approval itself shows every rule from the bytes it signs.
  */
 import { formatAtoms, grouped, parseDecimal, USDC_DECIMALS } from "../../../lib/amount.ts";
-import { COINS, coinsOf, type Coin, type Mode } from "../../../lib/asset-groups.ts";
+import { coinAt, coinsOf, slotOf, type Coin, type Mode } from "../../../lib/asset-groups.ts";
 import type { AssetParams } from "../../../lib/asset-groups-params.ts";
 import type { Edited } from "../../../lib/asset-groups-rules.ts";
 import { dateTime } from "../../../lib/network.ts";
@@ -25,12 +25,12 @@ export interface Shown {
 
 function shownFrom(rules: Powers, ends: string): Shown {
   const limit = (c: Coin): Limit => {
-    const t = rules.assets[COINS.indexOf(c)]!;
+    const t = rules.assets[slotOf(c)]!;
     return { action: t.maxAction, period: t.maxPeriodSpend, total: t.agentBudget, keepBps: BigInt(t.minLiquidBps), expenseOp: t.expenseMaxOp, expensePeriod: t.expenseMaxPeriod };
   };
   return {
-    coins: coinsOf(rules.mode), limits: { USDC: limit("USDC"), XLM: limit("XLM") },
-    pools: rules.pools.map((r) => ({ coin: COINS[r.asset]!, address: r.pool, bps: BigInt(r.maxExposureBps) })),
+    coins: coinsOf(rules.mode), limits: { USDC: limit("USDC"), XLM: limit("XLM"), EURC: limit("EURC") },
+    pools: rules.pools.map((r) => ({ coin: coinAt(rules.mode, r.asset), address: r.pool, bps: BigInt(r.maxExposureBps) })),
     payee: rules.expensePayee[0] ?? null, periodSeconds: rules.periodSecs, priced: !!rules.price[0]?.pricedDeposit, ends, rules,
   };
 }
@@ -45,8 +45,8 @@ export function shownOf(edited: Edited | null, mode: Mode): Shown {
     };
   };
   return shownFrom({
-    mode, assets: [limit("USDC"), limit("XLM")],
-    pools: (edited?.pools ?? []).map((p) => ({ pool: p.pool, asset: COINS.indexOf(p.asset) as 0 | 1, wasmHash: "", maxExposureBps: p.maxExposureBps })),
+    mode, assets: [limit(coinAt(mode, 0)), limit("XLM")],
+    pools: (edited?.pools ?? []).map((p) => ({ pool: p.pool, asset: slotOf(p.asset), wasmHash: "", maxExposureBps: p.maxExposureBps })),
     expensePayee: edited?.payee ? [edited.payee] : [], periodSecs: BigInt(edited?.periodSeconds ?? 86_400),
     price: edited?.price ? [edited.price] : [],
     // The first rules are never proposed with written terms.
@@ -72,7 +72,7 @@ export function ruleLines(s: Shown): Line[] {
     for (const coin of s.coins) {
       if (!may(s.rules, coin)) { out.push({ icon: "cross", text: `Does nothing with ${coin}` }); continue; }
       const l = s.limits[coin];
-      const lent = pools.filter((p) => p.asset === COINS.indexOf(coin)).reduce((t, p) => t + BigInt(p.maxExposureBps), 0n);
+      const lent = pools.filter((p) => p.asset === slotOf(coin)).reduce((t, p) => t + BigInt(p.maxExposureBps), 0n);
       out.push(
         { icon: "swap", text: lent > 0n ? `May lend up to ${percent(lent > 10_000n ? 10_000n : lent)} of the ${coin}` : `Lends none of the ${coin}` },
         { icon: "up", text: `At most ${grouped(l.action)} ${coin} at once, ${grouped(l.period)} ${each}, ${grouped(l.total)} while these rules last` },

@@ -11,6 +11,7 @@ Build with `stellar contract build --locked` (Rust 1.100.0, Stellar CLI 30.1.0),
 | sync_account_factory.wasm | 3243 | `24a3dd6436cbc92c53b36788831ab43ff42c9c9b67a27b2bbc1abd0f1a612081` |
 | sync_payment_router.wasm | 13944 | `734fb6461c98d83e88a72aae0bd7ee5fc9bac6adb2441bd71d92c5a673417b23` |
 | sync_asset_swap.wasm | 9540 | `27f154218240a9c155848d91a65724bcf2085dd37e0921c099ce5b60dd1b79bf` |
+| sync_goal_vault.wasm | 12369 | `43112008a1ff9a742ce2f518bb3c36902d9b5f44ce3e23ac2e6c0074b5dba0ae` |
 | sync_venue_defindex.wasm | 8971 | `5792d49ae48831a794ea6832be22ff8862785b798fb64bd892baa0f063b148b1` |
 | sync_venue_soroswap.wasm | 14074 | `2b7e0c703f09d37ea4560891ac126298fc8c9de67fde3e4c409a2e2294474aa0` |
 | sync_venue_spectra.wasm | 23983 | `0d8ad32f30a4d835804f8fcf51bcc7e4bf65130b9fc0e517f95f17290ba0ea90` |

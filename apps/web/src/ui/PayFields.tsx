@@ -1,17 +1,19 @@
 /** The fields every payment form shares. */
 import { parseDecimal } from "../lib/amount.ts";
-import { ASSET_CODES, type AssetCode } from "../lib/payments.ts";
+import { ASSET_CODES, type AssetCode, type HeldAsset } from "../lib/payments.ts";
 import { Field } from "./components.tsx";
 
 export const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 /** What the fee limit starts at. The exact fee is shown and approved afterwards; this only stops a surprising one. */
 export const FEE_LIMIT: Record<AssetCode, string> = { XLM: "1", USDC: "0.5" };
 
-export function AssetChoice({ legend, name, value, onChange }: { legend: string; name: string; value: AssetCode; onChange: (asset: AssetCode) => void }) {
+/** `codes` is wider only where a wallet's own send is being made, which can also move EURC. */
+
+export function AssetChoice<A extends HeldAsset = AssetCode>({ legend, name, value, onChange, codes }: { legend: string; name: string; value: A; onChange: (asset: A) => void; codes?: readonly A[] }) {
   return (
     <fieldset className="choice">
       <legend>{legend}</legend>
-      {ASSET_CODES.map((asset) => (
+      {(codes ?? ASSET_CODES as readonly A[]).map((asset) => (
         <label key={asset}><input type="radio" name={name} checked={value === asset} onChange={() => onChange(asset)} />{asset}</label>
       ))}
     </fieldset>

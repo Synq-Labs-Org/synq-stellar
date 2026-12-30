@@ -4,13 +4,15 @@ import type {
   ArrivalRecipient, ArrivalClaimCandidate, ArrivalClaimOutcome, ArrivalClaimRecord, ArrivalCreditCandidate,
   ArrivalCreditOutcome, ArrivalCreditRecord, ArrivalExpectation, StellarCall,
 } from "@sync-stellar/plugin-cctp";
-import type { ArrivalIntent, ArrivalReceiverConfig, VerifiedDestination } from "./model.ts";
+import type { ArrivalIntent, ArrivalReceiverConfig, GroupReceiverFacts, VerifiedDestination } from "./model.ts";
 
 export interface ArrivalReceiverInfo {
   readonly exists: boolean;
   readonly codeHash: string | null;
   readonly config: ArrivalReceiverConfig | null;
   readonly finalized: boolean | null;
+  /** Set for a deposit receiver of the pinned code. */
+  readonly group?: GroupReceiverFacts;
 }
 
 export interface ArrivalAction extends StellarCall {

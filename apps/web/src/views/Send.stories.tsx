@@ -77,6 +77,11 @@ export const BadAddress: Story = {
     await expect(play.canvas.getByRole("alert")).toHaveTextContent("56 characters");
   },
 };
+const onlyXlm = ok(BALANCES, { networkId: "ab".repeat(32), account: { address: `C${"A".repeat(55)}`, deployed: true, balances: [{ asset: "XLM", atoms: "1000000000" }, { asset: "USDC", atoms: "0" }] }, wallets: [] });
+export const StartsOnTheOnlyCoinHeld: Story = {
+  parameters: { world: { replies: [onlyXlm, ...world.replies] } },
+  play: async ({ canvas }) => { await waitFor(() => expect(canvas.getByRole("radio", { name: "XLM" })).toBeChecked()); },
+};
 export const ForOneContact: Story = { args: { toUser: ravi.userId } };
 export const NoContacts: Story = { args: { people: peopleLive(emptyPeople) }, play: async (play) => { await amount(play, "5"); } };
 export const BalancesNotRead: Story = { parameters: { world: { replies: [refused(BALANCES, "INTERNAL", 500)] } } };
@@ -101,3 +106,12 @@ export const FilledWithMoreThanYouHold: Story = { parameters: fromCard(payment(t
 export const ReadingTheCard: Story = { parameters: { world: { hash: `#/wallet/send?draft=${uuid("1")}`, replies: [never(DRAFT), ...world.replies] } } };
 export const CardAlreadyUsed: Story = { parameters: fromCard(gone("PAYMENT", null, "This has been used. Ask again for a new one.")) };
 export const CardCannotBeRead: Story = { parameters: fromCard(null, refused(DRAFT, "INTERNAL", 500)) };
+/** With no payments on the server, euros can still be sent: the coin's own transfer needs none of them. */
+export const OffButEurosStillLeave: Story = {
+  name: "Unavailable, euros still leave",
+  parameters: { world: { replies: [refused(BALANCES), ...money()] } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /Send euros/ }));
+    await expect(canvas.getByRole("textbox", { name: "Amount" })).toBeVisible();
+  },
+};

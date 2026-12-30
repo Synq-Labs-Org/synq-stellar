@@ -38,6 +38,20 @@ pub fn deploy_pools(
     xlm: &Address,
     count: u32,
 ) -> (std::vec::Vec<Address>, Address) {
+    deploy_priced(e, admin, usdc, xlm, count, None, true)
+}
+
+/// As `deploy_pools`, reading prices from `source` where one is given. With `backed` false nothing is put
+/// behind the pools: they stay on ice, which takes supply and pays it back but lends to nobody.
+pub fn deploy_priced(
+    e: &Env,
+    admin: &Address,
+    usdc: &Address,
+    xlm: &Address,
+    count: u32,
+    source: Option<Address>,
+    backed: bool,
+) -> (std::vec::Vec<Address>, Address) {
     let sac = || {
         e.register_stellar_asset_contract_v2(admin.clone())
             .address()
@@ -110,7 +124,7 @@ pub fn deploy_pools(
             admin,
             &String::from_str(e, "test"),
             &BytesN::<32>::random(e),
-            &oracle_id,
+            source.as_ref().unwrap_or(&oracle_id),
             &1000000,
             &4,
             &0,
@@ -135,9 +149,11 @@ pub fn deploy_pools(
             p.queue_set_reserve(a, &cfg);
             p.set_reserve(a);
         }
-        backstop::Client::new(e, &backstop_id).deposit(admin, &pool_id, &50_000_0000000);
+        if backed {
+            backstop::Client::new(e, &backstop_id).deposit(admin, &pool_id, &50_000_0000000);
+        }
         p.set_status(&3);
-        assert_eq!(p.update_status(), 1);
+        assert_eq!(p.update_status(), if backed { 1 } else { 3 });
         pool_id
     };
     let pools: std::vec::Vec<Address> = (0..count).map(|_| deploy()).collect();

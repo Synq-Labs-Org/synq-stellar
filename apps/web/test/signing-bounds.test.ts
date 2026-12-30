@@ -4,7 +4,8 @@
  * - guest checkout and walletSend refuse absurd/zero sequence numbers, odd preconditions, and long time bounds.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkPayment, Mismatch } from "../src/lib/paymentCheck.ts";
+import * as chain from "../src/lib/chain-read.ts";
+import { checkPayment, checkSignatureLife, Mismatch } from "../src/lib/paymentCheck.ts";
 import { checkGuestPayment } from "../src/lib/invoices.ts";
 import { setPaymentPins } from "../src/lib/pins.ts";
 import { readWalletSend, type Expected } from "../src/lib/walletSend.ts";
@@ -51,6 +52,33 @@ describe("payment approval lifetime comes from the browser's own ledger read", (
 
     nodeAt(built.payload.expiresLedger + 1);
     await expect(checkPayment(built.payload, built.context, "localhost")).rejects.toThrow(/expired/);
+  });
+});
+
+describe("a page and a server that read the ledger time differently", () => {
+  const now = Date.parse("2026-12-23T10:00:00.000Z");
+  const expiresAt = new Date(now + 120_000).toISOString();
+  // What a server signs for two minutes and one of margin at each close time.
+  const signed = [[2500, 72], [5000, 36], [6000, 30]] as const;
+
+  it.each(signed)("accepts what an honest server makes at %i ms a ledger", async (ms, ledgers) => {
+    nodeAt(1000);
+    vi.spyOn(chain, "ledgerTargetMs").mockResolvedValue(ms);
+    await expect(checkSignatureLife(1000 + ledgers, expiresAt, now)).resolves.toBeUndefined();
+  });
+
+  it.each(signed)("refuses, at %i ms, a signature longer than the network's own figure allows", async (ms, ledgers) => {
+    nodeAt(1000);
+    vi.spyOn(chain, "ledgerTargetMs").mockResolvedValue(ms);
+    // At 5 and 6 seconds the bound stays the old one of 36 ledgers.
+    await expect(checkSignatureLife(1000 + Math.max(36, ledgers) + 13, expiresAt, now)).rejects.toThrow(/far longer/);
+  });
+
+  it("does not take a longer life on anyone's word when the network cannot be asked", async () => {
+    nodeAt(1000);
+    vi.spyOn(chain, "ledgerTargetMs").mockRejectedValue(new chain.NoAnswer());
+    await expect(checkSignatureLife(1072, expiresAt, now)).rejects.toBeInstanceOf(chain.NoAnswer);
+    await expect(checkSignatureLife(1036, expiresAt, now)).resolves.toBeUndefined();
   });
 });
 

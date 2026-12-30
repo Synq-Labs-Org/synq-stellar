@@ -1,4 +1,4 @@
-/** The marks of the two coins, drawn here. Decorative: the coin's name is always written beside them. */
+/** The marks of the coins, drawn here. Decorative: the coin's name is always written beside them. */
 import type { Coin } from "../lib/asset-groups.ts";
 
 export function UsdcMark({ size = 40 }: { size?: number }) {
@@ -27,5 +27,20 @@ export function XlmMark({ size = 40 }: { size?: number }) {
   );
 }
 
-export const CoinMark = ({ coin, size }: { coin: Coin; size?: number }) =>
-  (coin === "USDC" ? <UsdcMark {...(size ? { size } : {})} /> : <XlmMark {...(size ? { size } : {})} />);
+export function EurcMark({ size = 40 }: { size?: number }) {
+  return (
+    <svg className="coin" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <circle cx="16" cy="16" r="16" fill="#2775ca" />
+      <g fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round">
+        <path d="M12.4 5.6a11 11 0 0 0 0 20.8M19.6 5.6a11 11 0 0 1 0 20.8" />
+        {/* The euro sign. */}
+        <path d="M20 11.3a5.2 5.2 0 1 0 0 9.4M10 14.6h7M10 17.4h6" />
+      </g>
+    </svg>
+  );
+}
+
+export const CoinMark = ({ coin, size }: { coin: Coin; size?: number }) => {
+  const Mark = coin === "XLM" ? XlmMark : coin === "EURC" ? EurcMark : UsdcMark;
+  return <Mark {...(size ? { size } : {})} />;
+};

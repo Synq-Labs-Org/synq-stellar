@@ -44,6 +44,38 @@
           "asset": null,
           "status": "PINNED",
           "source": "https://stellar.expert/explorer/testnet/contract/CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE"
+        },
+        {
+          "role": "pool-second",
+          "address": "CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q",
+          "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q"
+        },
+        {
+          "role": "pool-second-oracle",
+          "address": "CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI",
+          "wasmHash": "66c0b87b5eb481be594175d59e66ec9a9ac8945be0fec4e09f6c28bf7a1708be",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI"
+        },
+        {
+          "role": "pool-sync-test",
+          "address": "CDGXURJ3RCHLYM2RSZGKQQQ52Y2BRXDZZCWLYJEUDVC2S3BE323RNMEK",
+          "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CDGXURJ3RCHLYM2RSZGKQQQ52Y2BRXDZZCWLYJEUDVC2S3BE323RNMEK"
+        },
+        {
+          "role": "pool-sync-test-prices",
+          "address": "CAM4JCNYO7INIEGEY3X57JEK7BTQNN5SBQTROYWEXQUGJYNWUFDUUEXB",
+          "wasmHash": "01fb70e8ca9286fe245ba118e9831f2c4738f782dce8e7ff1168e024aee02307",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CAM4JCNYO7INIEGEY3X57JEK7BTQNN5SBQTROYWEXQUGJYNWUFDUUEXB"
         }
       ]
     },
@@ -115,6 +147,19 @@
           "asset": null,
           "status": "PINNED",
           "source": "https://stellar.expert/explorer/testnet/contract/CBJNCQ3S6QTEYFRJ6FNVFEPM77DUYSCDYOUS74BIKA2CR3KW3J5OJRCG"
+        }
+      ]
+    },
+    {
+      "pluginId": "sync-goal-vault",
+      "contracts": [
+        {
+          "role": "goal-vault",
+          "address": "CDNPPKCJAJY527TNIOFUOS6TNSSHTU6MZFATA45EBCSKJOKAQFVQIE6Y",
+          "wasmHash": "43112008a1ff9a742ce2f518bb3c36902d9b5f44ce3e23ac2e6c0074b5dba0ae",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CDNPPKCJAJY527TNIOFUOS6TNSSHTU6MZFATA45EBCSKJOKAQFVQIE6Y"
         }
       ]
     }

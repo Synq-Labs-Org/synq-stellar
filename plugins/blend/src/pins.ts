@@ -41,6 +41,76 @@ export const BLEND_RESERVES = [
   { address: "CCKA3OUWLZPX3YT335UNHIFMKSYA37M66VKGD5XZOX4BA4IKTYP4WBEE", asset: "TESOURO:GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4" },
 ] as const;
 
+/** A pool factory and the backstop its pools are held to. A pool belongs to the one factory that made it. */
+export interface BlendDeployment {
+  readonly factory: { readonly address: string; readonly wasmHash: string };
+  readonly backstop: { readonly address: string; readonly wasmHash: string };
+}
+export const BLEND_V2: BlendDeployment = { factory: BLEND_FACTORY, backstop: BLEND_BACKSTOP };
+/** Blend's second test deployment: the same code at other addresses, with its own backstop. */
+export const BLEND_V21: BlendDeployment = {
+  factory: { address: "CBZXXYZKUENGUY3BZMA57Z4IZSV2DFT32NDXIHCGCG76677HPWSJ73PS", wasmHash: BLEND_FACTORY.wasmHash },
+  backstop: { address: "CBGSFY6NR5TSCQJH5EGVMCFTHLZBCAO7YPIW426WSD46V3TESPA3U6DI", wasmHash: BLEND_BACKSTOP.wasmHash },
+};
+export const BLEND_DEPLOYMENTS: readonly BlendDeployment[] = [BLEND_V2, BLEND_V21];
+
+export const EURC_TEST = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ";
+const BLEND_ISSUER = "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56";
+
+/** One lending pool Sync has read: what it must still look like, coin by coin, for new money to go in. */
+export interface LendingPoolPin {
+  readonly address: string;
+  readonly name: string;
+  readonly deployment: BlendDeployment;
+  readonly admin: string;
+  readonly oracle: { readonly address: string; readonly wasmHash: string };
+  /** OPERATOR_SET: somebody types the prices. TEST_FEED: a public test feed through a contract nobody can change. */
+  readonly priceControl: "OPERATOR_SET" | "TEST_FEED";
+  /** Every coin the pool lends, in reserve-index order. A supplier's money depends on all of them. */
+  readonly reserves: readonly { readonly address: string; readonly asset: string }[];
+  /** The coins a group may lend into it through Sync. */
+  readonly coins: readonly string[];
+  /** Made by Sync, with Sync's key as its admin. */
+  readonly ours: boolean;
+  readonly reviewedOn: string;
+}
+
+export const MAIN_POOL: LendingPoolPin = {
+  address: BLEND_POOL.address, name: "Blend lending pool", deployment: BLEND_V2, admin: BLEND_POOL.admin, oracle: BLEND_ORACLE,
+  priceControl: "OPERATOR_SET", reserves: BLEND_RESERVES, coins: BLEND_RESERVES.map((r) => r.address as string), ours: false,
+  reviewedOn: "2026-12-22",
+};
+/** "Testnet v2.1" of Blend's own interface. Takes XLM; its dollar is Blend's test coin, which no group holds. */
+export const SECOND_POOL: LendingPoolPin = {
+  address: "CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q", name: "Second Blend lending pool", deployment: BLEND_V21,
+  admin: "CCYSZJGLSDHUBNCOEGVXABONCFGYPTRJN2RH2GVWDSPP7E5HARMBCDJW",
+  oracle: { address: "CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI", wasmHash: BLEND_ORACLE.wasmHash },
+  priceControl: "OPERATOR_SET",
+  reserves: [
+    { address: XLM, asset: "native" },
+    { address: "CAZAQB3D7KSLSNOSQKYD2V4JP5V2Y3B4RDJZRLBFCCIXDCTE3WHSY3UE", asset: `wETH:${BLEND_ISSUER}` },
+    { address: "CAP5AMC2OHNVREO66DFIN6DHJMPOBAJ2KCDDIMFBR7WWJH5RZBFM3UEI", asset: `wBTC:${BLEND_ISSUER}` },
+    { address: "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU", asset: `USDC:${BLEND_ISSUER}` },
+  ],
+  coins: [XLM], ours: false, reviewedOn: "2026-12-30",
+};
+/** Made by scripts/live/second-pool-setup.ts (evidence/second-pool/pool-setup.json). */
+export const OWN_POOL: LendingPoolPin = {
+  address: "CDGXURJ3RCHLYM2RSZGKQQQ52Y2BRXDZZCWLYJEUDVC2S3BE323RNMEK", name: "Sync's own test pool", deployment: BLEND_V21,
+  admin: "GBUK5FUJMNQZ2IE4VPYRB7UN444LZOIONKKW6YDGEA6BDK5XPG72ES3T",
+  oracle: { address: "CAM4JCNYO7INIEGEY3X57JEK7BTQNN5SBQTROYWEXQUGJYNWUFDUUEXB", wasmHash: "01fb70e8ca9286fe245ba118e9831f2c4738f782dce8e7ff1168e024aee02307" },
+  priceControl: "TEST_FEED",
+  reserves: [
+    { address: XLM, asset: "native" },
+    { address: CIRCLE_USDC, asset: BLEND_RESERVES[1].asset },
+    { address: EURC_TEST, asset: "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO" },
+  ],
+  coins: [CIRCLE_USDC, EURC_TEST], ours: true, reviewedOn: "2026-12-30",
+};
+/** The first is the one older records and screens mean by "the pool". */
+export const LENDING_POOLS: readonly LendingPoolPin[] = [MAIN_POOL, SECOND_POOL, OWN_POOL];
+export const lendingPool = (address: string): LendingPoolPin | undefined => LENDING_POOLS.find((p) => p.address === address);
+
 export const PLUGIN_ID = "blend";
 /** Day the pinned pool identity was read and reviewed on testnet (see header). */
 export const BLEND_REVIEWED_ON = "2026-12-22" as const;

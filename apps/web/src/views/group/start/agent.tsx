@@ -1,4 +1,5 @@
 /** "What may the agent do?": nothing, lend a little with three dials and a pool, or every limit one by one. */
+import { NO_EURO_POOL } from "../../../lib/coins.ts";
 import { useState } from "react";
 import { coinsOf, type Mode } from "../../../lib/asset-groups.ts";
 import { isAddress } from "../../../lib/asset-groups-params.ts";
@@ -66,11 +67,11 @@ export function AgentStep({ groupId, mode, choice, lend, pools, onChoice, onLend
             <input type="radio" name="agent" checked={chosen === id} disabled={id === "lend" && !canLend} onChange={() => { onChoice(id); if (id === "lend" && !lend.pool) onLend({ ...lend, pool: "" }); }} />
             <span className="start-choice-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
             <strong>{title}</strong>
-            <small>{line}</small>
+            <small>{id === "lend" && mode === "EURC_ONLY" ? "Not for euros yet." : line}</small>
           </label>
         ))}
       </fieldset>
-      {!canLend && <p className="start-line">Lending a little is for USDC.</p>}
+      {!canLend && <p className="start-line">{mode === "EURC_ONLY" ? NO_EURO_POOL : "Lending a little is for USDC."}</p>}
       {chosen === "lend" && (
         <div className="start-dials">
           <Dial label="Of the USDC, may be lent" out={`${lend.pct}%`} min={5} max={50} step={5} value={lend.pct} onChange={(pct) => set({ pct })} />

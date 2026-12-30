@@ -2,10 +2,10 @@
  * A wallet in the browser, spoken to by the browser's own standards: found by EIP-6963, asked by EIP-1193. No package.
  * The chain it is switched to or given is the one pinned here and nothing a server says.
  *
- * On Arc the gas coin is USDC itself: the native balance (18 decimals) and the token at `SOURCE.usdc` (6 decimals) are
- * one balance, so the fee has to be left over beside the amount.
+ * On Arc the gas coin is USDC itself: the native balance (18 decimals) and the token (6 decimals) are one balance, so
+ * the fee has to be left over beside the amount. Elsewhere gas is paid in the chain's own coin.
  */
-import { SOURCE } from "./invoiceArrivals.ts";
+import { ARC_CHAIN, type SourceChain } from "./chains.ts";
 
 export interface Eip1193 {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -19,12 +19,10 @@ export interface FoundWallet {
 }
 
 /** What a wallet is given when it does not know the chain. */
-export const ARC_PARAMS = {
-  chainId: `0x${SOURCE.chainId.toString(16)}`,
-  chainName: "Arc Testnet",
-  nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
-  rpcUrls: ["https://rpc.testnet.arc.io"],
-} as const;
+export const chainParams = (chain: SourceChain) => ({
+  chainId: `0x${chain.chainId.toString(16)}`, chainName: chain.name, nativeCurrency: chain.gas, rpcUrls: [chain.rpcUrl], blockExplorerUrls: [chain.explorer],
+});
+export const ARC_PARAMS = chainParams(ARC_CHAIN);
 
 /** More than an approval and a burn take together. */
 const GAS_UNITS = 400_000n;
@@ -66,22 +64,26 @@ const first = (accounts: unknown): string | null => {
 export const connectAccount = async (wallet: Eip1193): Promise<string | null> => first(await wallet.request({ method: "eth_requestAccounts" }));
 /** The account shared now, without asking. */
 export const currentAccount = async (wallet: Eip1193): Promise<string | null> => first(await wallet.request({ method: "eth_accounts" }));
-export const onArc = async (wallet: Eip1193): Promise<boolean> => quantity(await wallet.request({ method: "eth_chainId" })) === BigInt(SOURCE.chainId);
+export const onChain = async (wallet: Eip1193, chain: SourceChain): Promise<boolean> =>
+  quantity(await wallet.request({ method: "eth_chainId" })) === BigInt(chain.chainId);
+export const onArc = (wallet: Eip1193): Promise<boolean> => onChain(wallet, ARC_CHAIN);
 
-/** Switches to Arc's test network, adding it first where the wallet does not know it. */
-export async function switchToArc(wallet: Eip1193): Promise<void> {
+/** Switches the wallet to a pinned chain, adding it first where the wallet does not know it. */
+export async function switchTo(wallet: Eip1193, chain: SourceChain): Promise<void> {
+  const params = chainParams(chain);
   try {
-    await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: ARC_PARAMS.chainId }] });
+    await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: params.chainId }] });
   } catch (error) {
     if (walletRefused(error)) throw error;
-    await wallet.request({ method: "wallet_addEthereumChain", params: [ARC_PARAMS] });
+    await wallet.request({ method: "wallet_addEthereumChain", params: [params] });
   }
 }
+export const switchToArc = (wallet: Eip1193): Promise<void> => switchTo(wallet, ARC_CHAIN);
 
 export interface Funds {
   /** USDC held, in six decimals. */
   units: bigint;
-  /** The same money as the gas coin sees it, in eighteen. */
+  /** The gas coin held, in eighteen. On Arc it is the same money as `units`. */
   native: bigint;
   /** What the two transactions could cost, in eighteen. */
   fee: bigint;
@@ -90,21 +92,21 @@ export interface Funds {
 }
 
 /** Throws when anything cannot be read: an unread balance is never nothing. */
-export async function readFunds(wallet: Eip1193, owner: string): Promise<Funds> {
-  const call = (data: string) => wallet.request({ method: "eth_call", params: [{ to: SOURCE.usdc, data }, "latest"] });
+export async function readFunds(wallet: Eip1193, owner: string, chain: SourceChain = ARC_CHAIN): Promise<Funds> {
+  const call = (data: string) => wallet.request({ method: "eth_call", params: [{ to: chain.usdc, data }, "latest"] });
   const [units, native, price, allowance] = await Promise.all([
     call(`0x70a08231${word(owner)}`),
     wallet.request({ method: "eth_getBalance", params: [owner, "latest"] }),
     wallet.request({ method: "eth_gasPrice" }),
-    call(`0xdd62ed3e${word(owner)}${word(SOURCE.tokenMessenger)}`),
+    call(`0xdd62ed3e${word(owner)}${word(chain.tokenMessenger)}`),
   ]);
   return { units: quantity(units), native: quantity(native), fee: quantity(price) * GAS_UNITS, allowance: quantity(allowance) };
 }
 
 export type Short = "usdc" | "gas" | null;
-/** What is missing to send `units`. */
-export const shortOf = (funds: Funds, units: bigint): Short =>
-  funds.units < units ? "usdc" : funds.native < units * 10n ** 12n + funds.fee ? "gas" : null;
+/** What is missing to send `units`. Where the gas coin is the USDC itself, the fee must be left over beside it. */
+export const shortOf = (funds: Funds, units: bigint, chain: SourceChain = ARC_CHAIN): Short =>
+  funds.units < units ? "usdc" : funds.native < (chain.gas.symbol === "USDC" ? units * 10n ** 12n : 0n) + funds.fee ? "gas" : null;
 
 /** Asks the wallet to sign and send one call with no coin attached. */
 export async function sendCall(wallet: Eip1193, from: string, call: { to: string; data: string }): Promise<string> {

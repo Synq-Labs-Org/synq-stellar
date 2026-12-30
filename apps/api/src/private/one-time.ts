@@ -6,7 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { Account, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { credentialsOf, type ChainClient } from "@sync-stellar/chain-stellar";
+import { ledgerMs, credentialsOf, type ChainClient } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
 import type { Pool } from "@sync-stellar/ledger";
 import {
@@ -114,7 +114,7 @@ export function oneTimeCalls(deps: OneTimeDeps): OneTimePort {
       if (repeated) return repeated;
       const { sequence: latestLedger } = await (await client.rpc()).getLatestLedger();
       try {
-        checkSigned([entry], prepared, { relayer: sender.relayer, latestLedger, passphrase });
+        checkSigned([entry], prepared, { relayer: sender.relayer, latestLedger, passphrase, ledgerMs: await ledgerMs(client) });
       } catch {
         throw new Refusal("SIGNATURE_INVALID");
       }

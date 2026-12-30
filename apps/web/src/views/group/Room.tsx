@@ -99,7 +99,7 @@ export function Room(props: RoomProps) {
   const layout = layoutOrbit(items, geometry);
   const node = money.places.find((p) => p.key === picked) ?? null;
   // The exit check, when opened, takes the orbit: the orb moves to stand among the people.
-  const exit = useExitPanel(open);
+  const exit = useExitPanel(open, money.places.some((p) => (p.atoms ?? 0n) > 0n));
   const spot = exit.on ? exitLayout(geometry) : null;
   const center = spot?.center ?? layout.center;
   const [exitUsed, setExitUsed] = useState(false);

@@ -259,3 +259,12 @@ describe("route pins", () => {
     expect(status.failures).toEqual(expect.arrayContaining(["chainId", "usdc", "tokenMessenger", "tokenMessenger.implementation", "forwarder:unreadable"]));
   });
 });
+
+it("asks Circle for a Stellar burn by its hash as Stellar writes it, without 0x", async () => {
+  const asked: string[] = [];
+  const get = (async (url: string) => { asked.push(new URL(url).searchParams.get("transactionHash")!); return Response.json({ messages: [{ status: "complete", message: "0xaa", attestation: "0xbb" }], sourceTxHash: asked.at(-1) }); }) as typeof fetch;
+  const hash = "ab".repeat(32);
+  expect((await createIrisClient({ fetch: get }).poll(27, `0x${hash}`)).status).toBe("complete");
+  expect((await createIrisClient({ fetch: get }).poll(26, `0x${hash}`)).status).toBe("complete");
+  expect(asked).toEqual([hash, `0x${hash}`]);
+});

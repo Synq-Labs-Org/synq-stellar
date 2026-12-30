@@ -8,3 +8,4 @@ export * from "./stellar.ts";
 export * from "./store.ts";
 export * from "./api.ts";
 export * from "./arrivals/index.ts";
+export * from "./departures/follow.ts";

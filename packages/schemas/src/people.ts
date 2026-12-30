@@ -63,6 +63,8 @@ export const groupInvitationSchema = z.object({
   invitationId: uuidSchema, groupId: uuidSchema, groupName: z.string(), person: personSchema, createdAt: timestampSchema,
   /** After this a waiting invitation reads as withdrawn. */
   expiresAt: timestampSchema.optional(),
+  /** Set for a euro group only: what its coin's issuer can do is said before joining. */
+  holds: z.literal("EURC_ONLY").optional(),
 });
 export const chatSummarySchema = z.object({
   chatId: uuidSchema,

@@ -96,7 +96,7 @@ const amountsOf = (w: AssetWithdrawalDto, willPay: boolean): string => {
 
 /** The least that will be paid of the coins still waiting, where that is more than nothing. */
 const leastOf = (w: AssetWithdrawalDto): string => w.amounts.filter((a) => a.status === "WAITING")
-  .flatMap((a) => { const least = a.asset === "USDC" ? w.minUsdcAtoms : w.minXlmAtoms; return least === "0" ? [] : [coinAmount(least, a.asset)]; }).join(" and ");
+  .flatMap((a) => { const least = a.asset === "XLM" ? w.minXlmAtoms : w.minUsdcAtoms; return least === "0" ? [] : [coinAmount(least, a.asset)]; }).join(" and ");
 
 /** What cancelling ends, from the list as it stood when Cancel was pressed. The request itself is named in the signed bytes. */
 const cancelFacts = (w: AssetWithdrawalDto): [string, string][] => {

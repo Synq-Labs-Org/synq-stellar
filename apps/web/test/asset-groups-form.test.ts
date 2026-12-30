@@ -16,7 +16,7 @@ import { address, assetNodeEntries, bytes, GROUP, HOLDER, MEMBER, NOW, PINS, POO
 import { AGENT, firstParams, limit, map, proposal, vec, writtenHash } from "./asset-groups-terms-fixtures.ts";
 import { TOKENS } from "../src/lib/pins.ts";
 import { REVIEWED_POOL_CODE } from "../src/views/group/start/pools.ts";
-import { BLEND_POOL, BLEND_RESERVES } from "../../../plugins/blend/src/pins.ts";
+import { BLEND_POOL, BLEND_RESERVES, LENDING_POOLS, OWN_POOL, SECOND_POOL, XLM } from "../../../plugins/blend/src/pins.ts";
 import { assetRefusal } from "../src/lib/asset-groups-words.ts";
 import { ApiFailure } from "../src/lib/api.ts";
 import { json } from "./helpers.ts";
@@ -71,6 +71,8 @@ function told(params: ReturnType<typeof firstParams>, termsText: string | null =
   };
 }
 const approve = (params: ReturnType<typeof firstParams>, said: AssetTermsDto) => checkApproval(hexOf(params), hashOf(hexOf(params)), { ...said, hash: hashOf(hexOf(params)) }, "MIXED", GROUP, NOW);
+
+import { judgePool, POOL_WARNINGS } from "../../../packages/asset-groups/src/reviewed-pools.ts";
 
 describe("the agent's own end", () => {
   const ending = (secs: number) => firstParams({ fields: { agent_expires_at: u64(secs) } });
@@ -153,11 +155,20 @@ describe("a lending pool", () => {
 
   it("is on the build's own list, the same one the server holds pools to", () => {
     setReviewedPools(null);
-    const [only, ...more] = reviewedPools();
-    expect([only!.pool, only!.codeHash, only!.coins, more]).toEqual([BLEND_POOL.address, BLEND_POOL.wasmHash, [TOKENS.USDC, TOKENS.XLM], []]);
+    const [main, ...more] = reviewedPools();
+    expect([main!.pool, main!.codeHash, main!.coins]).toEqual([BLEND_POOL.address, BLEND_POOL.wasmHash, [TOKENS.USDC, TOKENS.XLM]]);
+    expect(more.map(({ pool, codeHash, coins }) => [pool, codeHash, coins]))
+      .toEqual([SECOND_POOL, OWN_POOL].map((p) => [p.address, BLEND_POOL.wasmHash, p.coins]));
     // The server's list holds every reserve of the pool; the two coins a group can hold are among them.
     expect(BLEND_RESERVES.map((r) => r.address as string)).toEqual(expect.arrayContaining([TOKENS.USDC, TOKENS.XLM]));
     expect(BLEND_POOL.wasmHash).toBe(REVIEWED_POOL_CODE);
+  });
+
+  it("warns a signer about each pool in the words the server's review uses", () => {
+    setReviewedPools(null);
+    const listedWarnings = reviewedPools().map((p) => [p.pool, p.name, [...p.warnings!].sort()]);
+    const served = LENDING_POOLS.map((pin) => [pin.address, pin.name, judgePool(pin, XLM, { codeChanged: true } as never).warnings.map((w) => POOL_WARNINGS[w]).sort()]);
+    expect(listedWarnings).toEqual(served);
   });
 
   it("is proposed with the listed code, and refused with code one byte off", async () => {

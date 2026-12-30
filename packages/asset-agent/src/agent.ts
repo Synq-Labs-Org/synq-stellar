@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { Address, Keypair, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { assetCalls, chainReads, findGroup, listReadyGroups, type AssetGroup, PINNED_ORACLE, verifyPools, verifySources, type OracleConfig } from "@sync-stellar/asset-groups";
+import { assetCalls, chainReads, findGroup, listReadyGroups, type AssetGroup, PINNED_ORACLE, reviewPool, type PoolReview, verifyPools, verifySources, type OracleConfig } from "@sync-stellar/asset-groups";
 import { createPipeline, toWire, type ChainClient, type Checkpoint, type ExecutionRecord, type PipelineDeps, type Reservation } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
 import { contentHash, evaluateAssetAction, parseAssetAction, RATE_SCALE, type AssetActionPlan, type AssetDecision } from "@sync-stellar/kernel";
@@ -43,6 +43,12 @@ export interface AssetAgentConfig {
   readonly limits?: AgentLimits;
   /** A ticket's life, in seconds. */
   readonly ticketSeconds?: number;
+  /** How a pool is judged; the build's own review unless a test, which lends to pools that do not exist, gives its own. */
+  readonly review?: typeof reviewPool;
+  readonly reviewTimeoutMs?: number;
+  readonly maxMovesPerDay?: number;
+  /** Rest between a move and the next one that only evens out two pools. Leaving a pool and refilling cash never wait. */
+  readonly restSeconds?: number;
   /** Wait after a refused or failed action before the next. */
   readonly retryAfterSeconds?: number;
   readonly poll?: PipelineDeps["poll"];
@@ -58,6 +64,12 @@ export type AgentResult =
 
 const OPEN_UNSENT = ["PROPOSED", "VALIDATED", "RESERVED", "SIMULATED", "SIGNED_PERSISTED"];
 const IN_FLIGHT = ["SUBMITTED", "UNKNOWN"];
+/** A pool the agent saw fail badly enough to leave takes nothing for this long after it was last seen so. */
+export const POOL_LEFT_HOLD_SECONDS = 86_400;
+/** Moves of one group in a day past which nothing more is lent or evened out. Bringing money back has no limit. */
+export const MAX_MOVES_PER_DAY = 12;
+/** A review of a pool that takes longer than this counts as one that could not be made. */
+export const REVIEW_TIMEOUT_MS = 10_000;
 /** Refusals about the reader or the moment, not about the ticket: the row waits and its deadline bounds the wait. */
 const TRANSIENT = ["READ_FAILED", "READ_UNAVAILABLE", "READ_BEHIND", "CONTRACT_NOT_FOUND", "RESTORE_REQUIRED", "RPC_LAGGING", "SEQUENCE_LANE_BUSY", "STALE_EXECUTION", "ILLEGAL_TRANSITION"];
 /** Gained by a supply less this, for the pool's rounding. */
@@ -70,23 +82,32 @@ export const actionKeyOf = (p: AssetActionPlan) => `asset-agent:${p.vault}:${p.e
 const stopped = (view: GroupView) =>
   view.mandate.paused || view.mandate.agentRevoked || view.now >= view.mandate.params.expiresAt || view.now >= view.mandate.params.agentExpiresAt;
 
-export function plannerInput(view: GroupView): PlannerInput {
+const slotOf = (asset: (typeof PLANNER_ASSETS)[number]): 0 | 1 => (asset === "XLM" ? 1 : 0);
+
+export function plannerInput(
+  view: GroupView, verdicts?: ReadonlyMap<string, PoolReview["verdict"]>, settled = true, maySupply = true,
+): PlannerInput {
   const { mandate: { params }, snapshot, held, now } = view;
   const left = (a: bigint, b: bigint) => (a > b ? a - b : 0n);
   return {
     totalShares: snapshot.totalShares, lockedShares: snapshot.lockedShares,
-    assets: PLANNER_ASSETS.flatMap((asset, i) => {
-      if (params.mode !== "MIXED" && params.mode !== `${asset}_ONLY`) return [];
-      const index = i as 0 | 1;
+    assets: PLANNER_ASSETS.flatMap((asset) => {
+      // A euro group's first slot holds EURC and nothing is called USDC in it.
+      if (params.mode === "MIXED" ? asset === "EURC" : params.mode !== `${asset}_ONLY`) return [];
+      const index = slotOf(asset);
       const terms = params.assets[index];
       const window = snapshot.agentWindow[index];
       return [{
-        asset, free: snapshot.free[index], earmarked: snapshot.earmarked[index], held: held[index], minLiquidBps: terms.minLiquidBps,
+        asset, settled, maySupply, free: snapshot.free[index], earmarked: snapshot.earmarked[index], held: held[index], minLiquidBps: terms.minLiquidBps,
         maxAction: terms.maxAction, budgetLeft: left(terms.agentBudget, snapshot.agentSpent[index]),
         periodLeft: left(terms.maxPeriodSpend, now - window.start >= params.periodSecs ? 0n : window.used),
         pools: params.pools.filter((p) => p.asset === index).map((rule) => {
           const at = snapshot.positions.find((p) => p.pool === rule.pool && p.asset === index)!;
-          return { pool: rule.pool, value: (at.bTokens * at.rate) / RATE_SCALE, liquidity: at.liquidity, maxExposureBps: rule.maxExposureBps };
+          const verdict = verdicts?.get(`${rule.pool}/${index}`);
+          return {
+            pool: rule.pool, value: (at.bTokens * at.rate) / RATE_SCALE, liquidity: at.liquidity, maxExposureBps: rule.maxExposureBps,
+            ...(verdict ? { verdict } : {}),
+          };
         }),
       }];
     }),
@@ -96,7 +117,7 @@ export function plannerInput(view: GroupView): PlannerInput {
 /** The plan as the kernel reads it. Only the action, asset, pool and amount come from the planner. */
 function planOf(group: AssetGroup, view: GroupView, intent: Exclude<Intent, { action: "HOLD" }>, attempt: number, ticketSeconds: number, networkId: string) {
   const { params, hash, epoch } = view.mandate;
-  const index = intent.asset === "USDC" ? 0 : 1;
+  const index = slotOf(intent.asset);
   const amount = BigInt(intent.amount);
   let minEffect = amount;
   if (intent.action === "SUPPLY") {
@@ -133,6 +154,32 @@ export function createAssetAgent(config: AssetAgentConfig) {
   const ticketSeconds = config.ticketSeconds ?? 300;
   const retryAfter = config.retryAfterSeconds ?? 60;
   const limits = config.limits ?? DEFAULT_LIMITS;
+  const rest = config.restSeconds ?? 3600;
+  const review = config.review ?? reviewPool;
+  const maxMoves = config.maxMovesPerDay ?? MAX_MOVES_PER_DAY;
+
+  /**
+   * What may be done with a pool now. A review that fails or does not answer in time is NO_NEW: it never stands in the
+   * way of bringing money back. A pool left within the last day is NO_NEW however well it looks now.
+   */
+  async function verdictOf(target: string, token: string): Promise<PoolReview["verdict"]> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("review timed out")), config.reviewTimeoutMs ?? REVIEW_TIMEOUT_MS); });
+    const seen = await Promise.race([review(client, target, token), late]).then((r) => r.verdict, () => {
+      log(`pool ${target} could not be reviewed`);
+      return "NO_NEW" as const;
+    }).finally(() => clearTimeout(timer));
+    if (seen === "LEAVE") {
+      await pool.query("INSERT INTO lending_pool_left (pool) VALUES ($1) ON CONFLICT (pool) DO UPDATE SET left_at = now()", [target]);
+    }
+    if (seen !== "OK") return seen;
+    const left = await pool.query("SELECT 1 FROM lending_pool_left WHERE pool = $1 AND left_at > now() - make_interval(secs => $2)", [target, POOL_LEFT_HOLD_SECONDS]);
+    return left.rowCount ? "NO_NEW" : "OK";
+  }
+
+  const movesUsed = async (groupId: string) => (await pool.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM executions WHERE group_id = $1 AND kind = $2 AND state <> 'REJECTED' AND updated_at > now() - interval '1 day'`,
+    [groupId, ASSET_AGENT_KIND])).rows[0]!.n >= maxMoves;
   const reservation = (groupId: string) => (feeStroops: bigint): Reservation => ({
     feeStroops,
     scopes: [{ kind: "ACCOUNT", id: `asset-agent:${groupId}`, ...limits.perGroup }, { kind: "GLOBAL", id: "asset-agent", ...limits.global }],
@@ -246,22 +293,34 @@ export function createAssetAgent(config: AssetAgentConfig) {
     if (stopped(view)) return { outcome: "STOPPED" };
     assertOwnMoney(view);
 
-    const parsed = IntentSchema.safeParse(await planner.propose(plannerInput(view)));
+    const { rows: moved } = await pool.query<{ lately: boolean }>(
+      `SELECT COALESCE(max(updated_at) > now() - make_interval(secs => $2), false) AS lately
+         FROM executions WHERE group_id = $1 AND kind = 'ASSET_AGENT' AND state IN ('CONFIRMED','RECONCILED')`, [group.groupId, rest]);
+    const verdicts = new Map(await Promise.all(view.mandate.params.pools.map(async (p) => [
+      `${p.pool}/${p.asset}`, await verdictOf(p.pool, p.asset === 0 ? group.usdc : group.xlm),
+    ] as const)));
+    const spent = await movesUsed(group.groupId);
+    const parsed = IntentSchema.safeParse(await planner.propose(plannerInput(view, verdicts, !moved[0]!.lately, !spent)));
     if (parsed.success && parsed.data.action === "HOLD") return { outcome: "HOLD" };
     let raw: ReturnType<typeof planOf> | null = null;
     let decision: AssetDecision | null = null;
     let reasons: readonly string[] = ["PLAN_INVALID"];
     if (parsed.success) {
       const intent = parsed.data as Exclude<Intent, { action: "HOLD" }>;
+      // The dollar and the euro share a slot, so a plan naming the wrong one of the two is not read as the other.
+      const wrongCoin = intent.asset !== "XLM" && (intent.asset === "EURC") !== (view.mandate.params.mode === "EURC_ONLY");
       raw = planOf(group, view, intent, recent[0]!.failed, ticketSeconds, client.network.networkId);
       decision = evaluateAssetAction(parseAssetAction(raw), view.mandate, view.snapshot, view.now);
       reasons = decision.verdict === "DENY" ? [...decision.reasons] : [];
+      if (wrongCoin) reasons = ["PLAN_INVALID", ...reasons];
       // A position whose value fell is taken out, never added to, until the group has looked.
       if (intent.action === "SUPPLY" && (await quarantined(group))) reasons = ["GROUP_QUARANTINED", ...reasons];
       if (intent.action === "SUPPLY" && !(await priced(group))) reasons = ["PRICE_UNREADABLE", ...reasons];
+      if (intent.action === "SUPPLY" && spent) reasons = ["DAILY_MOVE_LIMIT", ...reasons];
       if (intent.action === "SUPPLY") {
         // A pool the terms do not name is refused by the kernel already.
-        const unpinned = await supplyRefusal(group, view.mandate.params.pools.some((p) => p.pool === intent.pool) ? intent.pool : null);
+        const unpinned = await supplyRefusal(
+          group, view.mandate.params.pools.some((p) => p.pool === intent.pool) ? intent.pool : null, slotOf(intent.asset) === 0 ? group.usdc : group.xlm);
         if (unpinned) reasons = [unpinned, ...reasons];
       }
     }
@@ -308,7 +367,7 @@ export function createAssetAgent(config: AssetAgentConfig) {
           AND NOT EXISTS (SELECT 1 FROM chat_events c WHERE c.group_id = e.group_id AND c.actor = 'system' AND c.client_key = 'agent-held:' || e.id)`,
       [group.groupId, ASSET_AGENT_KIND]);
     for (const row of rows) {
-      const name = row.asset === group.usdc ? "USDC" : "XLM";
+      const name = row.asset !== group.usdc ? "XLM" : group.mode === "EURC_ONLY" ? "EURC" : "USDC";
       const expected = row.min === null ? "an amount that was not recorded" : `at least ${units(BigInt(row.min))} ${name}`;
       const seen = !row.observed ? "the network recorded the move as failed"
         : `${row.observed.vaultEffect == null ? "no amount could be read back" : `${units(BigInt(row.observed.vaultEffect))} ${name}`}`
@@ -322,14 +381,21 @@ export function createAssetAgent(config: AssetAgentConfig) {
   const priced = async (group: AssetGroup) =>
     group.mode !== "MIXED" || chainReads.readPrice(client, group.addresses.vault).then(() => true, () => false);
 
-  /** Money is lent only by a vault that reads the pinned price sources, to a pool that runs the pinned code. */
-  async function supplyRefusal(group: AssetGroup, target: string | null): Promise<"PRICE_SOURCES_DIFFER" | "POOL_NOT_PINNED" | null> {
+  /**
+   * Money is lent only by a vault that reads the pinned price sources, to a pool that runs the pinned code and passes its
+   * review now. Bringing money back asks none of this.
+   */
+  async function supplyRefusal(
+    group: AssetGroup, target: string | null, token: string,
+  ): Promise<"PRICE_SOURCES_DIFFER" | "POOL_NOT_PINNED" | "POOL_FAILED_REVIEW" | null> {
     const refused = (check: Promise<void>) => check.then(() => false, (error: unknown) => {
       if (error instanceof Refusal && error.code === "CAPABILITY_UNAVAILABLE") return true;
       throw error;
     });
     if (await refused(verifySources(client, group, config.oracle ?? PINNED_ORACLE))) return "PRICE_SOURCES_DIFFER";
-    return target && (await refused(verifyPools(client, [{ pool: target }]))) ? "POOL_NOT_PINNED" : null;
+    if (!target) return null;
+    if (await refused(verifyPools(client, [{ pool: target }]))) return "POOL_NOT_PINNED";
+    return (await verdictOf(target, token)) === "OK" ? null : "POOL_FAILED_REVIEW";
   }
 
   /** The stored plan of a row, as it was checked. */
@@ -387,8 +453,11 @@ export function createAssetAgent(config: AssetAgentConfig) {
       if (plan.action === "SUPPLY" && (await quarantined(group))) throw new Refusal("GROUP_QUARANTINED");
       if (plan.action === "SUPPLY" && !(await priced(group))) throw new Refusal("READ_UNAVAILABLE", { field: "price" });
       if (plan.action === "SUPPLY") {
-        const unpinned = await supplyRefusal(group, plan.pool);
-        if (unpinned) throw new Refusal("CAPABILITY_UNAVAILABLE", { field: unpinned === "POOL_NOT_PINNED" ? "pool_code" : "price_sources" });
+        const unpinned = await supplyRefusal(group, plan.pool, plan.asset);
+        if (unpinned) {
+          const field = { PRICE_SOURCES_DIFFER: "price_sources", POOL_NOT_PINNED: "pool_code", POOL_FAILED_REVIEW: "pool_review" }[unpinned];
+          throw new Refusal("CAPABILITY_UNAVAILABLE", { field });
+        }
       }
       if (await nonceUsed(client, group.addresses.authority, agent, plan.nonce)) throw new Refusal("NONCE_USED");
       const check = () => {

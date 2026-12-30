@@ -20,7 +20,11 @@ export function transactionOf(row: { state: TransactionState; txHash: string | n
 /**
  * Member-scoped reads of the durable execution records; someone who left an asset group still reads what they sent there. Signed bytes and expectations are never selected. */
 export function executionReadsPort(pool: Pool): ExecutionReadsPort {
-  return {
+  const reads: ExecutionReadsPort = {
+    async byOperation(userId, operationId) {
+      const { rows } = await pool.query<{ id: string }>("SELECT id FROM executions WHERE action_key = 'sponsor:' || $1::text || ':' || $2::text", [userId, operationId]);
+      return rows[0] ? reads.get(userId, rows[0].id) : null;
+    },
     async get(userId, executionId): Promise<Execution | null> {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(executionId)) return null;
       const result = await pool.query<Row>(
@@ -39,4 +43,5 @@ export function executionReadsPort(pool: Pool): ExecutionReadsPort {
       };
     },
   };
+  return reads;
 }

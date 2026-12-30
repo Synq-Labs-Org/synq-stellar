@@ -5,7 +5,8 @@ import { Account, Address, Contract, Keypair, rpc, scValToNative, TransactionBui
 import { poolReaderOver, type PoolReader } from "@sync-stellar/private-wallet/pool-reader";
 import { verifyingKeyToScVal } from "@sync-stellar/private-wallet/xdr";
 import { verifyAssetContractsOnChain, type GroupContracts } from "../asset-groups-check.ts";
-import { NODE_URL } from "../chain-read.ts";
+import { DEFAULT_LEDGER_MS } from "@sync-stellar/domain/ledger-time";
+import { ledgerTargetMs, NODE_URL } from "../chain-read.ts";
 import { TESTNET_PASSPHRASE } from "../network.ts";
 import { fail } from "./errors.ts";
 import { ACCOUNT_WASM_SHA256, ASSETS, LENDING, POOL_WASM_SHA256 } from "./pins.ts";
@@ -15,6 +16,8 @@ export interface AccountRule { verifier: string; keyData: Uint8Array }
 export interface Chain {
   pool(address: string): PoolReader;
   ledger(): Promise<number>;
+  /** The network's target close time; five seconds where left out. */
+  ledgerMs?(): Promise<number>;
   time(): Promise<number>;
   /** Refuses unless the pool runs the pinned code with the pinned verifying key and the two test coins. */
   checkPool(address: string, verifyingKey: Uint8Array): Promise<void>;
@@ -70,6 +73,8 @@ export function testnetChain(url = NODE_URL): Chain {
     ledger: async () => (await (await node()).getLatestLedger()).sequence,
     time,
     account,
+    // A way out of the pool is not held up for this setting: five seconds stands where it cannot be read.
+    ledgerMs: () => ledgerTargetMs().catch(() => DEFAULT_LEDGER_MS),
     async checkPool(address, verifyingKey) {
       const { wasmHash, storage } = await instance(address);
       if (wasmHash !== POOL_WASM_SHA256) return fail("WRONG_POOL");

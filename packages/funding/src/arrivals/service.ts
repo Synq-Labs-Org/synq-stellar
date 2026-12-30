@@ -5,8 +5,8 @@
  */
 import { Refusal } from "@sync-stellar/domain";
 import {
-  ARC, STELLAR, arrivalClaimKey, arrivalSourceMismatches, assertArrivalRouteEnabled, buildArrivalApproveCall,
-  buildArrivalBurnCall, decodeMessage, describeArrivalBurn, messageHash, mintAndForwardCall, preflightArrivalApprove,
+  STELLAR, arrivalClaimKey, arrivalSourceMismatches, assertArrivalRouteEnabled, buildArrivalApproveCall,
+  buildArrivalBurnCall, decodeMessage, describeArrivalBurn, findChain, messageHash, mintAndForwardCall, preflightArrivalApprove,
   preflightArrivalBurn, sentMessages, verifyArrivalAttested, type ArrivalBurnDisplay, type ArrivalCall,
   type ArrivalExpectation, type ArrivalClaimOutcome, type ArrivalCreditOutcome, type Hex, type SourceReceipt,
 } from "@sync-stellar/plugin-cctp";
@@ -20,6 +20,8 @@ import type { ArrivalReceiverInfo, ArrivalRouteGate, ArrivalStore, ArrivalVerifi
 const HEX32 = /^[0-9a-f]{64}$/;
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 const CONFIRMED = ["CONFIRMED", "RECONCILED"];
+const groupEvents = (intent: ArrivalIntent, viewed: VerifiedDestination) =>
+  intent.kind === "GROUP" && viewed.receiver ? viewed.receiver.config : undefined;
 
 export interface ArrivalQuoteResult {
   readonly canBurn: boolean;
@@ -77,7 +79,8 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
     if (intent.destination.type === "RECEIVER") receiver = await ports.chain.receiverInfo(intent.destination.address);
     const viewed = verifiedDestinationFor(intent, receiver);
     if (account && intent.destination.type === "ACCOUNT") await ports.chain.verifyAccount(intent.destination.address, "ACCOUNT");
-    else if (account && intent.destination.type === "RECEIVER") await ports.chain.verifyAccount(intent.destination.recipient, "RECEIVER_PAYEE");
+    // A group's receiver pays its vault, which is proven from the receiver's own configuration and is nobody's account.
+    else if (account && intent.destination.type === "RECEIVER" && intent.kind !== "GROUP") await ports.chain.verifyAccount(intent.destination.recipient, "RECEIVER_PAYEE");
     return { viewed, expectation: expectationFor(intent, viewed), receiver };
   }
 
@@ -112,7 +115,7 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
       return { canBurn: false, reason: "CCTP_CLAIM_EXPIRED" };
     }
     const display = describeArrivalBurn({
-      kind: intent.kind, recipient: resolved.viewed.recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms,
+      kind: intent.kind, sourceDomain: intent.sourceDomain, recipient: resolved.viewed.recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms,
       maxFeeAtoms: intent.maxFeeAtoms, feeCapAtoms: intent.feeCapAtoms, minReceivedAtoms: intent.minReceivedAtoms,
     });
     return {
@@ -123,8 +126,8 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
   async function prepareBurn(request: ArrivalRequest): Promise<ArrivalBurnPlan> {
     const intent = normalizeArrivalRequest(request);
     gate.assert(intent.sourceDomain, STELLAR.domain);
-    // The calls built below are for Arc testnet's contracts, whatever a gate lets through.
-    if (intent.sourceDomain !== ARC.domain) throw new Refusal("CCTP_BLOCKED_PROVIDER", { sourceDomain: String(intent.sourceDomain) });
+    // The calls built below are only for a chain whose contracts are pinned, whatever a gate lets through.
+    if (!findChain(intent.sourceDomain)) throw new Refusal("CCTP_BLOCKED_PROVIDER", { sourceDomain: String(intent.sourceDomain) });
     const resolved = await resolve(intent);
     if (intent.destination.type === "RECEIVER" && now() >= intent.destination.expiresAt) {
       throw new Refusal("INTENT_EXPIRING", { id: intent.id });
@@ -134,7 +137,7 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
       throw new Refusal("RECEIVER_ALREADY_FINALIZED", { id: intent.id });
     }
     const burnRequest = {
-      kind: intent.kind, recipient: resolved.viewed.recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms,
+      kind: intent.kind, sourceDomain: intent.sourceDomain, recipient: resolved.viewed.recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms,
       maxFeeAtoms: intent.maxFeeAtoms, feeCapAtoms: intent.feeCapAtoms, minReceivedAtoms: intent.minReceivedAtoms,
     };
     const display = describeArrivalBurn(burnRequest);
@@ -282,7 +285,7 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
     let atoms: bigint | null = null;
     for (const e of events) {
       if (e.txHash.toLowerCase() !== result.txHash.toLowerCase()) continue;
-      const r = arrivalRecovered(e, receiver);
+      const r = arrivalRecovered(e, receiver, groupEvents(intent, viewed));
       if (r && r.claimId === claim.claimId && r.recovery === viewed.receiver.config.recovery) atoms = r.amount;
     }
     if (atoms === null) throw new Refusal("RECOVER_EVENT_NOT_FOUND", { id: intent.id, txHash: result.txHash });
@@ -301,12 +304,12 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
     const receiver = intent.destination.address;
     let credited: ArrivalCreditOutcome | null = null;
     for (const e of await ports.chain.events([receiver], fromLedger)) {
-      const recovered = arrivalRecovered(e, receiver);
+      const recovered = arrivalRecovered(e, receiver, groupEvents(intent, viewed));
       if (recovered && recovered.claimId === claim.claimId && recovered.recovery === viewed.receiver.config.recovery) {
         await ports.store.recordRecovery(intent.sourceDomain, claim.nonce, e.txHash.toLowerCase(), recovered.amount);
         continue;
       }
-      const paid = arrivalFinalized(e, receiver);
+      const paid = arrivalFinalized(e, receiver, groupEvents(intent, viewed));
       if (!paid || paid.claimId !== claim.claimId || paid.recipient !== viewed.receiver.config.recipient || paid.amount < viewed.receiver.config.minAmount) continue;
       // A claim that is recovery only is never credited, whoever made the receiver pay.
       if (claim.state !== "CLAIMED" || (await ports.store.getCredit(claim.claimId))) continue;
@@ -349,7 +352,9 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
     }
     const receiver = intent.destination.address;
     const info = await refreshReceiver(intent);
-    if (!info.exists || info.config === null || info.codeHash !== (viewed.receiver?.codeHash ?? null)) {
+    // A group's receiver keeps no such terms of its own: they were read from it and the vault as the destination was proven.
+    const config = intent.kind === "GROUP" ? viewed.receiver?.config ?? null : info.config;
+    if (!info.exists || config === null || info.codeHash !== (viewed.receiver?.codeHash ?? null)) {
       throw new Refusal("RECEIVER_NOT_READY", { field: "receiver" });
     }
     const finalized = info.finalized === true;
@@ -372,19 +377,20 @@ export function createArrivalFundingService(ports: ArrivalVerificationPorts) {
       throw new Refusal("RECEIVER_ALREADY_FINALIZED", { id: intentId });
     }
     if (recovering) {
-      if (current < expiresAt) return { status: "RECOVERY_PENDING_EXPIRY", expiresAt };
+      // A deposit receiver gives the money back as soon as the vault cannot take it; the others only after their deadline.
+      if (current < expiresAt && intent.kind !== "GROUP") return { status: "RECOVERY_PENDING_EXPIRY", expiresAt };
       if (balance <= 0n) return { status: "AWAITING_FUNDS", balance };
       return recoverBalance(intent, viewed, claim, recoverAttempt, fromLedger);
     }
-    if (balance < info.config.minAmount) return { status: "AWAITING_FUNDS", balance };
+    if (balance < config.minAmount) return { status: "AWAITING_FUNDS", balance };
     const actionKey = `arrival-finalize:${intent.id}${finalizeAttempt > 0 ? `:${finalizeAttempt}` : ""}`;
     const result = await ports.chain.execute({ contract: receiver, fn: "finalize", args: [], actionKey, kind: "RECEIVER_FINALIZE", groupId: null });
     if (!CONFIRMED.includes(result.state) || !result.txHash) return { status: result.state, txHash: result.txHash };
     const events = await ports.chain.events([receiver], fromLedger);
     const found = events.some((e) => {
       if (e.txHash.toLowerCase() !== result.txHash!.toLowerCase()) return false;
-      const f = arrivalFinalized(e, receiver);
-      return f !== null && f.claimId === claim.claimId && f.amount >= info.config!.minAmount && f.recipient === info.config!.recipient;
+      const f = arrivalFinalized(e, receiver, groupEvents(intent, viewed));
+      return f !== null && f.claimId === claim.claimId && f.amount >= config.minAmount && f.recipient === config.recipient;
     });
     if (!found) throw new Refusal("FINALIZE_EVENT_NOT_FOUND", { id: intentId, txHash: result.txHash });
     const saved = await ports.store.saveCredit(await creditCandidate(intent, viewed, claim, result.txHash.toLowerCase(), submittedBy));

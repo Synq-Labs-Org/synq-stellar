@@ -80,6 +80,7 @@ export async function settle(core: Core, record: ActionRecord, step: (s: Step) =
     await at("UNANSWERED");
     return "waiting";
   }
+  if (answer.txHash) flight.txHash = answer.txHash;
   if (answer.state === "CONFIRMED") {
     await core.sync().catch(() => {});
     return "landed";

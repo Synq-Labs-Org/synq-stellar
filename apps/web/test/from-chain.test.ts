@@ -6,6 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArrivalBurn, ArrivalQuote } from "@sync-stellar/schemas";
 import { switchToArc, shortOf, readFunds, discoverWallets, ARC_PARAMS } from "../src/lib/evmWallet.ts";
+import { chainByDomain, CHAINS } from "../src/lib/chains.ts";
+import { EVM_CHAINS } from "../../../plugins/cctp/src/chains.ts";
 import {
   amountAtoms, approve, burn, drop, failedOnChain, finish, letGo, readKept, recordHash, setAside, showByHand, Stopped, takeCalls, type Why,
 } from "../src/lib/fromChain.ts";
@@ -345,5 +347,24 @@ describe("the wallet itself", () => {
     expect(shortOf(funds, 25_000_000n)).toBeNull();
     expect(shortOf({ ...funds, native: 25n * 10n ** 18n }, 25_000_000n)).toBe("gas");
     expect(shortOf(funds, 25_000_001n)).toBe("usdc");
+  });
+});
+
+describe("the other chains", () => {
+  it("are pinned in the browser exactly as the server pins them", () => {
+    expect(CHAINS.map((c) => c.domain).sort()).toEqual(EVM_CHAINS.map((c) => c.domain).sort());
+    for (const c of EVM_CHAINS) {
+      expect(chainByDomain(c.domain)).toMatchObject({
+        chainId: c.chainId, pair: `${c.slug}:stellar-testnet`, usdc: c.usdc.toLowerCase(), rpcUrl: c.rpcUrls[0], explorer: c.explorer,
+        tokenMessenger: c.tokenMessenger.toLowerCase(), messageTransmitter: c.messageTransmitter.toLowerCase(), gas: c.gas,
+      });
+    }
+  });
+
+  it("asks only for gas where the gas coin is not the money", () => {
+    const funds = { units: 5_000_000n, native: 10n ** 15n, fee: 10n ** 14n, allowance: 0n };
+    expect(shortOf(funds, 5_000_000n, chainByDomain(6)!)).toBeNull();
+    expect(shortOf({ ...funds, native: 0n }, 5_000_000n, chainByDomain(6)!)).toBe("gas");
+    expect(shortOf(funds, 5_000_000n)).toBe("gas");
   });
 });

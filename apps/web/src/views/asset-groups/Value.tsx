@@ -12,6 +12,16 @@ const oldest = (price: Price, terms: AssetParams | null): number => {
   return price.source === "REFLECTOR" ? Number(limits?.reflectorMaxAge ?? 600n)
     : price.pair === "XLM/USD" ? Number(limits?.xlmMaxAge ?? 14_400n) : Number(limits?.usdcMaxAge ?? 90_000n);
 };
+/** The contract's reasons, in words. */
+const WHY_NOT: Record<string, string> = {
+  PriceStale: "The price is too old to add the coins up.",
+  PriceMissing: "There is no price to add the coins up with.",
+  PriceDivergence: "The two price sources disagree, so the coins are not added up.",
+  PriceInvalid: "A price source gave a price that cannot be used, so the coins are not added up.",
+  PriceOutOfBounds: "The price is outside what this group allows, so the coins are not added up.",
+  OracleCodeMismatch: "A price source has changed, so the coins are not added up.",
+  price_sources: "The price sources are not the ones Sync reviewed, so the coins are not added up.",
+};
 const ago = (seconds: number): string => (seconds < 60 ? "less than a minute ago" : seconds < 7200 ? `${Math.floor(seconds / 60)} minutes ago` : `${Math.floor(seconds / 3600)} hours ago`);
 
 export function Value({ balances, readAt, terms, now }: { balances: AssetBalances; readAt: string; terms: AssetParams | null; now: number }) {
@@ -26,7 +36,7 @@ export function Value({ balances, readAt, terms, now }: { balances: AssetBalance
     <>
       {stale ? <p className="muted">No estimate of the whole value: a price is older than this group allows.</p>
         : unread ? <p className="muted">No estimate of the whole value: a price cannot be read right now.</p>
-        : value.status !== "OK" ? <p className="muted">No estimate of the whole value: <bdi>{value.reason}</bdi></p>
+        : value.status !== "OK" ? <p className="muted">{WHY_NOT[value.reason] ?? <>No estimate of the whole value: <bdi>{value.reason}</bdi></>}</p>
         : <p>Estimated value of everything: <strong>about {range}</strong>. An estimate, not a payment.</p>}
       {known.length > 0 && <p className="muted">Prices from {sources === 1 ? "one source" : "two sources"}, the oldest {ago(Math.max(...known))}.</p>}
       <details className="exact">

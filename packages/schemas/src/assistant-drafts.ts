@@ -6,7 +6,6 @@
  * A field is either filled, with the person's own words to show beside it, or empty, with our sentence saying why.
  */
 import { z } from "zod";
-import { GROUP_ASSETS } from "./asset-groups.ts";
 import { atomsSchema, hex32Schema, timestampSchema, uuidSchema } from "./common.ts";
 
 export const assistantDraftPath = (ref: string): string => `/v1/assistant/drafts/${ref}`;
@@ -14,7 +13,8 @@ export const assistantDraftPath = (ref: string): string => `/v1/assistant/drafts
 export const FORM_DRAFT_KINDS = ["RULES", "PAYMENT", "REQUEST", "DEPOSIT"] as const;
 export type FormDraftKind = (typeof FORM_DRAFT_KINDS)[number];
 
-const coin = z.enum(GROUP_ASSETS);
+// Sync drafts for dollar and XLM groups and payments only: nothing here is ever in euros.
+const coin = z.enum(["USDC", "XLM"]);
 const bps = z.number().int().min(0).max(10_000);
 const pool = z.string().regex(/^C[A-Z2-7]{55}$/);
 const from = z.literal("message");

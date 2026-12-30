@@ -110,7 +110,9 @@ export class GroupChain extends LocalChain {
   }
 
   override client() {
-    const inner = (LocalChain.prototype.client.call(this) as ReturnType<LocalChain["client"]>).rpc();
+    // The bare port: a client around it here would pass each read through the request's gate twice, and an action
+    // with more than six reads at once would then wait on itself.
+    const inner = Promise.resolve((this as unknown as { port(): RpcPort }).port());
     return createChainClient({ rpcUrl: "https://fixture.invalid", server: this.wrap(inner) });
   }
 

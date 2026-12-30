@@ -8,7 +8,7 @@ import { createPipeline, readContractIdentity, type ChainClient, type ExecutionR
 import { Refusal } from "@sync-stellar/domain";
 import { createExecutionStore, readLastVersion, withTransaction, type Pool } from "@sync-stellar/ledger";
 import { pricedDepositConsent, type AssetVaultSnapshot } from "@sync-stellar/kernel";
-import { assetParamsToScVal, compareAddresses } from "@sync-stellar/mandate";
+import { ASSET_MODE_CODE, assetParamsToScVal, compareAddresses } from "@sync-stellar/mandate";
 import { ASSET_REFUSALS } from "@sync-stellar/schemas";
 import type {
   AssetTermsDto, AssetBalances, AssetDepositPreview, AssetDepositPreviewQuery, AssetDepositRequest, AssetExitRequest, AssetGroupDto, AssetHeld, AssetPoolFacts, AssetReviewedPools, AssetHolders, AssetOperation,
@@ -16,6 +16,7 @@ import type {
 } from "@sync-stellar/schemas";
 import * as calls from "./calls.ts";
 import * as chain from "./chain.ts";
+import { verifyCoins } from "./coins.ts";
 import { walletGroupMoves } from "./wallet-moves.ts";
 import { PRICE_ERRORS } from "./errors.ts";
 import { readSources, sourcesMatch, verifyPools, verifySources, type OracleConfig } from "./pinned.ts";
@@ -24,8 +25,8 @@ import { readReviewedPools, requireReviewed, REVIEWED_POOLS, type ReviewedPool }
 import { accountsOf, addressIn, findGroup, memberGroup, usersByAccount } from "./store.ts";
 import { buildParams, sealParams, termsDto } from "./terms.ts";
 import {
-  ASSET_INDEX, assetOfIndex, assetsOf, baseAssetOf, INTERFACE_VERSION, requireAsset, ROLES,
-  type AssetGroup, type CodeHashes, type Role,
+  ASSET_INDEX, assetOfIndex, assetsOf, baseAssetOf, INTERFACE_VERSION, requireAsset, ROLES, tokenOf,
+  type AssetGroup, type CodeHashes, type GroupAsset, type Role,
 } from "./types.ts";
 
 export interface Deployer {
@@ -40,13 +41,13 @@ export interface AssetGroupConfig {
   readonly enabled: boolean;
   /** The code new vaults are created with. Null refuses creation; existing groups keep their own record. */
   readonly pins: CodeHashes | null;
-  readonly tokens: { readonly usdc: string; readonly xlm: string; readonly registryVersion: number };
+  readonly tokens: { readonly usdc: string; readonly xlm: string; readonly eurc: string; readonly registryVersion: number };
   /** Null refuses new MIXED groups. */
   readonly oracle: OracleConfig | null;
   readonly pricedDeployment: boolean;
   /** The agent's public key that terms name. Null refuses proposals. */
   readonly agent: string | null;
-  readonly minFirstDeposit: { readonly usdc: bigint; readonly xlm: bigint };
+  readonly minFirstDeposit: { readonly usdc: bigint; readonly xlm: bigint; readonly eurc: bigint };
   pools(): Promise<readonly { pool: string; wasmHash: string }[]>;
   /** The lending pools rules may name. This build's own list unless a test gives another; never read from anywhere. */
   readonly reviewedPools?: readonly ReviewedPool[];
@@ -205,7 +206,7 @@ export function createAssetGroups(deps: ServiceDeps) {
     return {
       ...base, status: isReady ? "READY" : "PENDING", mode: group.mode, baseAsset: baseAssetOf(group.mode),
       interfaceVersion: group.interfaceVersion, registryVersion: group.registryVersion,
-      assets: assetsOf(group.mode).map((asset) => ({ asset, contract: asset === "USDC" ? group.usdc : group.xlm })),
+      assets: assetsOf(group.mode).map((asset) => ({ asset, contract: tokenOf(group, asset) })),
       founders: [...group.founders], pricedDepositDeployed: group.pricedAllowed, contracts,
     };
   }
@@ -214,7 +215,9 @@ export function createAssetGroups(deps: ServiceDeps) {
 
   function constructorArgs(group: AssetGroup): Record<Role, xdr.ScVal[]> {
     const { mandate, authority, vault } = group.addresses;
-    const mode = chain.u32Val({ USDC_ONLY: 0, XLM_ONLY: 1, MIXED: 2 }[group.mode]);
+    const mode = chain.u32Val(ASSET_MODE_CODE[group.mode]);
+    // The least the vault takes first, in the coin of its first slot.
+    const minFirst = group.mode === "EURC_ONLY" ? config.minFirstDeposit.eurc : config.minFirstDeposit.usdc;
     const usdc = chain.addressVal(group.usdc);
     const xlm = chain.addressVal(group.xlm);
     const oracle = group.mode === "MIXED" ? config.oracle! : null;
@@ -227,7 +230,7 @@ export function createAssetGroups(deps: ServiceDeps) {
       authority: [chain.addressVal(mandate), chain.addressVal(vault)],
       vault: [struct({
         mode, mandate: chain.addressVal(mandate), authority: chain.addressVal(authority), usdc, xlm,
-        min_first: xdr.ScVal.scvVec([chain.i128Val(config.minFirstDeposit.usdc), chain.i128Val(config.minFirstDeposit.xlm)]),
+        min_first: xdr.ScVal.scvVec([chain.i128Val(minFirst), chain.i128Val(config.minFirstDeposit.xlm)]),
         allow_priced_deposit: xdr.ScVal.scvBool(group.pricedAllowed),
         oracle: xdr.ScVal.scvVec(oracle ? [struct({
           chainlink: chain.addressVal(oracle.chainlink), chainlink_hash: chain.bytes32Val(oracle.chainlinkHash),
@@ -247,6 +250,8 @@ export function createAssetGroups(deps: ServiceDeps) {
     if (group?.ready) return view(userId, groupId);
     if (!config.enabled) throw off();
     if (!deps.deployer) throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "asset_groups" });
+    const firstSlot = input.mode === "EURC_ONLY" ? config.tokens.eurc : config.tokens.usdc;
+    await verifyCoins(client, group ?? { mode: input.mode, usdc: firstSlot, xlm: config.tokens.xlm });
     if (!group) {
       // What the group holds and who its founders are is fixed here for good, so it is its maker's to do. Anyone may finish it.
       const maker = await pool.query("SELECT 1 FROM memberships WHERE group_id = $1 AND user_id = $2 AND status = 'ACTIVE' AND role = 'CREATOR'", [groupId, userId]);
@@ -277,9 +282,11 @@ export function createAssetGroups(deps: ServiceDeps) {
           `INSERT INTO asset_groups (group_id, mode, base_asset, interface_version, registry_version, usdc, xlm, founders, priced_allowed,
              mandate, authority, vault, mandate_wasm, authority_wasm, vault_wasm, created_by)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT (group_id) DO NOTHING`,
-          [groupId, input.mode, baseAssetOf(input.mode), INTERFACE_VERSION, config.tokens.registryVersion, config.tokens.usdc, config.tokens.xlm,
+          [groupId, input.mode, baseAssetOf(input.mode), INTERFACE_VERSION, config.tokens.registryVersion, firstSlot, config.tokens.xlm,
             founders, priced, address("mandate"), address("authority"), address("vault"),
             pins.mandate, pins.authority, pins.vault, userId]);
+        // Somebody invited from now on is told the coin before joining (packages/conversation).
+        if (input.mode === "EURC_ONLY") await db.query("UPDATE groups SET intended_holds = 'EURC_ONLY' WHERE id = $1", [groupId]);
       });
       group = (await findGroup(pool, groupId))!;
       // Lost the race to a request for another mode or other price rules: that one stands.
@@ -357,7 +364,7 @@ export function createAssetGroups(deps: ServiceDeps) {
   }
   /** The pools of rules that may still be signed or started: each on the reviewed list, and running the listed code. */
   async function verifyListedPools(group: AssetGroup, pools: readonly { pool: string; asset: number; wasmHash: string }[]): Promise<void> {
-    requireReviewed(reviewed, pools.map((p) => ({ pool: p.pool, token: p.asset === ASSET_INDEX.USDC ? group.usdc : group.xlm, wasmHash: p.wasmHash })));
+    requireReviewed(reviewed, pools.map((p) => ({ pool: p.pool, token: p.asset === ASSET_INDEX.XLM ? group.xlm : group.usdc, wasmHash: p.wasmHash })));
     await verifyPools(client, pools);
   }
   async function mayPropose(userId: string, groupId: string): Promise<void> {
@@ -369,6 +376,7 @@ export function createAssetGroups(deps: ServiceDeps) {
     const { group, account } = await acting(userId, groupId);
     await chain.verifyLinks(client, group);
     await verifySources(client, group, config.oracle);
+    await verifyCoins(client, group);
     // The contracts take only a key account as the agent.
     if (!config.agent?.startsWith("G")) throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "agent" });
     await refuseLeftOut(group, account);
@@ -393,9 +401,9 @@ export function createAssetGroups(deps: ServiceDeps) {
         throw new Refusal(ASSET_REFUSALS.signTooShort.code, { field: ASSET_REFUSALS.signTooShort.field });
       }
     }
-    const tokenOf = (asset: "USDC" | "XLM") => (asset === "USDC" ? group.usdc : group.xlm);
+    for (const p of input.pools) requireAsset(group.mode, p.asset);
     // Asked before the market reader, so that nothing it knows can put a pool on the list.
-    requireReviewed(reviewed, input.pools.map((p) => ({ pool: p.pool, token: tokenOf(p.asset) })));
+    requireReviewed(reviewed, input.pools.map((p) => ({ pool: p.pool, token: tokenOf(group, p.asset) })));
     const observed = input.pools.length ? await config.pools() : [];
     const built = buildParams(input, {
       group, members, agent: config.agent, networkId: client.network.networkId, now: await chain.closeTime(client),
@@ -425,6 +433,7 @@ export function createAssetGroups(deps: ServiceDeps) {
     requireOwnAgent(proposal);
     await chain.verifyCode(client, group, ["vault"]);
     await verifySources(client, group, config.oracle);
+    await verifyCoins(client, group);
     await verifyListedPools(group, proposal.params.pools);
     const [active, now] = await Promise.all([chain.readActive(client, group.addresses.mandate), chain.closeTime(client)]);
     return {
@@ -440,6 +449,7 @@ export function createAssetGroups(deps: ServiceDeps) {
     const { group } = await ready(userId, groupId);
     await chain.verifyLinks(client, group);
     await verifySources(client, group, config.oracle);
+    await verifyCoins(client, group);
     const proposal = await chain.readProposal(client, group.addresses.mandate);
     if (proposal?.hash === hash) {
       requireOwnAgent(proposal);
@@ -456,7 +466,7 @@ export function createAssetGroups(deps: ServiceDeps) {
 
   /* ---- money in ---- */
 
-  async function quoteOne(group: AssetGroup, asset: "USDC" | "XLM", amount: bigint) {
+  async function quoteOne(group: AssetGroup, asset: GroupAsset, amount: bigint) {
     requireAsset(group.mode, asset);
     return refusedByContract(() => chain.previewDeposit(client, group.addresses.vault, ASSET_INDEX[asset], amount));
   }
@@ -467,6 +477,19 @@ export function createAssetGroups(deps: ServiceDeps) {
     return { shares, usdc, xlm };
   }
 
+  /**
+   * Both coins are taken in the group's own proportion, worked out again when the transaction runs. While money is lent
+   * that proportion moves with the pool's interest, so the amounts a member approved no longer match and the network
+   * refuses them. Refused here, before anything is prepared or approved. What the ledger does not say is not "nothing
+   * lent".
+   */
+  async function refuseBothWhileLent(group: AssetGroup): Promise<void> {
+    const lent = await chain.readPools(client, group.addresses.vault).catch(() => {
+      throw new Refusal(ASSET_REFUSALS.bothUnread.code, { field: ASSET_REFUSALS.bothUnread.field });
+    });
+    if (lent.length) throw new Refusal(ASSET_REFUSALS.bothWhileLent.code, { field: ASSET_REFUSALS.bothWhileLent.field });
+  }
+
   async function depositPreview(userId: string, groupId: string, q: AssetDepositPreviewQuery): Promise<AssetDepositPreview> {
     const { group } = await ready(userId, groupId);
     const one = q.asset !== undefined && q.amountAtoms !== undefined && q.maxUsdcAtoms === undefined && q.maxXlmAtoms === undefined;
@@ -475,14 +498,16 @@ export function createAssetGroups(deps: ServiceDeps) {
     if (one) requireAsset(group.mode, q.asset!);
     await chain.verifyCode(client, group, ["vault"]);
     await verifySources(client, group, config.oracle);
+    await verifyCoins(client, group);
     if (both) {
+      await refuseBothWhileLent(group);
       const r = await quoteBoth(group, BigInt(q.maxUsdcAtoms!), BigInt(q.maxXlmAtoms!));
       return { sharesAtoms: r.shares.toString(), takes: pair(r.usdc, r.xlm), priced: false, band: null, valueAtoms: null, heldAtoms: null };
     }
     const amount = BigInt(q.amountAtoms!);
     const r = await quoteOne(group, q.asset!, amount);
     return {
-      sharesAtoms: r.shares.toString(), takes: pair(q.asset === "USDC" ? amount : 0n, q.asset === "XLM" ? amount : 0n), priced: r.priced,
+      sharesAtoms: r.shares.toString(), takes: pair(q.asset === "XLM" ? 0n : amount, q.asset === "XLM" ? amount : 0n), priced: r.priced,
       band: r.priced ? { loNum: String(r.lo_num), loDen: String(r.lo_den), hiNum: String(r.hi_num), hiDen: String(r.hi_den) } : null,
       valueAtoms: r.priced ? String(r.value) : null, heldAtoms: r.priced ? String(r.held) : null,
     };
@@ -513,11 +538,13 @@ export function createAssetGroups(deps: ServiceDeps) {
     await settleEarlierDeposit(userId, groupId);
     await chain.verifyLinks(client, group);
     await verifySources(client, group, config.oracle);
+    await verifyCoins(client, group);
     const active = await chain.readActive(client, group.addresses.mandate);
     const now = await chain.closeTime(client);
     if (!active || active.paused || now >= active.params.expiresAt) throw new Refusal("MANDATE_NOT_OPEN");
     if (!active.params.members.includes(account)) throw new Refusal("NOT_A_VOTER");
     requireOwnAgent(active);
+    if (input.kind === "BOTH") await refuseBothWhileLent(group);
     // The pools the rules allow, and any that still holds some of the group's money.
     await verifyPools(client, [...active.params.pools, ...await chain.readPools(client, group.addresses.vault)]);
     const deadline = now + DEPOSIT_SECS;
@@ -550,7 +577,7 @@ export function createAssetGroups(deps: ServiceDeps) {
     return {
       call: calls.depositOne(group, { ...common, asset: input.asset, amount, allowPriced: input.allowPriced }),
       summary: `Deposit ${amount} ${input.asset} atoms for at least ${input.minSharesAtoms} shares${q.priced ? ", at a price" : ""}`,
-      consent: { ...consent, sharesAtoms: q.shares.toString(), amounts: pair(input.asset === "USDC" ? amount : 0n, input.asset === "XLM" ? amount : 0n), allowPriced: input.allowPriced },
+      consent: { ...consent, sharesAtoms: q.shares.toString(), amounts: pair(input.asset === "XLM" ? 0n : amount, input.asset === "XLM" ? amount : 0n), allowPriced: input.allowPriced },
     };
   }
 
@@ -567,12 +594,14 @@ export function createAssetGroups(deps: ServiceDeps) {
     // must not take a figure read before it for one read after it.
     const ledgers: number[] = [];
     const seen = (ledger: number) => { ledgers.push(ledger); };
-    const [book, valuation, pools, mine, locked, sources] = await Promise.all([
+    const [book, valuation, pools, mine, locked, sources, frozen] = await Promise.all([
       chain.readBook(client, vault, seen), chain.readValuation(client, vault), chain.readPools(client, vault, seen),
       account ? chain.readShares(client, vault, account, "shares", seen) : 0n,
       account ? chain.readShares(client, vault, account, "locked", seen) : 0n,
       // Needed only once there is XLM to price, so a failure here counts only then.
       mixed ? readSources(client, vault).then((read) => ({ read }), (error: unknown) => ({ error })) : null,
+      // A warning only, so a failed read leaves the balances as they are.
+      group.mode === "EURC_ONLY" ? chain.readFrozen(client, tokenOf(group, "EURC"), vault).catch(() => undefined) : undefined,
     ]);
     const held = valuation.held;
     const base = baseAssetOf(group.mode);
@@ -605,8 +634,9 @@ export function createAssetGroups(deps: ServiceDeps) {
     });
     return {
       groupId, ledger: Math.min(valuation.ledger, ...ledgers), mode: group.mode, baseAsset: base, totalShares: String(book.totalShares),
-      lockedShares: String(book.locked), assets, positions: pools.map((p) => ({ pool: p.pool, asset: assetOfIndex(p.asset) })),
+      lockedShares: String(book.locked), assets, positions: pools.map((p) => ({ pool: p.pool, asset: assetOfIndex(group.mode, p.asset) })),
       me: { sharesAtoms: String(mine), lockedSharesAtoms: String(locked), claim: pair(claim[0], claim[1]) }, value,
+      ...(frozen === undefined ? {} : { frozen }),
     };
   }
 
@@ -632,7 +662,7 @@ export function createAssetGroups(deps: ServiceDeps) {
 
   async function reviewedPools(userId: string, groupId: string): Promise<AssetReviewedPools> {
     const { group } = await open(userId, groupId);
-    const coins = assetsOf(group.mode).map((asset) => ({ asset, token: asset === "USDC" ? group.usdc : group.xlm }));
+    const coins = assetsOf(group.mode).map((asset) => ({ asset, token: tokenOf(group, asset) }));
     return { coins: await readReviewedPools(client, coins, undefined, reviewed) };
   }
 
@@ -647,7 +677,7 @@ export function createAssetGroups(deps: ServiceDeps) {
       me: { sharesAtoms: String(found.me.shares), lockedSharesAtoms: String(found.me.locked) },
       coins: assetsOf(group.mode).map((asset) => ({ asset, cashAtoms: String(found.cash[ASSET_INDEX[asset]]), reservedExitAtoms: String(found.reserved[ASSET_INDEX[asset]]) })),
       pools: found.pools.map((p) => ({
-        pool: p.pool, asset: assetOfIndex(p.asset), state: p.state,
+        pool: p.pool, asset: assetOfIndex(group.mode, p.asset), state: p.state,
         positionAtoms: atoms(p.positionAtoms), freeAtoms: atoms(p.freeAtoms), partAtoms: atoms(p.partAtoms),
       })),
     };
@@ -671,9 +701,12 @@ export function createAssetGroups(deps: ServiceDeps) {
   async function exit(userId: string, groupId: string, operationId: string, input: AssetExitRequest): Promise<Prepared> {
     const { group, account } = await leaving(userId, groupId);
     const d = { member: account, shares: BigInt(input.sharesAtoms), minUsdc: BigInt(input.minUsdcAtoms), minXlm: BigInt(input.minXlmAtoms), opId: operationId };
+    // A dollar and a euro share the first slot: giving one up by the other's name would sign for the wrong coin.
+    for (const leg of input.forfeit) if (leg.asset !== "XLM") requireAsset(group.mode, leg.asset);
+    const first = baseAssetOf(group.mode) === "EURC" ? "EURC" : "USDC";
     return {
       call: calls.redeemInKind(group, { ...d, forfeit: input.forfeit }),
-      summary: `Leave with ${d.shares} shares for at least ${d.minUsdc} USDC atoms and ${d.minXlm} XLM atoms`
+      summary: `Leave with ${d.shares} shares for at least ${d.minUsdc} ${first} atoms and ${d.minXlm} XLM atoms`
         + (input.forfeit.length ? `, giving up ${input.forfeit.map((l) => (l.leg === "POOL" ? `the ${l.asset} position in ${l.pool}` : `${l.leg === "FREE" ? "all cash" : "the reserved cash"} of ${l.asset}`)).join(" and ")}` : ""),
       consent: { ...NOTHING, operationId, sharesAtoms: input.sharesAtoms, minAmounts: pair(d.minUsdc, d.minXlm) },
     };
@@ -685,7 +718,7 @@ export function createAssetGroups(deps: ServiceDeps) {
     const d = { member: account, shares: BigInt(input.sharesAtoms), minUsdc: BigInt(input.minUsdcAtoms), minXlm: BigInt(input.minXlmAtoms), deadline, opId: operationId };
     return {
       call: calls.requestRedeem(group, d),
-      summary: `Queue a withdrawal of ${d.shares} shares for at least ${d.minUsdc} USDC atoms and ${d.minXlm} XLM atoms`,
+      summary: `Queue a withdrawal of ${d.shares} shares for at least ${d.minUsdc} ${baseAssetOf(group.mode) === "EURC" ? "EURC" : "USDC"} atoms and ${d.minXlm} XLM atoms`,
       consent: { ...NOTHING, operationId, deadline: iso(deadline), sharesAtoms: input.sharesAtoms, minAmounts: pair(d.minUsdc, d.minXlm) },
       async after(prepared) {
         await pool.query(
@@ -708,7 +741,7 @@ export function createAssetGroups(deps: ServiceDeps) {
     if (!rows.length && !(await chain.readRequest(client, group.addresses.vault, account, requestId)).request) throw new Refusal("RESOURCE_NOT_FOUND");
   }
 
-  async function unwind(userId: string, groupId: string, requestId: string, target: { pool: string; asset: "USDC" | "XLM" }): Promise<Prepared> {
+  async function unwind(userId: string, groupId: string, requestId: string, target: { pool: string; asset: GroupAsset }): Promise<Prepared> {
     const { group, account } = await leaving(userId, groupId);
     requireAsset(group.mode, target.asset);
     await ownRequest(group, account, requestId);
@@ -798,7 +831,7 @@ export function createAssetGroups(deps: ServiceDeps) {
         const queued = onChain.get(`${stored.member}:${stored.request_id}`);
         const r = queued ? { ...stored, state: "OPEN" as const, set_aside_usdc: String(queued.earmark[0]), set_aside_xlm: String(queued.earmark[1]) } : stored;
         const amounts = assetsOf(group.mode).map((asset) => {
-          const key = asset === "USDC" ? "usdc" : "xlm";
+          const key = asset === "XLM" ? "xlm" : "usdc";
           if (r.state === "PAID") return { asset, status: "PAID" as const, atoms: r[`paid_${key}`] };
           if (r.state === "CANCELLED" || r.state === "DROPPED") return { asset, status: "NONE" as const, atoms: "0" };
           // Gone from the vault without an answer this server saw, or a payment in flight.

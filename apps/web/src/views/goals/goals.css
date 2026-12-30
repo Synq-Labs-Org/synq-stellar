@@ -1,0 +1,90 @@
+/* Goals (views/goals). Calm: rings and figures, nothing bouncing. */
+.goal-page { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; min-width: 0; margin: 0 auto; padding: 8px 0 40px; text-align: center; }
+.goal-back { align-self: flex-start; min-height: 44px; align-content: center; color: var(--muted); font-size: 14px; }
+.goal-name { margin: 0; font-size: 22px; font-weight: 400; overflow-wrap: anywhere; }
+.goal-ring { position: absolute; inset: 0; margin: auto; fill: none; stroke: var(--line); stroke-width: 3; pointer-events: none; }
+.goal-ring-part { stroke: var(--ink); stroke-linecap: round; transition: stroke-dasharray .6s var(--move); }
+.goal-ring-good .goal-ring-part { stroke: var(--green); }
+.goal-ring-warn .goal-ring-part { stroke: var(--amber); }
+.goal-ring-off .goal-ring-part { stroke: var(--muted); }
+.goal-orbit { position: relative; width: min(360px, 100%); aspect-ratio: 1; }
+.goal-middle { position: absolute; inset: 0; display: grid; place-items: center; }
+.goal-middle > * { grid-area: 1 / 1; }
+.goal-over { display: flex; flex-direction: column; align-items: center; max-width: 160px; z-index: 1; text-shadow: 0 1px 8px rgb(0 0 0 / .8); }
+.goal-over strong { font-size: 40px; font-weight: 400; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.goal-over span { font-size: 13px; color: var(--ink); }
+.goal-people { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.goal-people li { position: absolute; left: calc(50% + var(--x) * 41%); top: calc(50% + var(--y) * 41%); display: flex; flex-direction: column; align-items: center; width: 66px; transform: translate(-50%, -50%); }
+.goal-people span, .goal-people small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.goal-people small { color: var(--muted); }
+.goal-people li[data-mark="good"] small { color: var(--green); }
+.goal-people li[data-mark="held"] small { color: var(--amber); }
+.goal-orbit[data-many] .goal-people span, .goal-orbit[data-many] .goal-people small { display: none; }
+.goal-orbit[data-many] .goal-people li { width: 36px; }
+.goal-said h2 { margin: 0 0 4px; font-size: 22px; font-weight: 400; overflow-wrap: anywhere; }
+.goal-said p { margin: 4px 0; overflow-wrap: anywhere; }
+.goal-time { color: var(--muted); }
+.goal-hint { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.goal-warning { margin: 0; color: var(--amber); font-size: 13px; }
+.goal-quiet, .goal-cancel { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; background: none; box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.goal-go { width: 100%; min-height: 48px; border-radius: 999px; background: var(--pool); color: var(--on-pool); }
+.goal-lead { margin: 0; font-size: 18px; text-align: center; }
+.goal-done { margin: 0; text-align: center; color: var(--green); }
+.goal-lines { width: 100%; margin: 0; text-align: left; font-size: 14px; }
+.goal-lines > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.goal-lines dt { color: var(--muted); }
+.goal-lines dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.goal-amount { display: grid; place-items: center; }
+.goal-amount > * { grid-area: 1 / 1; }
+.goal-amount > div { display: flex; flex-direction: column; align-items: center; z-index: 1; max-width: 100%; }
+.goal-amount input { width: calc(var(--chars) * 1ch + 24px); max-width: 260px; min-height: 48px; padding: 0 4px; border: 0; background: transparent; box-shadow: none; color: var(--ink); font-size: 36px; font-weight: 400; text-align: center; }
+.goal-amount input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 12px; }
+.goal-amount span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.goal-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.goal-chips button { min-height: 44px; padding: 0 16px; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+.goal-chips button[aria-pressed="true"] { background: var(--raised); }
+.goal-label { margin: 0; color: var(--muted); font-size: 13px; }
+.goal-who p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 0; }
+.goal-answers { width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+.goal-answers li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(3ch, auto); align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.goal-answers span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-answers small { color: var(--muted); }
+.goal-answers b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.goal-section { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 720px; margin: 0 auto; padding-bottom: 32px; }
+.goal-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.goal-starts button { min-height: 44px; padding: 0 18px; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+.goal-row { display: flex; align-items: center; gap: 12px; min-height: 64px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+.goal-mini { position: relative; display: grid; place-items: center; flex: none; min-width: 52px; }
+.goal-mini > * { grid-area: 1 / 1; }
+.goal-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.goal-row-text bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-row small, .goal-card small, .goal-card-wrap > small, .goal-asks, .goal-question small { color: var(--muted); font-size: 13px; }
+.goal-row b { font-weight: 400; text-align: right; }
+.goal-card-line { list-style: none; }
+.goal-card-wrap { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 420px; text-align: left; }
+.goal-asks { min-height: 24px; text-decoration: none; }
+.goal-card { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 24px; background: #0c0d10; box-shadow: inset 0 0 0 1px var(--line); }
+.goal-card > a { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; color: var(--ink); text-decoration: none; }
+.goal-card .goal-mini { min-width: 84px; }
+.goal-card .goal-mini b { z-index: 1; font-weight: 400; text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+.goal-card small[data-tone="good"] { color: var(--green); }
+.goal-card-act { flex: none; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--pool); color: var(--on-pool); font-size: 14px; }
+.goal-question { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 18px; border-radius: 26px; background: #0c0d10; box-shadow: inset 0 0 0 1px var(--line); text-align: left; }
+.goal-question-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.goal-question-head > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.goal-question-head b { display: inline-flex; align-items: center; gap: 6px; font-size: 24px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.goal-bar { display: flex; height: 6px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.goal-bar i { background: var(--ink); transition: width .6s var(--move); }
+.goal-bar i.mine { background: var(--muted); }
+.goal-question-line { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.goal-question-line strong { font-weight: 500; }
+.goal-question-line span { color: var(--muted); font-size: 13px; }
+.goal-answers li[data-answer="Yes"] small, .goal-answers li[data-answer="Paid"] small, .goal-answers li[data-answer="Sent back"] small { color: var(--green); }
+.goal-answers li[data-answer="Held"] small { color: var(--amber); }
+.goal-pair { display: flex; gap: 10px; }
+.goal-pair > button { flex: 1; }
+.goal-other { min-height: 48px; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+.goal-box { width: 100%; margin: 0; padding: 12px 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; text-align: left; overflow-wrap: anywhere; }
+.goal-box.warn { background: var(--warn-bg); box-shadow: none; color: var(--amber); }
+.goal-box.good { color: var(--green); }
+@media (prefers-reduced-motion: reduce) { .goal-ring-part, .goal-bar i { transition: none; } }

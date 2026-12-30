@@ -1,5 +1,7 @@
 /** What each stop is called on the screen. Nothing was sent by any of them. */
+import type { SourceChain } from "../../lib/chains.ts";
 import type { Why } from "../../lib/fromChain.ts";
+import { fullName } from "./parts.tsx";
 
 export const STOPPED: Record<Why, string> = {
   BUSY: "A transfer is already open here. Finish it first.",
@@ -7,7 +9,7 @@ export const STOPPED: Record<Why, string> = {
   NO_LOCKS: "This browser cannot do this safely. Use a newer one.",
   GONE: "This transfer changed in another tab.",
   DIFFERS: "Do not send anything. What the server prepared does not match.",
-  WRONG_CHAIN: "Your wallet is on another chain. Switch it to Arc testnet.",
+  WRONG_CHAIN: "Your wallet is on another chain. Switch it to the one you picked.",
   WRONG_ACCOUNT: "Your wallet is on another account than the one that approved.",
   SHORT_USDC: "Not enough USDC in this wallet.",
   SHORT_GAS: "Keep a little USDC in this wallet for the fee.",
@@ -18,6 +20,13 @@ export const STOPPED: Record<Why, string> = {
   NOT_APPROVED: "Approve first.",
 };
 
+/** The same, naming the chain where the words depend on it. */
+export function stoppedWords(why: Why, chain: SourceChain): string {
+  if (why === "WRONG_CHAIN") return `Your wallet is on another chain. Switch it to ${fullName(chain.domain)}.`;
+  if (why === "SHORT_GAS" && chain.gas.symbol !== "USDC") return `This wallet needs a little ${chain.gas.symbol} on ${fullName(chain.domain)} for gas.`;
+  return STOPPED[why];
+}
+
 /** The server's reasons for offering nothing. */
 export const REASONS: Record<string, string> = {
   CCTP_ROUTE_DISABLED: "Adding from another chain is switched off.",
@@ -26,3 +35,6 @@ export const REASONS: Record<string, string> = {
   ACCOUNT_NOT_VERIFIED: "Your Sync account could not be confirmed. If it is not created yet, create it first.",
   RECEIVER_CODE_EXPIRING: "Adding from another chain is paused for upkeep.",
 };
+
+/** The step was refused because old data is archived; views/safety offers the waking over the sheet. */
+export const WOKEN = "Old data had to be woken first. Nothing was sent. Once it is awake, approve this step again.";

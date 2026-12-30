@@ -7,7 +7,7 @@ import { listReadyGroups, type AssetGroup, type ReviewedPool } from "@sync-stell
 import { Refusal } from "@sync-stellar/domain";
 import { withTransaction, type Pool } from "@sync-stellar/ledger";
 import {
-  cashLow, coinsOf, DAY, exposureOf, poolSeen, proposal, refused, type Exposure, type PoolRow, type PoolSight, type Seen,
+  cashLow, coinName, coinsOf, DAY, exposureOf, poolSeen, proposal, refused, type Exposure, type PoolRow, type PoolSight, type Seen,
 } from "./observe.ts";
 import { endings, openEpisodes, step, tellHeld, type Episode } from "./store.ts";
 import { POOL_KINDS, type GroupReading, type PoolNow, type WatchChain, type WatchKind } from "./types.ts";
@@ -203,7 +203,7 @@ async function judge(db: PoolClient, group: AssetGroup, read: Read | undefined, 
       // What was said about a pool that no longer concerns the group ends without saying the pool is well.
       for (const old of open.filter((e) => (POOL_KINDS as readonly string[]).includes(e.kind) && e.facts.pool === address)) {
         const coin = old.subject.split(":")[1];
-        if (there.some((e) => !coin || coin === (e.asset === 0 ? "USDC" : "XLM"))) continue;
+        if (there.some((e) => !coin || coin === coinName(e.asset, group.mode === "EURC_ONLY"))) continue;
         seen.push({ kind: old.kind as WatchKind, subject: old.subject, said: "FALSE", needs: 2, mark: reading.closeSecs, over: (facts) => ({ ...facts, over: "NO_EXPOSURE" }) });
       }
     }

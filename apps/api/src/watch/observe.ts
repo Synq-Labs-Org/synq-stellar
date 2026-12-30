@@ -3,6 +3,7 @@
  * is a third answer: it opens nothing, closes nothing and is never taken for "fine".
  */
 import type { AssetGroup } from "@sync-stellar/asset-groups";
+import { REVIEWED_COINS } from "@sync-stellar/schemas";
 import type { GroupReading, PoolNow, WatchKind } from "./types.ts";
 
 export type Said = "TRUE" | "FALSE" | "UNKNOWN";
@@ -26,15 +27,16 @@ export interface Seen {
 
 export const DAY = 86_400;
 export const iso = (secs: number): string => new Date(secs * 1000).toISOString();
-const coinName = (asset: number) => (asset === 0 ? "USDC" as const : "XLM" as const);
-export const coinsOf = (mode: AssetGroup["mode"]): number[] => (mode === "USDC_ONLY" ? [0] : mode === "XLM_ONLY" ? [1] : [0, 1]);
+/** `euro`: the group's first coin slot holds EURC, not USDC. */
+export const coinName = (asset: number, euro: boolean) => (asset === 1 ? "XLM" as const : euro ? "EURC" as const : "USDC" as const);
+export const coinsOf = (mode: AssetGroup["mode"]): number[] => (mode === "MIXED" ? [0, 1] : mode === "XLM_ONLY" ? [1] : [0]);
 /** Rules that are in force: there are some and their time has not passed. */
 const inForce = (reading: GroupReading) => (reading.active && reading.closeSecs < reading.active.expiresAt ? reading.active : null);
 
 export function cashLow(mode: AssetGroup["mode"], reading: GroupReading): Seen[] {
   const rules = inForce(reading);
   return coinsOf(mode).map((asset): Seen => {
-    const coin = coinName(asset);
+    const coin = coinName(asset, mode === "EURC_ONLY");
     const base = { kind: "CASH_LOW" as const, subject: coin, needs: 2 as const, mark: reading.closeSecs };
     if (!rules) return { ...base, said: "FALSE", over: (facts) => ({ ...facts, over: "NO_RULES" }) };
     const spare = reading.free[asset]! - reading.earmarked[asset]!;
@@ -127,7 +129,8 @@ const whyStopped = (status: number) => (status <= 3 ? "ON_ICE" as const : status
 export async function poolSeen(
   sight: PoolSight, parts: readonly { asset: number; token: string; part: bigint | null }[],
 ): Promise<Seen[]> {
-  const coins = parts.map((p) => ({ coin: coinName(p.asset), partAtoms: p.part === null ? null : String(p.part) }));
+  const nameOf = (p: { asset: number; token: string }) => coinName(p.asset, p.token === REVIEWED_COINS.EURC.contract);
+  const coins = parts.map((p) => ({ coin: nameOf(p), partAtoms: p.part === null ? null : String(p.part) }));
   const all = parts.map((p) => sight.rows(p.token));
   const known = all.every((r) => r !== null) ? all as (readonly [PoolRow, PoolRow])[] : null;
   const mark = Math.min(...all.map((r) => r?.[0].observedSecs ?? Number.MAX_SAFE_INTEGER));
@@ -138,7 +141,7 @@ export async function poolSeen(
     ({ kind, subject, said, needs: 1, mark, since, open: () => ({ facts: { ...facts, pool }, card: facts }), over: () => facts });
 
   if (!known) return (["POOL_STOPPED", "BACKSTOP_SHORT", "POOL_CODE"] as const).map((kind) => card(kind, pool, "UNKNOWN", {}))
-    .concat(parts.flatMap((p) => (["LENT_OUT", "FREE_LOW"] as const).map((kind) => card(kind, `${pool}:${coinName(p.asset)}`, "UNKNOWN", {}))));
+    .concat(parts.flatMap((p) => (["LENT_OUT", "FREE_LOW"] as const).map((kind) => card(kind, `${pool}:${nameOf(p)}`, "UNKNOWN", {}))));
 
   // Stopped, and code changed: the recorder says it, and the API's own reading has to say it too.
   const bad = both(known, (r) => stoppedStatus(r.status));
@@ -154,7 +157,7 @@ export async function poolSeen(
     if (!agrees) stopped = "UNKNOWN";
     else if (bad) why = whyStopped(now.status!);
   }
-  const named = bad || !off.length ? coins : coins.filter((c) => off.some((p) => coinName(p.asset) === c.coin));
+  const named = bad || !off.length ? coins : coins.filter((c) => off.some((p) => nameOf(p) === c.coin));
   seen.push(card("POOL_STOPPED", pool, stopped, { why, coins: named }));
 
   const short: Said = both(known, (r) => r.backstopOk === false) ? "TRUE" : both(known, (r) => r.backstopOk === true) ? "FALSE" : "UNKNOWN";
@@ -170,7 +173,7 @@ export async function poolSeen(
 
   parts.forEach((p, i) => {
     const rows = [known[i]!];
-    const coin = coinName(p.asset);
+    const coin = nameOf(p);
     const subject = `${pool}:${coin}`;
     const usedBps = known[i]![0].utilBps;
     // "Taking it out may have to wait" is nothing to say to a group with nothing there.

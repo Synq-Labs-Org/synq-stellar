@@ -188,7 +188,7 @@ describe("a payment a wallet signs and pays for", () => {
     const from = await link(alice, funded(10n * XLM, { subentries: 3, sponsoring: 2, sponsored: 1, selling: 15_000_000n }));
     const spendable = 55_000_000n;
     expect((await get(alice, `/v1/me/wallets/${from.id}/spendable`)).json()).toEqual({
-      address: from.wallet.publicKey(), xlmAtoms: String(spendable), usdcAtoms: null, reserveStroops: "30000000", classicFeeStroops: "10000",
+      address: from.wallet.publicKey(), xlmAtoms: String(spendable), usdcAtoms: null, eurcAtoms: null, reserveStroops: "30000000", classicFeeStroops: "10000",
     });
     const to = funded().publicKey();
     expect(refusal(await make(alice, send(from, to, { amountAtoms: String(spendable - 10_000n + 1n) })))).toEqual(["NOT_ENOUGH_FUNDS", "XLM"]);

@@ -20,13 +20,18 @@ export interface Move {
   readonly pools?: readonly string[];
 }
 
-/** The registry's coins, repeated here because the registry is built on this package. A test holds the two together. */
-export function coins(networkId: string): readonly { contract: string; assetId: string }[] {
+/**
+ * The reviewed coins by their asset IDs, with the slot each takes in a vault: its first coin, or its second (XLM). They
+ * are repeated here because the registry is built on this package and the research worker may reach no further than
+ * it. A test holds these to the reviewed list (packages/schemas/src/coins.ts).
+ */
+export function coins(networkId: string): readonly { contract: string; assetId: string; slot: 0 | 1 }[] {
   const base = { network: "STELLAR", networkId, epoch: STELLAR_TESTNET_EPOCH, decimals: 7 } as const;
-  return [
-    defineAsset({ ...base, symbol: "USDC", kind: "STELLAR_ISSUED", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5", contract: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" }),
-    defineAsset({ ...base, symbol: "XLM", kind: "NATIVE", contract: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" }),
-  ].map((a) => ({ contract: a.contract!, assetId: a.id }));
+  return ([
+    [defineAsset({ ...base, symbol: "USDC", kind: "STELLAR_ISSUED", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5", contract: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" }), 0],
+    [defineAsset({ ...base, symbol: "XLM", kind: "NATIVE", contract: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" }), 1],
+    [defineAsset({ ...base, symbol: "EURC", kind: "STELLAR_ISSUED", issuer: "GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO", contract: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ" }), 0],
+  ] as const).map(([a, slot]) => ({ contract: a.contract!, assetId: a.id, slot }));
 }
 
 const I128_MAX = (1n << 127n) - 1n;
@@ -47,7 +52,7 @@ interface Reading { move: Move["move"]; party: string | null; expected: Expected
 const bad = (): never => { throw new Error("unreadable"); };
 const atoms = (v: unknown): bigint => (typeof v === "bigint" && v >= 0n && v <= I128_MAX ? v : bad());
 const address = (v: unknown): string => (typeof v === "string" && /^[CG][A-Z2-7]{55}$/.test(v) ? v : bad());
-/** The vault's asset index: 0 is USDC and 1 is XLM, the order of `coins`. */
+/** The vault's asset index: 0 is the group's first coin (USDC or EURC) and 1 is XLM. */
 const index = (v: unknown): number => (v === 0 || v === 1 ? v : bad());
 
 function readingOf(seen: Seen, vault: string): Reading | null {
@@ -101,7 +106,7 @@ function moveOf(seen: Seen, transfers: readonly Transfer[], withdrawals: readonl
   let party = reading.party;
   for (const want of reading.expected) {
     if (want.atoms === 0n) continue;
-    const found = left.filter((t) => (want.coin === null || t.coin === want.coin) && (want.from === null || t.from === want.from)
+    const found = left.filter((t) => (want.coin === null || known[t.coin]!.slot === want.coin) && (want.from === null || t.from === want.from)
       && (want.to === null || t.to === want.to));
     if (found.length !== 1 || found[0]!.atoms !== want.atoms) return null;
     // Where the event does not say who paid, the money is the member's only if it left their own account.

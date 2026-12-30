@@ -36,6 +36,7 @@ import { NoWalletBanner, SetUpPayments } from "./views/SetUpPayments.tsx";
 import { clearPaymentMemory } from "./lib/asked.ts";
 import { forgetTypedRules } from "./lib/draft-typed.ts";
 import { useInvoicing } from "./lib/invoicing.ts";
+import { forgetAlerts } from "./lib/alerts.ts";
 import { currentHash, forgetInvite } from "./lib/resume.ts";
 import { forgetPrivateOnSignOut } from "./lib/private/forget.ts";
 import { PaymentView } from "./views/Payment.tsx";
@@ -44,6 +45,9 @@ import { SwapView } from "./views/swaps/Swap.tsx";
 import { Send } from "./views/Send.tsx";
 import { Wallet } from "./views/Wallet.tsx";
 import { Wallets } from "./views/Wallets.tsx";
+import { AlertsPage } from "./views/safety/AlertsPage.tsx";
+import { WakeHost } from "./views/safety/WakeHost.tsx";
+import { PasskeyNudge } from "./views/safety/PasskeyNudge.tsx";
 import { BusinessView } from "./views/business/BusinessPage.tsx";
 import { Businesses } from "./views/business/Businesses.tsx";
 import { CheckoutPage, GuestCheckout } from "./views/business/Checkout.tsx";
@@ -54,8 +58,11 @@ import { AssistantOn, WishesOn } from "./lib/assistant.ts";
 import type { Private } from "./lib/private/hooks.ts";
 import { PrivateContext } from "./views/private/context.ts";
 import { PrivateHost } from "./views/private/Host.tsx";
+import { GuestPay } from "./views/split/GuestPay.tsx";
+import { ProofCheck } from "./views/proof/ProofCheck.tsx";
 import { PrivatePage } from "./views/private/PrivatePage.tsx";
 import { parseBusinessRoute, type BusinessRoute } from "./views/business/routes.ts";
+import { GoalPage } from "./views/goals/GoalPage.tsx";
 // One file of page styles for each area, after the shared ones.
 import "./styles/entry.css";
 import "./styles/decisions.css";
@@ -70,8 +77,12 @@ export type Route =
   /** Starting a group. With an id: the group is made, and people are being added. */
   | { view: "new"; groupId: string | null }
   | { view: "services" }
+  /** A pay link and a payment proof: both open with no account. */
+  | { view: "pay" }
+  | { view: "proof" }
   | { view: "account" }
   | { view: "security" }
+  | { view: "alerts" }
   | { view: "setup"; welcome: boolean }
   | { view: "invite"; token: string }
   | { view: "people"; chatId: string | null }
@@ -79,7 +90,8 @@ export type Route =
   | { view: "wallet"; page: "home" | "send" | "ask" | "payment" | "wallets" | "request" | "receipt" | "swap" | "private"; id: string | null }
   | { view: "group"; groupId: string; tab: Tab }
   /** A group the reader has left and still has money in. */
-  | { view: "held"; groupId: string };
+  | { view: "held"; groupId: string }
+  | { view: "goal"; goalId: string };
 
 export function parseRoute(hash: string): Route {
   const [path = ""] = hash.replace(/^#\/?/, "").split("?");
@@ -88,8 +100,11 @@ export function parseRoute(hash: string): Route {
   if (business) return business;
   if (head === "new") return { view: "new", groupId: first && /^[0-9a-f-]{36}$/.test(first) ? first : null };
   if (head === "services") return { view: "services" };
+  if (head === "pay") return { view: "pay" };
+  if (head === "proof") return { view: "proof" };
   if (head === "account") return { view: "account" };
   if (head === "security") return { view: "security" };
+  if (head === "alerts") return { view: "alerts" };
   if (head === "setup") return { view: "setup", welcome: first === "welcome" };
   if (head === "invite" && first && /^[A-Za-z0-9_-]{43}$/.test(first)) {
     return { view: "invite", token: first };
@@ -109,6 +124,7 @@ export function parseRoute(hash: string): Route {
   if (head === "g" && first && /^[0-9a-f-]{36}$/.test(first)) {
     return { view: "group", groupId: first, tab: TABS.find((t) => t === second) ?? "chat" };
   }
+  if (head === "goal" && /^[0-9a-f]{64}$/.test(first ?? "")) return { view: "goal", goalId: first! };
   if (head === "held" && first && /^[0-9a-f-]{36}$/.test(first)) return { view: "held", groupId: first };
   return { view: "home" };
 }
@@ -212,6 +228,8 @@ function Workspace({ session, lost, onProfileDone, onSignOut }: {
         )}
         {route.view !== "security" && <ClosingBanner at={hash.split("?")[0]!} />}
         <ClosedUnsigned />
+        <WakeHost />
+        {route.view === "home" && <PasskeyNudge userId={session.user.id} groups={groups.data?.groups.length ?? null} />}
         <WatchNotices />
         <ViewBoundary at={hash.split("?")[0]!}>
           {route.view === "group" && <AssistantOn.Provider value={sync}><WishesOn.Provider value={wishes}><GroupView key={route.groupId} groupId={route.groupId} tab={route.tab} me={session.user.id} onAccessLost={reload} people={people} /></WishesOn.Provider></AssistantOn.Provider>}
@@ -238,7 +256,9 @@ function Workspace({ session, lost, onProfileDone, onSignOut }: {
           {route.view === "account" && <Passkeys session={session} onSignOut={onSignOut}
             profile={me.data ? <ProfilePhoto profile={me.data} onSaved={me.set} />
               : !!me.error && <Notice tone="warn">Your profile and photo cannot be read just now. <button type="button" className="link" onClick={me.reload}>Try again</button></Notice>} />}
+          {route.view === "alerts" && <AlertsPage />}
           {route.view === "held" && <HeldPage key={route.groupId} groupId={route.groupId} />}
+          {route.view === "goal" && <GoalPage key={route.goalId} goalId={route.goalId} me={session.user.id} />}
           {route.view === "home" && <><NoWalletBanner /><Groups /></>}
           {route.view === "new" && <NewGroupFlow groupId={route.groupId} me={session.user.id} people={people} onCreated={reload} />}
         </ViewBoundary>
@@ -275,6 +295,8 @@ export function App() {
     );
   }, [signedOut]);
 
+  if (route.view === "pay") return <GuestPay />;
+  if (route.view === "proof") return <ProofCheck />;
   if (!checked) return <p className="pad checking" role="status">Checking your session…</p>;
   // Somebody with a checkout link may pay it without an account.
   if (!session && route.view === "checkout") return <GuestCheckout />;
@@ -286,6 +308,7 @@ export function App() {
     forgetTypedRules();
     forgetInvite();
     void forgetPrivateOnSignOut();
+    void forgetAlerts();
     // A chat or invite address is not left for whoever signs in next.
     history.replaceState(null, "", location.pathname + location.search);
     setLost(undefined);

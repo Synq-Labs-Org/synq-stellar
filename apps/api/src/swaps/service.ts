@@ -10,7 +10,7 @@
  *   again before an approval is asked, before it is taken and before anything is sent.
  */
 import { Address, xdr } from "@stellar/stellar-sdk";
-import { readBalances, type ChainClient, type EnvelopeSigner } from "@sync-stellar/chain-stellar";
+import { credentialsOf, readBalances, type ChainClient, type EnvelopeSigner } from "@sync-stellar/chain-stellar";
 import { Refusal, STELLAR_TESTNET_EPOCH } from "@sync-stellar/domain";
 import {
   createAccountBindings, createEntryApprovals, keepEntryApproval, createWalletLinks, TESTNET_SMART_ACCOUNT, type EntryApproval, type RelyingParty,
@@ -292,7 +292,6 @@ export function createSwaps(deps: SwapsDeps) {
 }
 
 function addressOf(entryXdr: string): string | null {
-  const { credentials } = xdr.SorobanAuthorizationEntry.fromXdr(entryXdr, "base64");
-  return credentials.type === "sorobanCredentialsSourceAccount" ? null
-    : Address.fromScAddress((credentials.value as xdr.SorobanAddressCredentials).address).toString();
+  const credentials = credentialsOf(xdr.SorobanAuthorizationEntry.fromXdr(entryXdr, "base64"));
+  return credentials ? Address.fromScAddress(credentials.address).toString() : null;
 }

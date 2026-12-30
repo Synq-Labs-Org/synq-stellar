@@ -1,6 +1,6 @@
-import { scValToNative, type rpc, type xdr } from "@stellar/stellar-sdk";
+import { Address, scValToNative, xdr, type rpc } from "@stellar/stellar-sdk";
 import type { RpcPort } from "@sync-stellar/chain-stellar";
-import type { Target } from "./keys.ts";
+import { code, persistent, type Target, type TargetOptions } from "./keys.ts";
 
 /** Everything this package asks of an RPC server. Nothing here can submit. */
 export type ReadPort = Pick<RpcPort, "getLedgerEntries" | "simulateTransaction" | "getAccount">;
@@ -49,8 +49,12 @@ export function valueOf(o: Observed | undefined): unknown {
 }
 
 export interface InstanceInfo {
-  /** null for a Stellar Asset Contract. */
+  /** null for a Stellar Asset Contract, and for code held by reference. */
   readonly wasmHash: Buffer | null;
+  /** Code held by reference (CAP-85): a tag entry on the owner names the hash, and the owner may change it. */
+  readonly externalRef: { readonly owner: string; readonly tag: xdr.ScVal } | null;
+  /** A Stellar Asset Contract: there is no code entry to keep alive. */
+  readonly builtIn: boolean;
   /** Instance storage by variant name. */
   readonly storage: ReadonlyMap<string, unknown>;
 }
@@ -65,5 +69,40 @@ export function instanceOf(o: Observed | undefined): InstanceInfo | null {
     const k = scValToNative(entry.key) as unknown;
     map.set(String(Array.isArray(k) ? k[0] : k), scValToNative(entry.val));
   }
-  return { wasmHash: executable.type === "contractExecutableWasm" ? Buffer.from(executable.wasmHash.toXdr()) : null, storage: map };
+  return {
+    wasmHash: executable.type === "contractExecutableWasm" ? Buffer.from(executable.wasmHash.toXdr()) : null,
+    externalRef: executable.type === "contractExecutableExternalRef"
+      ? { owner: Address.fromScAddress(executable.externalRef.executableOwner).toString(), tag: xdr.ScVal.scvExecutableTag(executable.externalRef.tag) }
+      : null,
+    builtIn: executable.type === "contractExecutableStellarAsset",
+    storage: map,
+  };
+}
+
+/**
+ * The entries each instance needs to run its code, each with its own lifetime: the code, and for code held by
+ * reference the tag entry that names it. The tag entries are read here, to learn the hash.
+ */
+export async function codeTargets(
+  instances: readonly Observed[],
+  read: (targets: readonly Target[]) => Promise<unknown>,
+  at: (target: Target) => Observed | undefined,
+  options: (instance: Observed) => TargetOptions,
+): Promise<Target[]> {
+  const found = instances.flatMap((e) => {
+    const info = instanceOf(e);
+    if (!info) return [];
+    const label = e.label.replace(/ instance$/, "");
+    const reference = info.externalRef
+      ? persistent(info.externalRef.owner, info.externalRef.tag, `${label} code reference`, "code", options(e))
+      : null;
+    return [{ e, label, hash: info.wasmHash, reference }];
+  });
+  const references = found.flatMap((f) => (f.reference ? [f.reference] : []));
+  if (references.length) await read(references);
+  return found.flatMap(({ e, label, hash, reference }) => {
+    const value = reference ? valueOf(at(reference)) : undefined;
+    const named = hash ?? (value instanceof Uint8Array && value.length === 32 ? Buffer.from(value) : null);
+    return [...(reference ? [reference] : []), ...(named ? [code(named, label, options(e))] : [])];
+  });
 }

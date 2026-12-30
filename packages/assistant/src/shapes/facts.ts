@@ -10,14 +10,17 @@ import { factRefSchema, personRefSchema, slot } from "./refs.ts";
 
 export const COINS = ["USDC", "XLM"] as const;
 export type Coin = (typeof COINS)[number];
+/** The coins a figure can be in. A euro group's money is read and shown; Sync drafts and suggests only in COINS. */
+export const FACT_COINS = [...COINS, "EURC"] as const;
+export type FactCoin = (typeof FACT_COINS)[number];
 export const COIN_DECIMALS = 7;
 
-/** The asset id of `@sync-stellar/domain`, limited to the two coins and their seven decimals. */
+/** The asset id of `@sync-stellar/domain`, limited to the reviewed coins and their seven decimals. */
 export const assetIdSchema = z.string().max(256)
-  .regex(/^stellar:[0-9a-f]{64}:[A-Za-z0-9]{1,16}:(XLM|USDC)(-G[A-Z2-7]{55})?:C[A-Z2-7]{55}:7$/);
-export function coinOf(assetId: string): Coin {
+  .regex(/^stellar:[0-9a-f]{64}:[A-Za-z0-9]{1,16}:(XLM|USDC|EURC)(-G[A-Z2-7]{55})?:C[A-Z2-7]{55}:7$/);
+export function coinOf(assetId: string): FactCoin {
   const symbol = assetId.split(":")[3]?.split("-")[0];
-  if (symbol !== "USDC" && symbol !== "XLM") throw new RangeError("unknown coin");
+  if (symbol !== "USDC" && symbol !== "XLM" && symbol !== "EURC") throw new RangeError("unknown coin");
   return symbol;
 }
 

@@ -5,7 +5,7 @@ import { useGroupPage } from "../group/context.ts";
 import { exitView, type ExitView } from "./model.ts";
 import { useExitCheck } from "./useExitCheck.ts";
 
-export function useExitPanel(open: boolean) {
+export function useExitPanel(open: boolean, held = false) {
   const { groupId, me, members, people, asset } = useGroupPage();
   // Only a group that holds coins has a rehearsal; the earlier kind is never asked about.
   const active = open && !!asset.group;
@@ -21,7 +21,7 @@ export function useExitPanel(open: boolean) {
   const [wanted, setWanted] = useState(false);
   useEffect(() => { if (!open) setWanted(false); }, [open]);
   const view: ExitView | null = !active || reads.absent ? null : exitView({
-    data: reads.data, unread: reads.unread, offline: reads.offline, now, groupId, me, members,
+    data: reads.data, unread: reads.unread, offline: reads.offline, now, groupId, me, members, held,
     coins: coinsOf(asset.group!.mode as Mode),
     chatOf: (userId) => {
       const contact = people?.data?.contacts.find((c) => c.userId === userId);

@@ -52,7 +52,7 @@ export type RemoveMemberResponse = z.infer<typeof removeMemberResponseSchema>;
 
 // Groups
 /** What a group's maker intends it to hold. It gives the group its colour and decides nothing about money. */
-export const intendedHoldsSchema = z.enum(["USDC_ONLY", "XLM_ONLY", "MIXED"]);
+export const intendedHoldsSchema = z.enum(["USDC_ONLY", "XLM_ONLY", "MIXED", "EURC_ONLY"]);
 /** `holds` is always sent. Optional only so that an answer without it still reads. */
 export const groupSchema = z.object({ id: uuidSchema, chainGroupId: hex32Schema, name: z.string(), createdBy: uuidSchema, holds: intendedHoldsSchema.nullable().optional() });
 export const memberSchema = z.object({ userId: uuidSchema, displayName: z.string(), role: z.enum(["CREATOR", "MEMBER"]), smartAccount: z.string().nullable(), username: z.string().optional(),

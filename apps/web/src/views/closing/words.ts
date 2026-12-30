@@ -46,6 +46,10 @@ export const UNKNOWN_KEEP = "We could not tell whether it was cancelled. Press K
 
 export const leftoverText = (l: CloseLeftover): string => `${grouped(l.amountAtoms)} ${l.asset} stays behind`;
 
+export const stoppingText = (g: { name: string; full: boolean }): string => (g.full
+  ? `The goal ${g.name} is full and was not paid. If it pays after you close, you cannot reach that money here.`
+  : `The goal ${g.name} pays you. It will stop taking money when your account closes.`);
+
 export interface Row { text: string; link: { href: string; label: string } | null }
 
 /** One line for one thing in the way, and where to deal with it. */
@@ -61,6 +65,13 @@ export function rowOf(item: CloseItem, all: readonly CloseItem[]): Row {
       const inside = all.some((other) => other.what === "GROUP" && other.id === item.id);
       return { text: `${name} still holds money of yours`, link: { href: inside ? `#/g/${item.id}/vault` : `#/held/${item.id}`, label: "Open" } };
     }
+    case "GOAL_MONEY":
+      return { text: `${grouped(item.amountAtoms ?? "0")} ${item.asset} of yours is in the goal ${name}`, link: { href: `#/goal/${item.id}`, label: "Take back" } };
+    case "GOAL_PAYS_YOU":
+      return {
+        text: `The goal ${name} is full and pays you ${grouped(item.amountAtoms ?? "0")} ${item.asset}. It is paid soon. If not, its givers can take it back after ${day(item.until!)}`,
+        link: { href: `#/goal/${item.id}`, label: "Open" },
+      };
     case "MOVING":
       return { text: "Money of yours is still on its way", link: { href: "#/wallet", label: "See it" } };
     case "REQUEST":

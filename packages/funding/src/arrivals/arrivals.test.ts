@@ -4,7 +4,7 @@ import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import type { ChainEvent } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
 import {
-  ARC, ARRIVAL_RECEIVER, EMPTY_ARRIVAL_LEDGER, STELLAR, arrivalClaimKey, arrivalHook, claimArrival, creditArrival, decodeMessage,
+  ARC, ARRIVAL_RECEIVER, DEPOSIT_RECEIVER_CODE_HASH, verifiedReceiver, EMPTY_ARRIVAL_LEDGER, STELLAR, arrivalClaimKey, arrivalHook, claimArrival, creditArrival, decodeMessage,
   personalAccount, verifiedArrivalReceiver, type ArrivalClaimCandidate, type ArrivalClaimOutcome, type ArrivalClaimRecord,
   type ArrivalCreditCandidate, type ArrivalCreditOutcome, type ArrivalCreditRecord, type ArrivalKind, type Hex,
 } from "@sync-stellar/plugin-cctp";
@@ -427,5 +427,100 @@ describe("arrival funding service", () => {
     expect(recovered).toMatchObject({ status: "RECOVERED", atoms: 500n });
     expect(late.store.recoveries.get(`${ARC.domain}:${lateClaim.verified.verification.message.nonce}`)).toMatchObject({ atoms: 500n });
     expect(late.store.ledger.credits).toEqual({});
+  });
+
+  // A group's receiver keeps no terms the arrival receiver's way: they come from its own constructor and the vault.
+  describe("money into a group", () => {
+    const VAULT = "CBELTNVMHMO5PDETHVPWW6RDULYRLVLNS54Y4OCOMN4TFYUECASDBTVH";
+    const ARRIVAL_VAULT_OTHER = "CCTONHZJXTKV6XJZ4I45TA7MLQQ2NREI3BOZUF3SUBZW2AFB5JLZHKH6";
+    const MEMBER = "CCI6PEGI3DSSG2PMRR6UYUZQZWSARTY2QUR4C3PIQWVDDUWW7PTF623S";
+    const request = () => receiverRequest("GROUP", { recovery: MEMBER, destination: { type: "RECEIVER", address: RECEIVER_C, recipient: VAULT, expiresAt: EXPIRES } });
+    const facts = (finalized: boolean): ArrivalReceiverInfo => ({
+      exists: true, codeHash: DEPOSIT_RECEIVER_CODE_HASH, config: null, finalized,
+      group: {
+        vault: VAULT, asset: STELLAR.usdc, intentId: CLAIM, member: MEMBER, recovery: MEMBER,
+        registered: { member: MEMBER, receiver: RECEIVER_C, maxAmount: UNIT, expiresAt: EXPIRES },
+      },
+    });
+    async function claimed(status?: ArrivalClaimStatus) {
+      const made = service();
+      if (status) made.store.defaultStatus = status;
+      made.chain.receivers.set(RECEIVER_C, facts(false));
+      const plan = await made.svc.prepareBurn(request());
+      const recipient = verifiedReceiver({ address: RECEIVER_C, kind: "GROUP", codeHash: DEPOSIT_RECEIVER_CODE_HASH, pinnedCodeHash: DEPOSIT_RECEIVER_CODE_HASH });
+      const attested = synthetic(arrivalHook(recipient, CLAIM));
+      const claim = await made.svc.claimArrival(plan.intentId, hex(asEmitted(attested)), { message: hex(attested), attestation: "0x1234" }, 6_400_000, "0x" + "aa".repeat(32), "worker");
+      made.chain.balances.set(`${STELLAR.usdc}:${RECEIVER_C}`, UNIT);
+      return { ...made, plan, claim, nonce: claim.verified.verification.message.nonce };
+    }
+    const event = (kind: "finalized" | "recovered", txHash: string): ChainEvent => ({
+      eventId: `${kind}:${txHash}`, contract: RECEIVER_C, ledger: 1, txHash, kind,
+      body: {
+        topics: [b64(xdr.ScVal.scvSymbol(kind)), b64(bytes32(CLAIM))],
+        value: b64(scMap([["amount", nativeToScVal(UNIT, { type: "i128" })], ...(kind === "finalized" ? [["shares", nativeToScVal(UNIT, { type: "i128" })] as [string, xdr.ScVal]] : [])])),
+      },
+    });
+
+    it("claims, has the receiver join the vault once, and credits the group", async () => {
+      const { chain, svc, store, plan, claim, nonce } = await claimed();
+      expect(claim.outcome.action).toBe("CLAIMED");
+      chain.onExecute = (action, txHash) => {
+        expect(action).toMatchObject({ kind: "RECEIVER_FINALIZE", contract: RECEIVER_C });
+        chain.eventsList.push(event("finalized", txHash));
+        chain.receivers.set(RECEIVER_C, facts(true));
+        chain.balances.set(`${STELLAR.usdc}:${RECEIVER_C}`, 0n);
+      };
+      expect(await svc.settleDestination(plan.intentId, nonce, "00".repeat(32), "worker")).toMatchObject({ status: "CREDITED" });
+      expect(store.ledger.credits[arrivalClaimKey(ARC.domain, nonce)]).toMatchObject({ atoms: UNIT, recipient: VAULT });
+      expect(chain.actions).toHaveLength(1);
+    });
+
+    it("gives it back to the member at once when the group cannot take it", async () => {
+      const { chain, svc, store, plan, claim, nonce } = await claimed({ claimable: false, reason: "GROUP_CANNOT_TAKE" });
+      expect(claim.outcome.action).toBe("RECOVERY");
+      chain.onExecute = (action, txHash) => {
+        expect(action.kind).toBe("RECEIVER_RECOVER");
+        chain.eventsList.push(event("recovered", txHash));
+        chain.balances.set(`${STELLAR.usdc}:${RECEIVER_C}`, 0n);
+      };
+      expect(await svc.settleDestination(plan.intentId, nonce, "00".repeat(32), "worker")).toMatchObject({ status: "RECOVERED", atoms: UNIT });
+      expect(store.ledger.credits).toEqual({});
+    });
+
+    const group = facts(false).group!;
+    it.each([
+      ["another vault", { vault: ARRIVAL_VAULT_OTHER }],
+      ["another member", { member: ARRIVAL_VAULT_OTHER }],
+      ["another way out", { recovery: ARRIVAL_VAULT_OTHER }],
+      ["another intent", { intentId: "12".repeat(32) }],
+      ["no registration", { registered: null }],
+      ["a registration for another receiver", { registered: { ...group.registered!, receiver: ARRIVAL_VAULT_OTHER } }],
+      ["a registration for another amount", { registered: { ...group.registered!, maxAmount: UNIT + 10n } }],
+      ["a registration with another end", { registered: { ...group.registered!, expiresAt: EXPIRES + 1 } }],
+    ])("gives out no burn when the receiver or the vault shows %s", async (_name, change) => {
+      const { chain, svc } = service();
+      chain.receivers.set(RECEIVER_C, { ...facts(false), group: { ...group, ...change } });
+      await expect(svc.prepareBurn(request())).rejects.toMatchObject({ code: expect.stringMatching(/^RECEIVER_(CONFIG_MISMATCH|NOT_READY)$/) });
+    });
+
+    it("never has one transfer join twice: a second claim and a second settle change nothing", async () => {
+      const { chain, svc, store, plan, nonce } = await claimed();
+      chain.onExecute = (_action, txHash) => {
+        chain.eventsList.push(event("finalized", txHash));
+        chain.receivers.set(RECEIVER_C, facts(true));
+        chain.balances.set(`${STELLAR.usdc}:${RECEIVER_C}`, 0n);
+      };
+      await svc.settleDestination(plan.intentId, nonce, "00".repeat(32), "worker");
+      expect(await svc.settleDestination(plan.intentId, nonce, "00".repeat(32), "after a restart")).toMatchObject({ status: "DUPLICATE" });
+      expect(chain.actions).toHaveLength(1);
+      expect(Object.keys(store.ledger.credits)).toHaveLength(1);
+    });
+
+    it("waits, and claims nothing as done, while the money or the receipt is not on the ledger", async () => {
+      const { chain, svc, store, plan, nonce } = await claimed();
+      chain.balances.set(`${STELLAR.usdc}:${RECEIVER_C}`, 0n);
+      expect(await svc.settleDestination(plan.intentId, nonce, "00".repeat(32), "worker")).toMatchObject({ status: "AWAITING_FUNDS" });
+      expect([chain.actions.length, store.ledger.credits]).toEqual([0, {}]);
+    });
   });
 });

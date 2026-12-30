@@ -5,8 +5,8 @@ import {
   cursorLedger, pollEvents, readContract, readContractIdentity, type ChainClient, type ChainEvent, type createPipeline, type EventCursor,
 } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
-import type { Queryable } from "@sync-stellar/ledger";
-import { ARRIVAL_RECEIVER, STELLAR } from "@sync-stellar/plugin-cctp";
+import { ledgerEntries, type Queryable } from "@sync-stellar/ledger";
+import { ARRIVAL_RECEIVER, DEPOSIT_RECEIVER_CODE_HASH, STELLAR } from "@sync-stellar/plugin-cctp";
 import { createStellarPort } from "../stellar.ts";
 import type { ArrivalReceiverConfig } from "./model.ts";
 import type { ArrivalChainPort, ArrivalReceiverInfo } from "./ports.ts";
@@ -98,6 +98,27 @@ export function createArrivalChainPort(deps: ArrivalChainDeps): ArrivalChainPort
     throw new Refusal("EVENT_PAGE_LIMIT");
   }
 
+  /** The deposit receiver's own configuration, the intent its vault holds under that id, and whether it has paid. */
+  async function depositReceiver(address: string): Promise<Pick<ArrivalReceiverInfo, "finalized" | "group">> {
+    const c = await stellar.receiverConfig(address);
+    if (!c) return { finalized: null };
+    // The receiver has no view for it: paying once is remembered in a `Finalized` entry.
+    const flag = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+      contract: Address.fromString(address).toScAddress(), key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Finalized")]),
+      durability: xdr.ContractDataDurability.persistent,
+    }));
+    const [registered, finalized] = await Promise.all([
+      stellar.vaultIntent(c.vault, c.intentId), ledgerEntries(client, flag).then((found) => found.entries.length > 0),
+    ]);
+    return {
+      finalized,
+      group: {
+        vault: c.vault, asset: c.asset, intentId: c.intentId, member: c.member, recovery: c.recovery,
+        registered: registered && { member: registered.member, receiver: registered.receiver, maxAmount: registered.maxAmount, expiresAt: Number(registered.expiresAt) },
+      },
+    };
+  }
+
   return {
     now: deps.now ?? (() => Math.floor(Date.now() / 1000)),
     latestLedger: async () => (await (await client.rpc()).getLatestLedger()).sequence,
@@ -119,6 +140,7 @@ export function createArrivalChainPort(deps: ArrivalChainDeps): ArrivalChainPort
         if (error instanceof Refusal && error.code === "CONTRACT_NOT_FOUND") return { exists: false, codeHash: null, config: null, finalized: null };
         throw error;
       }
+      if (codeHash === DEPOSIT_RECEIVER_CODE_HASH) return { exists: true, codeHash, config: null, ...await depositReceiver(address) };
       // Other code is asked nothing: it could answer anything.
       if (codeHash !== ARRIVAL_RECEIVER.codeHash) return { exists: true, codeHash, config: null, finalized: null };
       const config = decodeReceiverConfig((await readContract(client, address, "config")).value);

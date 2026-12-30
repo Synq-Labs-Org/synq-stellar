@@ -13,6 +13,8 @@ export default defineConfig({
     projects: [
       {
         plugins: [storybookTest({ configDir: fileURLToPath(new URL(".storybook", import.meta.url)) })],
+        // As in vite.config.ts: the shared packages ask node:crypto for sha256 alone.
+        resolve: { alias: { "node:crypto": fileURLToPath(new URL("./src/lib/private/node-crypto.ts", import.meta.url)) } },
         test: {
           name: "stories",
           browser: {

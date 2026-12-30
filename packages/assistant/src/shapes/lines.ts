@@ -110,7 +110,7 @@ export const LINES = {
   FEE_SHOWN_FIRST: { text: "You see the exact fee before you approve a payment.", from: "send.how" },
   PAYMENTS_ARE_PUBLIC: { text: "Payments are on a public ledger that anyone can look up. Names are not on it.", from: "sync.privacy" },
   WHAT_I_AM: { text: "I am Sync, a computer program. An outside AI service helps me answer, and it can change.", from: "assistant.what-it-is" },
-  ONLY_TWO_COINS: { text: "Only XLM and USDC on Stellar work.", from: "send.other-chains" },
+  ONLY_TWO_COINS: { text: "Only XLM, USDC and EURC on Stellar work.", from: "send.other-chains" },
   FIRST_DEPOSIT_MINIMUM: { text: "The first deposit into a group for coins has a smallest amount.", from: "group.first-deposit" },
   HOLDER_STAYS: { text: "Somebody who still has something in the group cannot be removed from its chat.", from: "group.remove-from-chat" },
   PAUSED_CAN_STILL_LEAVE: { text: "A paused group does not lock you in: you can still leave.", from: "safety.pause" },

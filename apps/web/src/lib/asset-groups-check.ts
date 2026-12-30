@@ -8,7 +8,7 @@ import { contractFacts, NoAnswer } from "./chain-read.ts";
 import { TESTNET_PASSPHRASE } from "./network.ts";
 import { authDigest, decodeEntry, toBase64Url, type Call, type Entry, type Value } from "./signing.ts";
 import { TOKENS } from "./pins.ts";
-import { COINS, coinAmount, type Coin, type Pair } from "./asset-groups.ts";
+import { COINS, coinAmount, slotOf, type Coin, type Pair } from "./asset-groups.ts";
 
 /** The vault, mandate and authority code this build accepts, from TESTNET_ASSET_GROUPS. While empty every action refuses. */
 export interface AssetPins { vaultCode: string; mandateCode: string; authorityCode: string }
@@ -25,6 +25,8 @@ export interface GroupContracts {
   /** The contract that holds the agent's powers. Only the rules name it. */
   authority: string;
   authorityCode?: string;
+  /** A euro group: its vault's first coin must be the reviewed EURC, not USDC. */
+  euro?: boolean;
 }
 
 /** A coin given up on leaving, named by the member: all free cash, the cash kept for queued exits, or one pool. */
@@ -55,8 +57,7 @@ const u32 = (v: number): Value => ({ t: "u32", v: String(v) });
 const u64 = (v: number): Value => ({ t: "u64", v: String(v) });
 const bytes = (v: string): Value => ({ t: "bytes", v });
 const symbol = (v: string): Value => ({ t: "symbol", v });
-const coinIndex = (coin: Coin): number => COINS.indexOf(coin);
-const leg = (l: Leg): Value => ({ t: "vec", v: l.kind === "Pool" ? [symbol("Pool"), address(l.pool), u32(coinIndex(l.coin))] : [symbol(l.kind), u32(coinIndex(l.coin))] });
+const leg = (l: Leg): Value => ({ t: "vec", v: l.kind === "Pool" ? [symbol("Pool"), address(l.pool), u32(slotOf(l.coin))] : [symbol(l.kind), u32(slotOf(l.coin))] });
 
 interface Named { contract: string; args: [string, Value][]; sub: { label: string; call: Call }[] }
 
@@ -71,7 +72,7 @@ export function expectedCall(action: Action, group: GroupContracts, member: stri
   const on = (contract: string, args: [string, Value][], sub: Named["sub"] = []): Named => ({ contract, args, sub });
   switch (action.fn) {
     case "deposit":
-      return on(group.vault, [payer, me, ["coin", u32(coinIndex(action.coin))], ["amount", i128(action.amount)], ["lowest shares", i128(action.minShares)],
+      return on(group.vault, [payer, me, ["coin", u32(slotOf(action.coin))], ["amount", i128(action.amount)], ["lowest shares", i128(action.minShares)],
         ["group rules", bytes(action.mandateHash)], ["deadline", u64(action.deadline)], ["operation reference", bytes(action.opId)],
         ["use of a price", { t: "bool", v: String(action.allowPriced) }]], [transfer(action.coin, action.amount)]);
     case "deposit_ratio":
@@ -87,7 +88,7 @@ export function expectedCall(action: Action, group: GroupContracts, member: stri
     case "cancel_redeem":
       return on(group.vault, [["who cancels", address(member)], me, ["request", bytes(action.requestId)]]);
     case "unwind_for_exit":
-      return on(group.vault, [me, ["request", bytes(action.requestId)], ["pool", address(action.pool)], ["coin", u32(coinIndex(action.coin))]]);
+      return on(group.vault, [me, ["request", bytes(action.requestId)], ["pool", address(action.pool)], ["coin", u32(slotOf(action.coin))]]);
     case "pay_out_former":
       return on(group.vault, [me, ["former member", address(action.holder)]]);
     case "approve":
@@ -153,10 +154,11 @@ export async function verifyAssetContractsOnChain(group: GroupContracts): Promis
   if (v.code !== fixed.vaultCode || m.code !== fixed.mandateCode || a.code !== fixed.authorityCode) {
     throw new Refused(["This group's contracts are not the reviewed ones this app knows."]);
   }
+  const first = TOKENS[group.euro ? "EURC" : "USDC"];
   const wired = v.links.get("mandate") === mandate && v.links.get("authority") === authority
-    && v.links.get("usdc") === TOKENS.USDC && v.links.get("xlm") === TOKENS.XLM
+    && v.links.get("usdc") === first && v.links.get("xlm") === TOKENS.XLM
     && m.links.get("vault") === vault && m.links.get("authority") === authority
-    && m.links.get("usdc") === TOKENS.USDC && m.links.get("xlm") === TOKENS.XLM
+    && m.links.get("usdc") === first && m.links.get("xlm") === TOKENS.XLM
     && a.links.get("mandate") === mandate && a.links.get("vault") === vault;
   if (!wired) throw new Refused(["This group's contracts do not name each other as expected."]);
 }

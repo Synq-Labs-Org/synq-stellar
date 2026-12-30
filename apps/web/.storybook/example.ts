@@ -35,7 +35,7 @@ export const ahead = (minutes: number): string => ago(-minutes);
 
 /** Answers that stay the same however often they are asked. */
 export const ok = (pattern: RegExp, body: unknown): Reply => [pattern, () => json(body)];
-export const refused = (pattern: RegExp, code = "CAPABILITY_UNAVAILABLE", status = 503): Reply => [pattern, () => refusal(code, status)];
+export const refused = (pattern: RegExp, code = "CAPABILITY_UNAVAILABLE", status = 503, field?: string): Reply => [pattern, () => refusal(code, status, field)];
 export const never = (pattern: RegExp): Reply => [pattern, () => new Promise<Response>(() => {})];
 export const lost = (pattern: RegExp): Reply => [pattern, () => Promise.reject(new TypeError("Failed to fetch"))];
 /** Loading, refused and unreachable for every read at once. */

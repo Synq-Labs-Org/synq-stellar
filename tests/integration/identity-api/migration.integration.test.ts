@@ -49,7 +49,7 @@ describe("0003_identity", () => {
 
     expect(await migrate(pool, source.replace(/\/$/, ""))).toEqual(["0003_identity.sql", "0004_wiring.sql", "0005_hardening.sql", "0006_redemptions.sql", "0007_redact_execution_errors.sql", "0008_signed_bytes.sql", "0009_money_cards.sql",
       "0010_research_purse.sql", "0011_research_session.sql", "0012_agent_run_data_class.sql", "0013_tx_state_detail.sql", "0014_recurring_buys.sql", "0015_passkey_proof.sql", "0016_people.sql", "0017_people_limits.sql", "0018_hold_count.sql",
-      "0019_wallets.sql", "0020_payment_intents.sql", "0021_approval_nonces.sql", "0022_payment_requests.sql", "0023_invoices.sql", "0024_asset_groups.sql", "0025_bridge_arrivals.sql", "0026_storage_upkeep.sql", "0027_wallet_sends.sql", "0028_one_account_address.sql", "0029_sign_in_methods.sql", "0030_business_step_ups.sql", "0031_group_holds.sql", "0032_session_passkey.sql", "0033_worker_passes.sql", "0034_operator_reviews.sql", "0035_leave_and_erase.sql", "0036_ai.sql", "0037_tx_state_people.sql", "0038_tx_state_amounts.sql", "0039_passkey_notices.sql", "0040_ai_only_after_the_yes.sql", "0041_market_records.sql", "0042_watch.sql", "0043_ai_drafts.sql", "0044_account_closing.sql", "0045_ai_wishes_marks.sql", "0046_ai_notice_without_a_name.sql", "0047_exit_check.sql", "0048_private.sql", "0049_private_member.sql", "0050_private_address_calls.sql", "0051_private_deposit_time.sql"]);
+      "0019_wallets.sql", "0020_payment_intents.sql", "0021_approval_nonces.sql", "0022_payment_requests.sql", "0023_invoices.sql", "0024_asset_groups.sql", "0025_bridge_arrivals.sql", "0026_storage_upkeep.sql", "0027_wallet_sends.sql", "0028_one_account_address.sql", "0029_sign_in_methods.sql", "0030_business_step_ups.sql", "0031_group_holds.sql", "0032_session_passkey.sql", "0033_worker_passes.sql", "0034_operator_reviews.sql", "0035_leave_and_erase.sql", "0036_ai.sql", "0037_tx_state_people.sql", "0038_tx_state_amounts.sql", "0039_passkey_notices.sql", "0040_ai_only_after_the_yes.sql", "0041_market_records.sql", "0042_watch.sql", "0043_ai_drafts.sql", "0044_account_closing.sql", "0045_ai_wishes_marks.sql", "0046_ai_notice_without_a_name.sql", "0047_exit_check.sql", "0048_private.sql", "0049_private_member.sql", "0050_private_address_calls.sql", "0051_private_deposit_time.sql", "0052_goals.sql", "0053_euro_groups.sql", "0054_alerts.sql", "0055_departures.sql", "0056_split_bills.sql", "0057_lending_pool_left.sql", "0058_group_chain_deposits.sql"]);
     expect((await pool.query("SELECT credential_id, sign_count FROM credentials ORDER BY credential_id")).rows).toEqual([
       { credential_id: "cred_A-1", sign_count: "10" }, { credential_id: "cred_B", sign_count: "4294967295" }, { credential_id: "cred_zero", sign_count: "0" },
     ]);
@@ -96,6 +96,36 @@ describe("0046_ai_notice_without_a_name", () => {
 
       await p.query("INSERT INTO ai_consents (group_id, user_id, notice_version) VALUES ($1, $2, 3)", [group, yes]);
       expect(await read("ai_speakers")).toEqual([yes]);
+    } finally {
+      await p.end();
+      await admin.query(`DROP DATABASE ${dbName} WITH (FORCE)`);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("0057_lending_pool_left", () => {
+  it("holds no pool back from a group that was there before it", async () => {
+    const dbName = `sync_test_${randomBytes(6).toString("hex")}`;
+    const dir = mkdtempSync(join(tmpdir(), "sync-mig-0057-"));
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const url = new URL(ADMIN);
+    url.pathname = `/${dbName}`;
+    const p = createPool(url.href);
+    try {
+      for (const file of (await import("node:fs")).readdirSync(source).filter((f) => f.endsWith(".sql") && f <= "0052_goals.sql").sort()) {
+        cpSync(join(source, file), join(dir, file));
+      }
+      await migrate(p, dir);
+      const [user, group] = [randomUUID(), randomUUID()];
+      await p.query("INSERT INTO users (id, display_name, network_id) VALUES ($1, 'Existing', $2)", [user, "c".repeat(64)]);
+      await p.query("INSERT INTO groups (id, chain_group_id, name, created_by) VALUES ($1, $2, 'Older', $3)", [group, "d".repeat(64), user]);
+
+      cpSync(join(source, "0057_lending_pool_left.sql"), join(dir, "0057_lending_pool_left.sql"));
+      expect(await migrate(p, dir)).toEqual(["0057_lending_pool_left.sql"]);
+      // The agent holds back only a pool this table names, so every pool of an older group is open as before.
+      expect((await p.query("SELECT pool FROM lending_pool_left")).rows).toEqual([]);
+      expect((await p.query("SELECT name FROM groups WHERE id = $1", [group])).rows).toEqual([{ name: "Older" }]);
     } finally {
       await p.end();
       await admin.query(`DROP DATABASE ${dbName} WITH (FORCE)`);

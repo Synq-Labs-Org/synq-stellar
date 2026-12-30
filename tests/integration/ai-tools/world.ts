@@ -23,7 +23,7 @@ import { Keypair } from "../../../packages/identity/test/sdk.ts";
 import { signedBytesCipher } from "../../../packages/ledger/src/index.ts";
 import { AssetChain, PINS, reviewedAs } from "../../../apps/api/test/asset-groups-chain.ts";
 import { joinGroupAsContact } from "../../../scripts/lib/join-group.ts";
-import { BLEND_BACKSTOP, BLEND_POOL } from "../../../plugins/blend/src/pins.ts";
+import { BLEND_BACKSTOP, BLEND_ORACLE, BLEND_POOL } from "../../../plugins/blend/src/pins.ts";
 import { lendingReader } from "../../../apps/api/src/assistant/pool.ts";
 import { createDatabase } from "../ai-retrieval/database.ts";
 import { fixtureContract } from "../identity-api/local-chain.ts";
@@ -63,7 +63,10 @@ export async function createWorld(options: { lending?: boolean } = {}) {
   chain.poolCodes.set(POOL, PINNED_POOL_CODE);
   const pool_ = figures();
   const chainReads = { count: 0, delayMs: 0 };
-  if (options.lending) chain.poolCodes.set(BLEND_BACKSTOP.address, BLEND_BACKSTOP.wasmHash);
+  if (options.lending) {
+    chain.poolCodes.set(BLEND_BACKSTOP.address, BLEND_BACKSTOP.wasmHash);
+    chain.poolCodes.set(BLEND_ORACLE.address, BLEND_ORACLE.wasmHash);
+  }
   const client = options.lending ? withPool(chain.client(), () => chain.ledger, pool_, chainReads) : chain.client();
   const fresh = () => {
     const now = BigInt(Math.floor(Date.now() / 1000));

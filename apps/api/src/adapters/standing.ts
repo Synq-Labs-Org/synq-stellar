@@ -42,7 +42,7 @@ async function contractsOf(db: PoolClient, groupId: string): Promise<Contracts> 
 const IN_FLIGHT = `
   SELECT CASE WHEN o.kind IN ('DEPOSIT','REGISTER_INTENT') THEN 'DEPOSIT' ELSE 'SIGNATURE' END AS what
     FROM operations o JOIN executions e ON e.action_key = 'sponsor:' || o.user_id || ':' || o.id
-   WHERE o.user_id = $1::uuid AND o.group_id = $2::uuid AND e.state NOT IN ('CONFIRMED','RECONCILED','REJECTED','FAILED')
+   WHERE o.user_id = $1::uuid AND o.group_id = $2::uuid AND o.kind <> 'WAKE_PAYMENT' AND e.state NOT IN ('CONFIRMED','RECONCILED','REJECTED','FAILED')
   UNION SELECT CASE WHEN p.kind = 'DEPOSIT' THEN 'DEPOSIT' ELSE 'SIGNATURE' END FROM private_operations p
    WHERE p.user_id = $1::uuid AND p.group_id = $2::uuid AND p.state = 'PENDING'
   UNION SELECT 'PAYMENT' FROM payment_intents p WHERE p.user_id = $1::uuid AND p.terms->'deposit'->>'groupId' = $2::text AND p.closed_at IS NULL

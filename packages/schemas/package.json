@@ -1,2 +1,2 @@
-{ "name": "@sync-stellar/schemas", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./invoices": "./src/invoices.ts", "./headers": "./src/security-headers.ts" },
+{ "name": "@sync-stellar/schemas", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./coins": "./src/coins.ts", "./invoices": "./src/invoices.ts", "./headers": "./src/security-headers.ts" },
   "dependencies": { "@sync-stellar/plugin-sdk": "workspace:*", "zod": "4.6.7" } }

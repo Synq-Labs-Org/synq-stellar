@@ -5,6 +5,7 @@
  */
 import { ed25519 } from "@noble/curves/ed25519";
 import { Account, Address, authorizeEntry, Keypair, nativeToScVal, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { DEFAULT_LEDGER_MS, ledgersFor } from "@sync-stellar/domain/ledger-time";
 import { accountOperations, type AccountChange } from "@sync-stellar/private-route/account";
 import { buildPayIn, buildTakeOut, ownReceivingKey } from "@sync-stellar/private-wallet/spend";
 import { expect } from "@sync-stellar/private-wallet/state";
@@ -13,14 +14,16 @@ import type { PrivateAddressCall, PrivateAddressPrepared } from "@sync-stellar/s
 import { ApiFailure } from "../api.ts";
 import { TESTNET_PASSPHRASE } from "../network.ts";
 import { decodeEntry, strkey } from "../signing.ts";
+import type { Chain } from "./chain.ts";
 import type { Core } from "./core.ts";
 import { codeOf, fail, PrivateFailure } from "./errors.ts";
 import { deadline, gather, prepareFlight, relayBody, settle } from "./flight.ts";
 import { ASSETS, LENDING } from "./pins.ts";
 import type { ActionRecord } from "./types.ts";
 
-/** How many ledgers a signature lasts: about five minutes. The relayer refuses more than twice this. */
-export const SIGNATURE_LEDGERS = 60;
+/** How long a signature lasts, about five minutes, as ledgers. The relayer refuses more than twice this. */
+export const signatureLedgers = async (chain: Chain): Promise<number> =>
+  ledgersFor(5 * 60, await chain.ledgerMs?.() ?? DEFAULT_LEDGER_MS);
 /** Asking the lending pool for more than is there takes all of it. */
 const ALL = (1n << 63n) - 1n;
 
@@ -141,7 +144,7 @@ export async function prepareCall(core: Core, record: ActionRecord, call: Privat
   if (ready.relayer !== core.config.relayer.address || decodeEntry(ready.entry).address !== publicKey
     || entry.rootInvocation.toXdr("base64") !== expectedInvocation(publicKey, call, core.config.pool).toXdr("base64")) return fail("SIGN_REFUSED");
   // How long the signature lasts is chosen here.
-  const until = await core.deps.chain.ledger() + SIGNATURE_LEDGERS;
+  const until = await core.deps.chain.ledger() + await signatureLedgers(core.deps.chain);
   const signed = await authorizeEntry(entry, keyOf(core, record), until, TESTNET_PASSPHRASE);
   await core.record(record, { send: { what: "call", body: { publicKey, call, entry: signed.toXdr("base64") }, hash: crypto.randomUUID(), until, tries: 0, ...more } });
 }

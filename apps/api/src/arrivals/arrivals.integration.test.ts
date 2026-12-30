@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { scValToNative } from "@stellar/stellar-sdk";
 import { Refusal } from "@sync-stellar/domain";
-import { expectedReceiverConfig, receiverArgs, receiverSalt } from "@sync-stellar/funding";
+import { expectedReceiverConfig, normalizeArrivalRequest, receiverArgs, receiverSalt } from "@sync-stellar/funding";
 import { passRecorder, readWorkerPasses } from "@sync-stellar/ledger";
-import { ARC, ARRIVAL_RECEIVER, arrivalGate } from "@sync-stellar/plugin-cctp";
+import { ARC, ARRIVAL_RECEIVER, arrivalGate, chainOf } from "@sync-stellar/plugin-cctp";
 import type { ArrivalQuoteRequest } from "@sync-stellar/schemas";
 import { contractIdFor } from "@sync-stellar/sponsor";
 import { burnFor, contract, createArrivalWorld, hex32, UNIT, wallet, type ArrivalWorld } from "../../../../workers/arrivals/test/world.ts";
@@ -56,11 +56,12 @@ const receivers: ArrivalReceiverDeployer = {
   },
 };
 
-const port = (options: { open?: boolean; gate?: ReturnType<typeof arrivalGate>; following?: () => Promise<boolean> } = {}) => createArrivalsPort({
+const port = (options: { open?: boolean; gate?: ReturnType<typeof arrivalGate>; following?: () => Promise<boolean>; pinned?: (domain: number) => Promise<boolean> } = {}) => createArrivalsPort({
   store: t.newStore(), chain: t.world, passphrase: PASSPHRASE, receivers, invoices: invoicePort,
   ownAccount: async (userId) => accounts.get(userId) ?? null,
   ...(options.open === false ? {} : { gate: options.gate ?? OPEN }),
   ...(options.following ? { following: options.following } : {}),
+  ...(options.pinned ? { pinned: options.pinned } : {}),
 });
 
 async function member() {
@@ -109,8 +110,29 @@ describe("before any burn", () => {
 
   it("builds nothing for a chain other than the one whose contracts are pinned, whatever the gate says", async () => {
     const m = await member();
-    const quote = await port().quote(m.id, personal({ sourceDomain: 6 }), randomUUID());
+    const quote = await port().quote(m.id, personal({ sourceDomain: 1 }), randomUUID());
     expect(quote).toMatchObject({ id: null, canBurn: false, reason: "CCTP_BLOCKED_PROVIDER" });
+  });
+
+  it("takes a pinned chain only with its own USDC and only where the setting names it", async () => {
+    const m = await member();
+    const arcOnly = arrivalGate("bridge.arc-testnet-stellar-testnet", PASSPHRASE);
+    const base = personal({ sourceDomain: 6, sourceToken: chainOf(6).usdc });
+    expect(await port().quote(m.id, personal({ sourceDomain: 6 }), randomUUID())).toMatchObject({ reason: "CCTP_UNSUPPORTED_TOKEN" });
+    expect(await port({ gate: arcOnly }).quote(m.id, base, randomUUID())).toMatchObject({ canBurn: false, reason: "CCTP_ROUTE_DISABLED" });
+    const open = await port().quote(m.id, base, randomUUID());
+    expect(open).toMatchObject({ canBurn: true, summary: { sourceChainId: 84532 } });
+    expect((await port().burn(m.id, open.id!)).chainId).toBe(84532);
+  });
+
+  it("closes only the route whose chain no longer shows the pinned code", async () => {
+    const m = await member();
+    const unsound = port({ pinned: async (domain) => domain !== 6 });
+    expect((await unsound.mine(m.id)).sources.map((s) => s.sourceDomain)).not.toContain(6);
+    expect((await unsound.mine(m.id)).sources.map((s) => s.sourceDomain)).toContain(26);
+    expect(await unsound.quote(m.id, personal({ sourceDomain: 6, sourceToken: chainOf(6).usdc }), randomUUID()))
+      .toMatchObject({ canBurn: false, reason: "CCTP_ROUTE_DISABLED" });
+    expect(await unsound.quote(m.id, personal(), randomUUID())).toMatchObject({ canBurn: true });
   });
 
   it.each([
@@ -217,6 +239,20 @@ describe("one member and another", () => {
   });
 });
 
+describe("money into a group", () => {
+  it("is in the member's own list once its calls are out, so the screen learns how it ended", async () => {
+    const m = await member(), store = t.newStore();
+    const made = await store.insert(normalizeArrivalRequest({
+      kind: "GROUP", sourceDomain: ARC.domain, claimId: hex32(), amountAtoms: UNIT, maxFeeAtoms: 0n, recovery: m.account,
+      destination: { type: "RECEIVER", address: contract(), recipient: contract(), expiresAt: t.world.time + 7200 },
+    }), m.id, randomUUID(), null);
+    expect(await store.issuedPersonal(m.id)).toEqual([]);
+    await t.db.pool.query("UPDATE bridge_arrivals SET burn_issued_at = $2 WHERE id = $1", [made.intent.id, t.world.time]);
+    expect((await store.issuedPersonal(m.id)).map((r) => r.intent.id)).toEqual([made.intent.id]);
+    expect((await port().mine(m.id)).arrivals).toMatchObject([{ id: made.intent.id, kind: "GROUP" }]);
+  });
+});
+
 describe("after the burn, with the pair off", () => {
   it("still takes the source transaction and says where the money is", async () => {
     const m = await member();
@@ -264,9 +300,9 @@ async function saltOf(id: string) {
 }
 
 describe("a member's own transfer, and what is offered", () => {
-  it("offers Arc's test network only while the pair is on, receivers can be made and their code lives", async () => {
+  it("offers a chain only while its pair is on, receivers can be made and their code lives", async () => {
     const m = await member();
-    expect((await port().mine(m.id)).sources).toEqual([
+    expect((await port({ gate: arrivalGate("bridge.arc-testnet-stellar-testnet", PASSPHRASE) }).mine(m.id)).sources).toEqual([
       { sourceDomain: ARC.domain, chainId: ARC.chainId, sourceName: "Arc testnet", sourceToken: ARC.usdc, minutes: 1 },
     ]);
     expect((await port({ open: false }).mine(m.id)).sources).toEqual([]);
@@ -357,7 +393,7 @@ describe("while the worker that follows transfers is not running", () => {
 
     passRecorder(t.db.pool, "otherChainPayments", 5000, () => {})();
     await vi.waitFor(async () => expect(await following()).toBe(true));
-    expect((await down.mine(m.id)).sources).toHaveLength(1);
+    expect((await down.mine(m.id)).sources.length).toBeGreaterThan(0);
     expect(await down.offer(claim)).not.toBeNull();
     await down.burn(m.id, quoted.id!);
 

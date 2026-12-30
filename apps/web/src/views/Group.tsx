@@ -27,6 +27,7 @@ import type { Mode } from "../lib/asset-groups.ts";
 import { useNarrow } from "../lib/media.ts";
 import { GroupHeader } from "../ui/Shell.tsx";
 import { EMPTY_MONEY, placesToCome, useAssetMoney, useVaultMoney } from "./group/money.tsx";
+import { usePoolPlaces } from "./group/pools/usePoolPlaces.ts";
 import { useNow, useResource } from "../lib/hooks.ts";
 import { isNotice, merge } from "../lib/leaving.ts";
 import { Departed } from "./leaving/Departed.tsx";
@@ -56,12 +57,13 @@ function GroupRoom({ members, asset, revision, waiting, stored, ...room }: Omit<
   const vault = useVaultMoney(old, room.groupId, room.me, members ?? [], revision);
   const maker = members?.find((m) => m.role === "CREATOR");
   const coins = useAssetMoney(asset.group, room.groupId, useNow(15_000), maker?.userId === room.me ? null : maker?.displayName ?? "Its maker");
+  const pooled = usePoolPlaces(asset.group, coins, room.groupId, useNow(15_000));
   const unread = { ...EMPTY_MONEY, status: "unread" as const, spoken: "The balance cannot be read" };
   // Such a group is said not to be set up only when the server says so: a failed read is not that.
   const held = stored && !asset.group && !asset.unread
     ? { ...(asset.unmade ? { ...EMPTY_MONEY, status: "none" as const, spoken: "Not set up yet" } : asset.reading ? EMPTY_MONEY : unread), holds: stored, places: asset.unmade ? placesToCome(stored, room.groupId) : [] }
     : null;
-  const read = asset.unread ? unread : asset.group ? coins : held ?? vault;
+  const read = asset.unread ? unread : asset.group ? pooled : held ?? vault;
   // Before its set-up, its maker sees who is in and the way on.
   const money = read.status === "none" && (held || waiting) ? {
     ...read, setUp: waiting ? `#/g/${room.groupId}/members` : null,

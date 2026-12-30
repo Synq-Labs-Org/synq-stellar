@@ -1,5 +1,6 @@
 /**
- * Builds the `POOL` cards for our two reviewed test pools (Blend lending, Aquarius concentrated swap).
+ * Builds the `POOL` cards for the reviewed test pools (the Blend lending pools, Sync's own among them, and one Aquarius swap
+ * pool).
  * Everything else gets "I have no record of this." with zero network reads. The model receives only reference,
  * type and a closed title of ours — never a figure, a pool's own name or a coin's own name.
  */
@@ -15,11 +16,13 @@ import {
   AQUARIUS_POOL, AQUARIUS_REVIEWED_ON, readAquariusPoolFacts, type AquariusPoolFacts,
 } from "@sync-stellar/plugin-aquarius";
 import {
-  BLEND_POOL, BLEND_REVIEWED_ON, CIRCLE_USDC, readBlendPoolFacts, XLM, type BlendPoolFacts, type BlendReserveFacts,
+  BLEND_POOL, CIRCLE_USDC, EURC_TEST, lendingPool, MAIN_POOL, OWN_POOL, readBlendPoolFacts, SECOND_POOL, XLM,
+  type BlendPoolFacts, type BlendReserveFacts, type LendingPoolPin,
 } from "@sync-stellar/plugin-blend";
 
 export interface PoolReaders {
-  readonly blend: () => Promise<BlendPoolFacts>;
+  /** One reviewed lending pool; the long-standing one where none is named. */
+  readonly blend: (pool?: LendingPoolPin) => Promise<BlendPoolFacts>;
   readonly aquarius: () => Promise<AquariusPoolFacts>;
 }
 
@@ -30,7 +33,7 @@ export function createPoolReaders(client: ChainClient): PoolReaders {
     timeout: 20_000,
   });
   return {
-    blend: () => readBlendPoolFacts(client),
+    blend: (pool) => readBlendPoolFacts(client, pool ? { pool } : {}),
     aquarius: () => readAquariusPoolFacts(server),
   };
 }
@@ -62,6 +65,8 @@ export interface PoolCardsInput {
   readonly move: PoolCardMove | null;
   readonly now: Date;
   readonly groupPart?: GroupPart;
+  /** The group's part in each lending pool asked about, by address; `groupPart` stands for the first pool alone. */
+  readonly groupParts?: Readonly<Record<string, GroupPart>>;
   readonly swapsStatus?: SwapsStatus;
 }
 
@@ -83,7 +88,18 @@ function formatShortDate(isoDay: string): string {
   return month ? `${Number(match[3])} ${month} ${match[1]}` : isoDay;
 }
 
-function knownCoinName(address: string): "USDC" | "XLM" | null {
+/** How each reviewed lending pool is named on its card. */
+const LENDING_WORDS: Readonly<Record<string, { title: (typeof CARD_TITLES.POOL)[number]; read: string }>> = {
+  [MAIN_POOL.address]: { title: CARD_TITLES.POOL[0], read: "Blend test pool" },
+  [SECOND_POOL.address]: { title: CARD_TITLES.POOL[3], read: "Second Blend test pool" },
+  [OWN_POOL.address]: { title: CARD_TITLES.POOL[4], read: "Sync's own test pool" },
+};
+/** The coins a group lends into this pool, of those a card can count. */
+const countedCoins = (pin: LendingPoolPin): ("USDC" | "XLM")[] =>
+  ([["USDC", CIRCLE_USDC], ["XLM", XLM]] as const).filter(([, address]) => pin.coins.includes(address)).map(([name]) => name);
+
+function knownCoinName(address: string): "USDC" | "XLM" | "EURC" | null {
+  if (address === EURC_TEST) return "EURC";
   if (address === CIRCLE_USDC) return "USDC";
   if (address === XLM) return "XLM";
   return null;
@@ -135,26 +151,26 @@ const checkedLine = (isoDay: string): string => `Its code was checked on ${forma
 /** A loss sum asked of the lending pool: said, never passed over. */
 const NOT_THIS_KIND = { asked: "Loss from price moves.", lines: ["That is not this kind of pool."], noFees: null, toZero: null };
 
-function unreadablePoolCard(kind: "BLEND" | "AQUARIUS", input: PoolCardsInput): CardDraft {
+function unreadablePoolCard(kind: "BLEND" | "AQUARIUS", input: PoolCardsInput, pin: LendingPoolPin = MAIN_POOL): CardDraft {
   const isBlend = kind === "BLEND";
   return {
     type: "POOL",
     net: "Test money",
-    title: isBlend ? CARD_TITLES.POOL[0] : CARD_TITLES.POOL[1],
+    title: isBlend ? LENDING_WORDS[pin.address]!.title : CARD_TITLES.POOL[1],
     source: {
-      words: isBlend ? "Blend test pool, read failed" : "Aquarius test pool, read failed",
+      words: isBlend ? `${LENDING_WORDS[pin.address]!.read}, read failed` : "Aquarius test pool, read failed",
       at: input.now.toISOString(),
       oneSource: false,
     },
     body: {
       circle: "REVIEWED",
       circleLine: isBlend
-        ? checkedLine(BLEND_REVIEWED_ON)
+        ? checkedLine(pin.reviewedOn)
         : `${swapsLine(input.swapsStatus ?? "UNKNOWN")} ${checkedLine(AQUARIUS_REVIEWED_ON)}`,
-      address: isBlend ? BLEND_POOL.address : AQUARIUS_POOL,
+      address: isBlend ? pin.address : AQUARIUS_POOL,
       coins: [],
       howMuch: [],
-      yourPart: isBlend ? groupPartSentence(input.groupPart ?? { kind: "PRIVATE" }) : null,
+      yourPart: isBlend ? groupPartSentence(partIn(input, pin), pin) : null,
       canGetOut: "Sync could not read this pool right now.",
       costOrRate: [],
       whoCanChange: [],
@@ -242,13 +258,16 @@ function exitSentence(exit: CoinExit, main: boolean): string {
   return `${fmt(free)} ${coin} is free to take out now.${main ? " It may not be there tomorrow if others take theirs first." : ""}`;
 }
 
-function groupPartSentence(groupPart: GroupPart): string | null {
+const partIn = (input: PoolCardsInput, pin: LendingPoolPin): GroupPart =>
+  input.groupParts?.[pin.address] ?? (pin.address === BLEND_POOL.address ? input.groupPart : undefined) ?? { kind: "PRIVATE" };
+
+function groupPartSentence(groupPart: GroupPart, pin: LendingPoolPin): string | null {
   if (groupPart.kind === "PRIVATE") return null;
   const unreadAll = "How much of this is the group's could not be read.";
-  if (groupPart.kind === "UNREAD" || (groupPart.USDC === null && groupPart.XLM === null)) return unreadAll;
+  if (groupPart.kind === "UNREAD" || countedCoins(pin).every((coin) => groupPart[coin] === null)) return unreadAll;
   const held: string[] = [];
   const missing: string[] = [];
-  for (const coin of ["USDC", "XLM"] as const) {
+  for (const coin of countedCoins(pin)) {
     const val = groupPart[coin];
     if (val === null) missing.push(coin);
     else if (val > 0n) held.push(`${fmt(val)} ${coin}`);
@@ -292,6 +311,7 @@ function unique(lines: readonly string[]): string[] {
 
 function blendCard(
   facts: BlendPoolFacts,
+  pin: LendingPoolPin,
   what: "ALL" | "LOSS",
   now: Date,
   groupPart: GroupPart,
@@ -319,8 +339,8 @@ function blendCard(
 
   // The coins the group has lent, or may have; with none, both, so that the worse one is never passed over.
   const partOf = (coin: "USDC" | "XLM"): bigint | null => (groupPart.kind === "READ" ? groupPart[coin] : 0n);
-  const lent = (["USDC", "XLM"] as const).filter((c) => partOf(c) === null || partOf(c)! > 0n);
-  const tracked = lent.length > 0 ? lent : (["USDC", "XLM"] as const).filter((c) => coinByName[c] !== null);
+  const lent = countedCoins(pin).filter((c) => partOf(c) === null || partOf(c)! > 0n);
+  const tracked = lent.length > 0 ? lent : countedCoins(pin).filter((c) => coinByName[c] !== null);
   const exits = tracked.map((c) => exitOf(c, coinByName[c], partOf(c))).sort(compareWorse);
   const worst = exits[0] ?? null;
   // Said beside the main sentence: each further coin the group has lent.
@@ -331,7 +351,7 @@ function blendCard(
     : `${blendStatePrefix(facts)}${worst ? exitSentence(worst, true) : "How much is free to take out now is not known."}`;
 
   if (!facts.codeChanged && reserves.length > 0) {
-    for (const r of [usdcReserve, xlmReserve]) {
+    for (const r of countedCoins(pin).map((c) => coinByName[c])) {
       if (!r) continue;
       const name = knownCoinName(r.address)!;
       const supplied = r.suppliedAtoms === null ? "not known" : `${fmt(r.suppliedAtoms)} ${name}`;
@@ -349,11 +369,13 @@ function blendCard(
 
   const whoCanChange: string[] = [];
   if (!facts.codeChanged) {
-    whoCanChange.push(blendAdminLine(facts.admin));
+    if (pin.ours) whoCanChange.push("Sync runs this pool itself, on the test network only. It holds only test money.");
+    whoCanChange.push(pin.ours && facts.admin === pin.admin ? "Sync holds the key that can change this pool." : blendAdminLine(facts.admin));
     if (facts.oracle) {
       whoCanChange.push(facts.oracleKind === "mock"
         ? "Prices here are set by hand by one key holder."
-        : "Price feed: another contract. Sync can't see who controls it.");
+        : facts.oracleKind === "test feed" ? "Prices come from a public test feed. Sync can't see who runs that feed."
+          : "Price feed: another contract. Sync can't see who controls it.");
     } else {
       whoCanChange.push("Price feed: not known.");
     }
@@ -364,15 +386,15 @@ function blendCard(
   return {
     type: "POOL",
     net: "Test money",
-    title: CARD_TITLES.POOL[0],
-    source: { words: "Blend test pool, read on Stellar test network", at: isoOf(facts.ledgerTime, now), oneSource: false },
+    title: LENDING_WORDS[pin.address]!.title,
+    source: { words: `${LENDING_WORDS[pin.address]!.read}, read on Stellar test network`, at: isoOf(facts.ledgerTime, now), oneSource: false },
     body: {
       circle: "REVIEWED",
       circleLine: blendCircleLine(facts),
       address: facts.address,
       coins: unique(coins),
       howMuch: unique(howMuch),
-      yourPart: groupPartSentence(groupPart),
+      yourPart: groupPartSentence(groupPart, pin),
       canGetOut,
       costOrRate: unique(costOrRate),
       whoCanChange: unique(whoCanChange),
@@ -504,14 +526,14 @@ export async function poolCards(input: PoolCardsInput): Promise<
   // "ours" is both, Blend first. More than two pools in all is refused: none is dropped without a word.
   const targets = poolTargets(input.pools);
   if (targets.length > 2) return { ok: false, code: "OUT_OF_RANGE" };
-  const groupPart: GroupPart = input.groupPart ?? { kind: "PRIVATE" };
   const swapsStatus: SwapsStatus = input.swapsStatus ?? "UNKNOWN";
 
   // Read side by side, so that one that fails or never answers takes nothing from the other.
   const drafts = await Promise.all(targets.map(async (asked): Promise<CardDraft> => {
-    if (asked === BLEND_POOL.address) {
-      return input.readers.blend().then((facts) => blendCard(facts, input.what, input.now, groupPart))
-        .catch(() => unreadablePoolCard("BLEND", input));
+    const pin = lendingPool(asked);
+    if (pin) {
+      return input.readers.blend(pin).then((facts) => blendCard(facts, pin, input.what, input.now, partIn(input, pin)))
+        .catch(() => unreadablePoolCard("BLEND", input, pin));
     }
     if (asked === AQUARIUS_POOL) {
       return input.readers.aquarius().then((facts) => aquariusCard(facts, input.what, input.lossAmount, input.move, input.now, swapsStatus))

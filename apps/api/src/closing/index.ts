@@ -10,7 +10,7 @@ import { Refusal } from "@sync-stellar/domain";
 import { allowedProofs, passkeysThatMayClose, sealedEmails, spendStepUp, stepTarget, type EmailKeys } from "@sync-stellar/identity";
 import { withTransaction, type Pool } from "@sync-stellar/ledger";
 import { CLOSE_AFTER_DAYS, type AskCloseRequest, type AskCloseResponse, type CloseCheck, type CloseLeftover, type ClosingStatus } from "@sync-stellar/schemas";
-import { accepted, checkClosing } from "./check.ts";
+import { accepted, checkClosing, type GoalMoney } from "./check.ts";
 import { closeAccount } from "./close.ts";
 import { queueCloseNotice } from "./notices.ts";
 
@@ -30,6 +30,8 @@ export interface ClosingOptions {
   readonly keys: EmailKeys | null;
   /** Off: nothing can be asked and nothing closes. Keeping an account always works. */
   readonly enabled: boolean;
+  /** Money in goals. */
+  readonly goals?: GoalMoney;
 }
 
 /** When the ledger could not be read, how long until it is tried again. */
@@ -39,7 +41,7 @@ const DAY = "interval '1 day'";
 interface Waiting { user_id: string; close_at: Date; asked_at: Date; erase_messages: boolean }
 
 export function createClosing(options: ClosingOptions): ClosingPort {
-  const { pool, client, keys, enabled } = options;
+  const { pool, client, keys, enabled, goals } = options;
   const off = () => new Refusal("CAPABILITY_UNAVAILABLE", { capability: "account.closing" });
 
   async function status(userId: string): Promise<ClosingStatus> {
@@ -84,7 +86,7 @@ export function createClosing(options: ClosingOptions): ClosingPort {
         await db.query(`UPDATE account_closures SET next_at = greatest(close_at, reminded_at + ${DAY}) WHERE id = $1`, [id]);
         return;
       }
-      const found = await checkClosing(db, client, closure.user_id);
+      const found = await checkClosing(db, client, closure.user_id, goals);
       if (found.open.length || !accepted(found.leftovers, closure.leftovers)) {
         await end(db, id, "REFUSED");
         await queueCloseNotice(db, "CLOSE_REFUSED", await sealedEmails(db, closure.user_id));
@@ -101,7 +103,7 @@ export function createClosing(options: ClosingOptions): ClosingPort {
     async check(userId) {
       if (!enabled) throw off();
       requireUser(userId);
-      return withTransaction(pool, (db) => checkClosing(db, client, userId));
+      return withTransaction(pool, (db) => checkClosing(db, client, userId, goals));
     },
 
     async ask(holder, request) {
@@ -114,7 +116,7 @@ export function createClosing(options: ClosingOptions): ClosingPort {
         // The approval first, so that nothing is read for somebody who has none. It is given back if something is open.
         await db.query("SAVEPOINT approval");
         await spendStepUp(db, holder.userId, holder.hash, "CLOSE_ACCOUNT", stepTarget("CLOSE_ACCOUNT", request.eraseMessages ? "ERASE" : "KEEP"));
-        const found = await checkClosing(db, client, holder.userId);
+        const found = await checkClosing(db, client, holder.userId, goals);
         if (found.open.length || !accepted(found.leftovers, request.leftovers)) {
           await db.query("ROLLBACK TO SAVEPOINT approval");
           return found;

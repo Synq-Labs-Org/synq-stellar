@@ -7,12 +7,12 @@ import {
 } from "@sync-stellar/assistant/shapes";
 import { formatAtoms } from "@sync-stellar/domain";
 import {
-  amount, done, groupOf, money, must, read, refuse, short, unknown, words, type Coin, type Ctx, type Draft,
+  amount, done, groupOf, money, must, read, refuse, short, unknown, words, type Coin, type FactCoin, type Ctx, type Draft,
 } from "./kit.ts";
 import { coinService, kindOf } from "./group-money.ts";
 
 /** What the pool's status lets in. `takes` is what the pool and its backstop say of new money, null when not read. */
-function stateWords(status: number, takes: boolean | null, coin: Coin): string | null {
+function stateWords(status: number, takes: boolean | null, coin: FactCoin): string | null {
   if (status >= 6) return `the pool is being set up: it takes no new ${coin}`;
   if (status >= 4) return `the pool is frozen: it takes no new ${coin}`;
   if (status >= 2) return "the pool is on ice: Sync puts nothing new in";

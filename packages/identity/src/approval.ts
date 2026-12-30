@@ -5,8 +5,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { generateAuthenticationOptions } from "@simplewebauthn/server";
 import { Account, hash, rpc, scValToNative, TransactionBuilder, Operation, xdr } from "@stellar/stellar-sdk";
-import { assertExactAuth, credentialsOf, fromXdrInvocation, safeDiagnostic, stableJson, toWire, type Invocation, type WireInvocation } from "@sync-stellar/chain-stellar";
-import { Refusal } from "@sync-stellar/domain";
+import { ledgerMs, assertExactAuth, credentialsOf, fromXdrInvocation, safeDiagnostic, stableJson, toWire, type Invocation, type WireInvocation } from "@sync-stellar/chain-stellar";
+import { ledgersFor, Refusal } from "@sync-stellar/domain";
 import type { Pool } from "@sync-stellar/ledger";
 import type { AllowedCall, createSponsor } from "@sync-stellar/sponsor";
 import { createChallengeStore, takeChallenge } from "./challenges.ts";
@@ -220,16 +220,17 @@ export function createApprovals(config: ApprovalConfig) {
 
     const ttl = config.approvalTtlSeconds ?? 120;
     const challengeId = randomUUID();
+    const closeMs = await ledgerMs(client);
     // While an earlier entry for this operation could still take effect, this one shares its nonce and expiry.
     const { nonce, expirationLedger: expiration, ledgersLeft } = await bindNonce(pool, client, {
       passphrase, userId: request.userId, account, contract: request.contract, fn: request.fn, args: request.args, latestLedger: simulation.latestLedger,
       actionKey: `sponsor:${request.userId}:${challengeId}`,
-      nonce: credentialsOf(recorded[0]!)!.nonce, expirationLedger: simulation.latestLedger + Math.ceil(ttl / 5) + 12, now: ledgerClock(),
+      nonce: credentialsOf(recorded[0]!)!.nonce, expirationLedger: simulation.latestLedger + ledgersFor(ttl + 60, closeMs), now: ledgerClock(),
     });
     const unsigned = withSignature(recorded[0]!, expiration, xdr.ScVal.scvVoid(), nonce);
     const ruleIds = Array<number>(countNodes(unsigned.rootInvocation)).fill(rule.id);
     const digest = authDigest(unsigned, ruleIds, passphrase);
-    const expiresAt = new Date(now() + Math.min(ttl, ledgersLeft * 5) * 1000);
+    const expiresAt = new Date(now() + Math.min(ttl * 1000, ledgersLeft * closeMs));
     const wire = fromXdrInvocation(unsigned.rootInvocation);
     const approval: Approval = {
       challengeId, userId: request.userId, account, credentialId: credential.credentialId, contextRuleId: rule.id, networkPassphrase: passphrase,

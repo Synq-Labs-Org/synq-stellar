@@ -35,7 +35,7 @@ export function parentOf(route: Route): Parent | null {
     if (route.page === "home" || route.page === "private") return { href: route.page === "private" ? "#/wallet" : "#/" };
     return route.page === "swap" && route.id ? { href: "#/wallet/swap", name: "swaps" } : wallet;
   }
-  if (route.view === "security" || route.view === "services") return account;
+  if (route.view === "security" || route.view === "services" || route.view === "alerts") return account;
   if (route.view === "business") return { href: "#/business", name: "your businesses" };
   if (route.view === "new-invoice") return { href: `#/business/${route.businessId}`, name: "the business" };
   if (route.view === "invoice") return null;

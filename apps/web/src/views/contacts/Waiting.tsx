@@ -1,5 +1,6 @@
 /** What waits for the member, one at a time: a request to be a contact, or an invitation to a group. */
 import type { People } from "@sync-stellar/schemas";
+import { issuerPowers } from "../../lib/coins.ts";
 import { expired } from "../../lib/invitations.ts";
 import { dateTime, shortTime } from "../../lib/network.ts";
 import { Confirm } from "../../ui/Confirm.tsx";
@@ -49,6 +50,7 @@ export function WaitRow({ wait, busy, actions }: { wait: Waits; busy: boolean; a
         <strong><bdi>{i.groupName}</bdi></strong>
         <span className="muted"><bdi>{i.person.displayName}</bdi> invited you. <Until at={i.expiresAt} /></span>
         <span className="muted">Joining opens the chat. It moves no money.</span>
+        {i.holds === "EURC_ONLY" && <span className="muted">This group holds EURC. {issuerPowers("EURC")}</span>}
         <WhoSees about={{ kind: "join", name: i.groupName }} />
       </div>
       <div className="wait-buttons">

@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { readBalances, readContract, type ChainClient } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
 import { addressVal } from "@sync-stellar/ledger";
-import { requireAsset, USDC, XLM } from "@sync-stellar/registry";
+import { EURC, requireAsset, USDC, XLM } from "@sync-stellar/registry";
 import type { CloseCheck, CloseItem, CloseLeftover } from "@sync-stellar/schemas";
 import { readShares } from "../chain-reads.ts";
 import { FEES } from "../payments/config.ts";
@@ -17,6 +17,8 @@ import { walletChain } from "../wallet-send/chain.ts";
 const ASSETS = [
   { asset: "XLM", contract: () => requireAsset(XLM.id).contract, floor: FEES.xlm.floorAtoms },
   { asset: "USDC", contract: () => requireAsset(USDC.id).contract, floor: FEES.usdc.floorAtoms },
+  // What a euro group paid back sits in the account and counts as money still there. The same dust floor as the dollar.
+  { asset: "EURC", contract: () => EURC.contract, floor: FEES.usdc.floorAtoms },
 ] as const;
 
 /** Every account address that is or was this person's here. Outside wallets are their own and stay theirs. */
@@ -44,6 +46,7 @@ const UNFINISHED = `
   OR EXISTS (
     SELECT 1 FROM wallet_sends w WHERE w.closed_at IS NULL AND w.state IN ('SIGNED','SUBMITTED','UNKNOWN')
        AND (w.user_id = $1::uuid OR w.person_id = $1::uuid OR w.destination = ANY($2::text[])))
+  OR EXISTS (SELECT 1 FROM departures d WHERE d.user_id = $1::uuid AND d.state IN ('APPROVING','BURNING','BURNED','ATTESTED'))
   -- As for leaving a group: what nothing was ever sent for stops counting once it has expired.
   OR EXISTS (
     SELECT 1 FROM deposit_intents d WHERE d.user_id = $1::uuid AND d.credit_tx IS NULL
@@ -81,7 +84,14 @@ const INVOICES = `
       OR (i.state = 'ISSUED' AND i.expires_at > now() AND EXISTS (SELECT 1 FROM invoice_attempts a
             WHERE a.invoice_id = i.id AND a.payer = $1::uuid AND a.released_at IS NULL AND a.outcome IS NULL))`;
 
-export async function checkClosing(db: PoolClient, client: ChainClient | null, userId: string): Promise<CloseCheck> {
+/** What they have in goals that have not paid, and the goals that would still pay them. */
+export interface GoalMoney {
+  held(db: PoolClient, userId: string): Promise<{ id: string; title: string; asset: string; atoms: string; checked: boolean }[]>;
+  paying(db: PoolClient, userId: string, addresses: readonly string[]):
+    Promise<{ id: string; title: string; asset: string; atoms: string; stage: "HELD" | "FULL" | "FILLING"; until: number | null }[]>;
+}
+
+export async function checkClosing(db: PoolClient, client: ChainClient | null, userId: string, goals?: GoalMoney): Promise<CloseCheck> {
   const ledger = async <T>(read: (c: ChainClient) => Promise<T>): Promise<T> => {
     if (!client) throw new Refusal("READ_UNAVAILABLE", { field: "account" });
     try {
@@ -140,11 +150,31 @@ export async function checkClosing(db: PoolClient, client: ChainClient | null, u
     if (held.has(id) && !open.some((i) => i.what === "GROUP_MONEY" && i.id === id)) open.push({ what: "GROUP_MONEY", id, name: name.slice(0, 80) });
   }
 
+  for (const goal of goals ? await goals.held(db, userId) : []) {
+    if (!goal.checked || (goal.asset !== "USDC" && goal.asset !== "XLM")) throw new Refusal("READ_UNAVAILABLE", { field: "account" });
+    open.push({ what: "GOAL_MONEY", id: goal.id, name: goal.title.slice(0, 80), asset: goal.asset, amountAtoms: goal.atoms });
+  }
+
+  // A full goal would pay an account nobody looks at, so it is waited for, but only while nobody can take it apart.
+  const stopping: NonNullable<CloseCheck["stopping"]> = [];
+  for (const goal of goals ? await ledger(() => goals.paying(db, userId, addresses)) : []) {
+    const about = { id: goal.id, name: goal.title.slice(0, 80) };
+    if (goal.stage !== "HELD") stopping.push({ ...about, full: goal.stage === "FULL" });
+    else if (goal.asset !== "USDC" && goal.asset !== "XLM") throw new Refusal("READ_UNAVAILABLE", { field: "account" });
+    else open.push({ what: "GOAL_PAYS_YOU", ...about, asset: goal.asset, amountAtoms: goal.atoms, until: new Date(goal.until! * 1000).toISOString() });
+  }
+
   if ((await db.query(UNFINISHED, [userId, addresses])).rowCount) open.push({ what: "MOVING" });
 
   const requests = await db.query(
     `SELECT 1 FROM payment_requests WHERE $1::uuid IN (requester, payer) AND (state = 'paying' OR (state = 'open' AND expires_at > now())) LIMIT 1`, [userId]);
-  if (requests.rowCount) open.push({ what: "REQUEST" });
+  // A private request still out, on either side, and a pay link's transaction that could still land.
+  const bills = await db.query(
+    `SELECT 1 FROM bill_parts p JOIN bill_splits s ON s.id = p.split_id
+      WHERE $1::uuid IN (s.creator, p.debtor)
+        AND ((p.sealed IS NOT NULL AND p.state IN ('open','paying','sent') AND p.expires_at > now())
+          OR EXISTS (SELECT 1 FROM bill_attempts a WHERE a.part_id = p.id AND a.released_at IS NULL)) LIMIT 1`, [userId]);
+  if (requests.rowCount || bills.rowCount) open.push({ what: "REQUEST" });
 
   const invoices = await db.query<{ id: string; name: string }>(`${INVOICES} ORDER BY b.name, b.id`, [userId, addresses]);
   for (const b of invoices.rows) open.push({ what: "INVOICE", id: b.id, name: b.name });
@@ -154,7 +184,7 @@ export async function checkClosing(db: PoolClient, client: ChainClient | null, u
         AND EXISTS (SELECT 1 FROM business_roles o WHERE o.business_id = b.id AND o.user_id <> $1::uuid) ORDER BY b.name, b.id`, [userId]);
   for (const b of shared.rows) open.push({ what: "BUSINESS", id: b.id, name: b.name });
 
-  return { open, leftovers };
+  return { open, leftovers, ...(stopping.length ? { stopping } : {}) };
 }
 
 /** Whether everything left behind was named when the closing was asked for, and is no more than it was then. */

@@ -4,6 +4,7 @@
  * own type, the contract's limits held. packages/mandate/vectors/asset-params.json is the reference. Anything else is
  * refused, so what is shown from the result is what is signed.
  */
+import { TOKENS } from "./pins.ts";
 import { addressBytes } from "./signing.ts";
 import type { Mode } from "./asset-groups.ts";
 
@@ -165,18 +166,23 @@ export function decodeParams(data: Uint8Array): AssetParams {
   must(data.length <= 20_000);
   const f = struct(read(data), TOP);
   must(u32(f.schema) === 1);
-  const mode = MODES_BY_NUMBER[u32(f.mode)] ?? bad();
+  const code = u32(f.mode);
+  // A euro group is the contract's one-coin code 0 with the EURC contract as its coin; that coin belongs nowhere else.
+  const first = contract(f.usdc);
+  const mode: Mode = code === 0 && first === TOKENS.EURC ? "EURC_ONLY" : MODES_BY_NUMBER[code] ?? bad();
+  must((first === TOKENS.EURC) === (mode === "EURC_ONLY") && contract(f.xlm) !== TOKENS.EURC);
+  const only = mode === "XLM_ONLY" ? 1 : 0;
   const assets = list(f.assets);
   must(assets.length === 2);
   const p: AssetParams = {
     schema: 1, version: u32(f.version), groupId: bytes32(f.group_id), networkId: bytes32(f.network_id), vault: contract(f.vault),
-    authority: contract(f.authority), mode, usdc: contract(f.usdc), xlm: contract(f.xlm), members: list(f.members).map(address),
+    authority: contract(f.authority), mode, usdc: first, xlm: contract(f.xlm), members: list(f.members).map(address),
     assets: [limits(assets[0]), limits(assets[1])],
     pools: list(f.pools).map((node) => {
       const r = struct(node, ["pool", "wasm_hash", "asset", "max_exposure_bps"]);
       const asset = u32(r.asset);
       const maxExposureBps = u32(r.max_exposure_bps);
-      must((asset === 0 || asset === 1) && (mode === "MIXED" || asset === MODES_BY_NUMBER.indexOf(mode)));
+      must((asset === 0 || asset === 1) && (mode === "MIXED" || asset === only));
       must(maxExposureBps > 0 && maxExposureBps <= 10_000);
       return { pool: contract(r.pool), asset: asset as 0 | 1, wasmHash: bytes32(r.wasm_hash), maxExposureBps };
     }),
@@ -187,7 +193,7 @@ export function decodeParams(data: Uint8Array): AssetParams {
   must(p.members.length >= 1 && p.members.length <= 16 && ascending(p.members.map(addressKey)));
   // A coin the group does not hold has nothing but zeros.
   p.assets.forEach((a, i) => {
-    if (mode !== "MIXED" && i !== MODES_BY_NUMBER.indexOf(mode)) must(Object.values(a).every((v) => v === 0 || v === 0n));
+    if (mode !== "MIXED" && i !== only) must(Object.values(a).every((v) => v === 0 || v === 0n));
   });
   must(p.pools.length <= 4 && ascending(p.pools.map((r) => `${addressKey(r.pool)} ${r.asset}`)));
   must([0, 1].every((a) => p.pools.filter((r) => r.asset === a).length <= 2));

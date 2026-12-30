@@ -50,6 +50,14 @@ describe("the lending pool for a coin group", () => {
       expect(said(await ask("LENDING_RATES"))[2]).toContain(words);
     });
 
+  it("still says the pool takes new money when nearly all of the coin is lent out", async () => {
+    Object.assign(w.lendingPool, { dSupply: 9_900n * UNIT, cash: 100n * UNIT });
+    expect(said(await ask("LENDING_RATES")).slice(1)).toEqual([
+      "99% of the pool's USDC is lent out · how much of the pool is lent out, test money",
+      "the pool takes new USDC · state of the pool, test money",
+    ]);
+  });
+
   it("says not known, never nothing, when the pool does not answer", async () => {
     w.lendingPool.status = null;
     expect(said(await ask("LENDING_RATES"))).toEqual(["not known · lending rate, test money (USDC)"]);

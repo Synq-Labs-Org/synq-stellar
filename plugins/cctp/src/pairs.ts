@@ -3,7 +3,8 @@
  * names a verified one in ARRIVAL_ROUTES when it starts.
  */
 import { Refusal, TESTNET_PASSPHRASE } from "@sync-stellar/domain";
-import { ARC, STELLAR } from "./config.ts";
+import { EVM_CHAINS, type EvmChain } from "./chains.ts";
+import { STELLAR } from "./config.ts";
 
 export type ArrivalPairStatus = "VERIFIED_FLAG_OFF" | "BLOCKED_PROVIDER";
 
@@ -26,14 +27,20 @@ interface SourceDef {
   readonly finalitySeconds?: number;
 }
 
+/** A testnet whose contracts are pinned in chains.ts. */
+function pinned(slug: EvmChain["slug"]): SourceDef {
+  const c = EVM_CHAINS.find((chain) => chain.slug === slug)!;
+  return { name: c.name, domain: c.domain, slug: c.slug, chainId: c.chainId, verified: true, finalitySeconds: c.standardSeconds };
+}
+
 /** Circle domains read from developers.circle.com/crosschain-transfers/supported-blockchains on 2026-12-24. */
 const SOURCES: readonly SourceDef[] = [
-  { name: "Ethereum", domain: 0, slug: "ethereum", chainId: null, verified: false },
+  pinned("ethereum-sepolia"),
   { name: "Avalanche", domain: 1, slug: "avalanche", chainId: null, verified: false },
-  { name: "OP Mainnet", domain: 2, slug: "op-mainnet", chainId: null, verified: false },
-  { name: "Arbitrum", domain: 3, slug: "arbitrum", chainId: null, verified: false },
+  pinned("op-sepolia"),
+  pinned("arbitrum-sepolia"),
   { name: "Solana", domain: 5, slug: "solana", chainId: null, verified: false },
-  { name: "Base", domain: 6, slug: "base", chainId: null, verified: false },
+  pinned("base-sepolia"),
   { name: "Polygon PoS", domain: 7, slug: "polygon", chainId: null, verified: false },
   { name: "Sui", domain: 8, slug: "sui", chainId: null, verified: false },
   { name: "Aptos", domain: 9, slug: "aptos", chainId: null, verified: false },
@@ -50,8 +57,7 @@ const SOURCES: readonly SourceDef[] = [
   { name: "Ink", domain: 21, slug: "ink", chainId: null, verified: false },
   { name: "Plume", domain: 22, slug: "plume", chainId: null, verified: false },
   { name: "Starknet", domain: 25, slug: "starknet", chainId: null, verified: false },
-  // Arc testnet is the only source whose TokenMessenger, MessageTransmitter, USDC and Stellar pins were read and matched.
-  { name: "Arc testnet", domain: ARC.domain, slug: "arc-testnet", chainId: ARC.chainId, verified: true, finalitySeconds: 8 }, // docs/preflight/cctp.md: 0.3 to 8 s
+  pinned("arc-testnet"),
   { name: "EDGE", domain: 28, slug: "edge", chainId: null, verified: false },
   { name: "Injective", domain: 29, slug: "injective", chainId: null, verified: false },
   { name: "Morph", domain: 30, slug: "morph", chainId: null, verified: false },

@@ -18,6 +18,7 @@ import { ExampleNotice } from "../ui/PayParts.tsx";
 import { callName, Face, Names } from "../ui/Person.tsx";
 import { ReceiptCard, RequestCard, RequestForm } from "../ui/RequestCards.tsx";
 import { Bubble } from "./leaving/Bubble.tsx";
+import { useBills } from "./split/Bills.tsx";
 import { chatWords, dropChatWords } from "./private/chat-words.ts";
 import { WhoSees } from "./who-sees/WhoSees.tsx";
 import { blockQuestion, removeQuestion } from "./People.tsx";
@@ -101,7 +102,9 @@ export function DirectChat({ chatId, me, people }: { chatId: string; me: string;
   const cardsOff = cards.error instanceof ApiFailure && cards.error.code === "CAPABILITY_UNAVAILABLE";
   const other = chat?.person.userId ?? person?.userId ?? null;
   const shown = cards.data ?? [];
-  useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [messages.length, outbox.length, shown.length, asking]);
+  const bills = useBills({ place: !closed && !!cards.data && other && person ? { chatId, personId: other } : null, me,
+    people: person && other ? [{ userId: other, name: callName(person) }] : [], revision: people.data?.cursor ?? "" });
+  useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [messages.length, outbox.length, shown.length, bills.count, asking]);
   const rows = interleave(messages, shown);
 
   const gone = error instanceof ApiFailure && error.code === "RESOURCE_NOT_FOUND";
@@ -129,8 +132,8 @@ export function DirectChat({ chatId, me, people }: { chatId: string; me: string;
               <div className="chat">
                 <div className="chat-log" role="log" aria-label="Direct messages">
                   <ol className="messages">
-                    {messages.length === 0 && shown.length === 0 && !error && <li className="empty">{open === null ? "Reading the messages…" : "No messages yet."}</li>}
-                    {rows.map(({ message: m, card }) => (!m ? <MoneyItem key={`card-${card.id}`} card={card} people={people} onChange={cards.reload} /> :
+                    {messages.length === 0 && shown.length === 0 && bills.count === 0 && !error && <li className="empty">{open === null ? "Reading the messages…" : "No messages yet."}</li>}
+                    {bills.weave(rows, (row) => row.message?.seq ?? null, ({ message: m, card }) => (!m ? <MoneyItem key={`card-${card.id}`} card={card} people={people} onChange={cards.reload} /> :
                       <li key={m.seq} className={m.senderId === me ? "message mine" : "message"}>
                         {m.senderId !== me && person && <Face person={person} size={32} />}
                         <div className="meta">
@@ -143,6 +146,7 @@ export function DirectChat({ chatId, me, people }: { chatId: string; me: string;
                       </li>
                     ))}
                     <Unsent outbox={outbox} onRetry={(message) => void send(message)} />
+                    {bills.starts}
                   </ol>
                 </div>
                 <div ref={end} className="chat-end" />

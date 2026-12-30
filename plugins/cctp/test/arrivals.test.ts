@@ -355,15 +355,15 @@ describe("arrival message and attestation", () => {
 describe("route pairs", () => {
   it("keeps every pair flag off, leaves unverified chains BLOCKED_PROVIDER and refuses unknown pairs", () => {
     expect(ARRIVAL_PAIRS.every((p) => p.enabled === false && p.destinationDomain === 27)).toBe(true);
-    expect(ARRIVAL_PAIRS.filter((p) => p.status === "VERIFIED_FLAG_OFF").map((p) => p.sourceDomain)).toEqual([26]);
+    expect(ARRIVAL_PAIRS.filter((p) => p.status === "VERIFIED_FLAG_OFF").map((p) => p.sourceDomain)).toEqual([0, 2, 3, 6, 26]);
     const arc = arrivalRouteStatus(26);
     expect(arc).toMatchObject({ id: "arc-testnet:stellar-testnet", status: "VERIFIED_FLAG_OFF", enabled: false, flag: "bridge.arc-testnet-stellar-testnet" });
     expect(() => assertArrivalRouteEnabled(26)).toThrow(expect.objectContaining({
       code: "CCTP_ROUTE_DISABLED", detail: expect.objectContaining({ flag: "bridge.arc-testnet-stellar-testnet" }),
     }));
-    const base = arrivalRouteStatus(6);
-    expect(base).toMatchObject({ sourceDomain: 6, status: "BLOCKED_PROVIDER", enabled: false });
-    expect(() => assertArrivalRouteEnabled(6)).toThrow("CCTP_BLOCKED_PROVIDER");
+    const avalanche = arrivalRouteStatus(1);
+    expect(avalanche).toMatchObject({ sourceDomain: 1, status: "BLOCKED_PROVIDER", enabled: false });
+    expect(() => assertArrivalRouteEnabled(1)).toThrow("CCTP_BLOCKED_PROVIDER");
     expect(arrivalPairForSource(26)?.sourceChainId).toBe(ARC.chainId);
     expect(() => arrivalRouteStatus(999)).toThrow("CCTP_UNSUPPORTED_CHAIN");
     expect(() => arrivalRouteStatus(27)).toThrow("CCTP_UNSUPPORTED_CHAIN");
@@ -383,7 +383,8 @@ describe("route pairs", () => {
   it("opens the verified pair named, and no other", () => {
     const gate = arrivalGate(` ${ARC_FLAG} `, TESTNET);
     expect(() => gate.assert(26, 27)).not.toThrow();
-    expect(() => gate.assert(6, 27)).toThrow("CCTP_BLOCKED_PROVIDER");
+    expect(() => gate.assert(1, 27)).toThrow("CCTP_BLOCKED_PROVIDER");
+    expect(() => gate.assert(6, 27)).toThrow("CCTP_ROUTE_DISABLED");
     expect(() => gate.assert(999, 27)).toThrow("CCTP_UNSUPPORTED_CHAIN");
     expect(() => gate.assert(26, 26)).toThrow("CCTP_UNSUPPORTED_DESTINATION");
     // Opening is the gate's own: the manifest and the closed default stay as they are.
@@ -394,8 +395,8 @@ describe("route pairs", () => {
   it.each([
     ["an unknown name", "bridge.arc-stellar", TESTNET, 'ARRIVAL_ROUTES: no route is named "bridge.arc-stellar"'],
     ["a value that is not a name", "1", TESTNET, 'ARRIVAL_ROUTES: no route is named "1"'],
-    ["a blocked pair", "bridge.base-stellar-testnet", TESTNET, '"bridge.base-stellar-testnet" cannot be opened'],
-    ["a blocked pair beside a good one", `${ARC_FLAG},bridge.base-stellar-testnet`, TESTNET, "cannot be opened"],
+    ["a blocked pair", "bridge.avalanche-stellar-testnet", TESTNET, '"bridge.avalanche-stellar-testnet" cannot be opened'],
+    ["a blocked pair beside a good one", `${ARC_FLAG},bridge.avalanche-stellar-testnet`, TESTNET, "cannot be opened"],
     ["another network", ARC_FLAG, "Public Global Stellar Network ; September 2015", "not Stellar testnet"],
   ])("stops on %s", (_name, value, passphrase, said) => {
     expect(() => arrivalGate(value, passphrase)).toThrow(said);

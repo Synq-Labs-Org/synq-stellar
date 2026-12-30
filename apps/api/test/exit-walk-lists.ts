@@ -33,6 +33,8 @@ export const ASSET_WALK: Walk = {
   assetGroup: "exit", assetTerms: "exit", assetBalances: "exit", assetHolders: "exit", assetPoolFacts: "exit", assetExitPreview: "exit",
   assetWithdrawals: "exit", assetWithdraw: "exit", assetUnwind: "exit", assetCancel: "exit", assetPayOut: "exit",
   assetHeld: "exit", assetExit: "exit", assetPause: "exit", assetRevokeAgent: "exit",
+  // Money in a goal: found from the group or from the home page, and taken back with submitSignature.
+  goals: "exit", goal: "exit", goalsHeld: "exit", takeBackFromGoal: "exit",
 };
 
 /**
@@ -44,3 +46,16 @@ export const PRIVATE_WALK: Walk = {
   preparePrivateCall: "exit", relayPrivateCall: "exit",
   privateAddressCallPrepare: "exit", privateAddressCall: "exit", privateAddressClosePrepare: "exit", privateAddressClose: "exit",
 };
+
+/**
+ * Waking data that a step needs before it can go through. No walk meets archived data, so these are walked in
+ * wake.test.ts and scripts/live/safety-walk.ts, and held here to what the web app names and what the server counts: a
+ * member on their way out must not lose them to the ordinary count.
+ */
+export const WAKE_WALK: Walk = { wakeQuote: "exit", wakeWallet: "exit", submitWakeWallet: "exit", wakePayment: "exit", submitWakePayment: "exit" };
+
+/**
+ * A euro group's way out has one step more: the euros that reached the member's own account go on from there. Walked in
+ * euro-exit-walk.test.ts, on a server with none of its optional parts.
+ */
+export const EURO_WALK: Walk = { createAccountSend: "exit", accountSend: "exit", submitAccountSend: "exit" };

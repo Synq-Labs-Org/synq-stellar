@@ -138,6 +138,7 @@ export function CloseDialog({ confirmWith, passkeyTooNew, onAsked, onClose }: {
             );
           })}
         </ul>
+        {step.check.stopping?.map((g) => <Warn key={g.id}>{say.stoppingText(g)}</Warn>)}
         <Safe>{say.NEVER_BLOCKS}</Safe>
         <Foot>
           <button type="button" className="q-safe-button" onClick={() => void look()}>Check again</button>
@@ -157,6 +158,7 @@ export function CloseDialog({ confirmWith, passkeyTooNew, onAsked, onClose }: {
         <ul className="q-facts">
           {say.FACTS.map((fact) => <li key={fact}><Glyph name="info" size={16} /><span>{fact}</span></li>)}
         </ul>
+        {form.check.stopping?.map((g) => <Warn key={g.id}>{say.stoppingText(g)}</Warn>)}
         <fieldset className="close-choice" disabled={sending}>
           <legend>Your messages</legend>
           {[true, false].map((value) => (

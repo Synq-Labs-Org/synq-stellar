@@ -4,6 +4,7 @@
  * later one holds the group again. It changes nothing else, neither the signed rules nor the contracts' limits, a
  * stopped agent or a paused group. Nothing lifts it by itself, and nothing the web server imports reaches this.
  */
+import { REVIEWED_COINS } from "@sync-stellar/schemas";
 import { Refusal } from "@sync-stellar/domain";
 import { withAdvisoryLock, withTransaction, type Pool, type Queryable } from "@sync-stellar/ledger";
 
@@ -11,7 +12,7 @@ export interface Mismatch {
   readonly executionId: string;
   readonly at: string;
   readonly action: string;
-  readonly asset: "USDC" | "XLM";
+  readonly asset: "USDC" | "XLM" | "EURC";
   /** The least the vault was to report, in atoms. */
   readonly expectedAtoms: string | null;
   /** What it reported, or null when nothing could be read. */
@@ -34,7 +35,7 @@ export async function outstanding(db: Queryable, groupId: string): Promise<Misma
   return rows.map((r) => ({
     executionId: r.id, at: r.updated_at.toISOString(), action: r.action ?? "UNKNOWN",
     // The older groups hold USDC only.
-    asset: r.kind === "AGENT_EXECUTE" || r.asset === r.usdc ? "USDC" : "XLM",
+    asset: r.kind === "AGENT_EXECUTE" ? "USDC" : r.asset !== r.usdc ? "XLM" : r.usdc === REVIEWED_COINS.EURC.contract ? "EURC" : "USDC",
     expectedAtoms: r.expected, seenAtoms: r.observed?.vaultEffect ?? null, permissionUsed: r.observed?.nonceConsumed ?? null,
   }));
 }

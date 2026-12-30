@@ -21,15 +21,17 @@ export function upkeepChore(db: UpkeepDb, options: RunnerOptions = {}): () => vo
   let running = false;
   let checked = -Infinity;
   let reported = -Infinity;
+  let closeMs: number | undefined;
 
   const work = async (): Promise<void> => {
     const result = await runner.step();
     if (result.status === "OFF") return;
+    closeMs = result.ledgerMs ?? closeMs;
     if (result.alarms.length) alarm(`${result.alarms.join(", ")}${result.detail ? ` (${result.detail})` : ""}`);
     if (now().getTime() - reported < REPORT_MS) return;
     reported = now().getTime();
     const config = { ...configFromEnv(env), ...options.overrides };
-    for (const problem of upkeepHealth(await store.health(), config, now()).problems) alarm(problem);
+    for (const problem of upkeepHealth(await store.health(), config, now(), closeMs).problems) alarm(problem);
   };
   return () => {
     if (running || now().getTime() - checked < CHECK_MS) return;

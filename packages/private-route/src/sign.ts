@@ -3,13 +3,15 @@
  * Signer and relayer both check the entry against the one listed call, whatever the node or the other side recorded.
  */
 import { Account, Address, authorizeEntry, buildAuthorizationEntryPreimage, hash, Keypair, Operation, rpc, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { assertExactAuth, credentialsOf, toWire, widenSimulation, type ChainClient, type WireAuth } from "@sync-stellar/chain-stellar";
+import { assertExactAuth, credentialsOf, ledgerMs, toWire, widenSimulation, type ChainClient, type WireAuth } from "@sync-stellar/chain-stellar";
+import { DEFAULT_LEDGER_MS, ledgersFor } from "@sync-stellar/domain";
 import { invocationOf, type Prepared } from "./calls.ts";
 import { refuse } from "./refuse.ts";
 
 /** About five minutes to send what was signed, and ten at the very most. */
-const SIGNATURE_LEDGERS = 60;
-const MAX_SIGNATURE_LEDGERS = 120;
+const SIGNATURE_SECONDS = 5 * 60;
+/** Never fewer ledgers than ten minutes at five seconds: a signer and a relayer that read another close time still agree. */
+const longest = (ms: number) => Math.max(120, ledgersFor(2 * SIGNATURE_SECONDS, ms));
 const MAX_FEE_STROOPS = 50_000_000n;
 
 /** Everything about a call that a signature is checked against. */
@@ -17,14 +19,15 @@ export type Signable = Omit<Prepared, "kind">;
 
 const expected = (p: Signable): WireAuth[] => (p.signer ? [{ address: p.signer, invocation: toWire(invocationOf(p)) }] : []);
 
-interface Seen { relayer: string; latestLedger: number; passphrase: string }
+/** `ledgerMs`: the network's target close time, five seconds where it is not given. */
+interface Seen { relayer: string; latestLedger: number; passphrase: string; ledgerMs?: number }
 
 /** `recorded` is what a simulation says must be signed: anything but the listed call, exactly, is refused. */
 export async function signCall(p: Signable, key: Keypair, recorded: readonly xdr.SorobanAuthorizationEntry[], seen: Seen): Promise<xdr.SorobanAuthorizationEntry[]> {
   if (p.signer !== null && key.publicKey() !== p.signer) refuse("key");
   if (seen.relayer === p.signer) refuse("relayer", "the address may not pay its own fee");
   assertExactAuth(recorded, expected(p), seen.relayer);
-  const until = seen.latestLedger + SIGNATURE_LEDGERS;
+  const until = seen.latestLedger + ledgersFor(SIGNATURE_SECONDS, seen.ledgerMs ?? DEFAULT_LEDGER_MS);
   const signed: xdr.SorobanAuthorizationEntry[] = [];
   for (const entry of recorded) signed.push(await authorizeEntry(entry, key, until, seen.passphrase));
   return signed;
@@ -39,7 +42,7 @@ export function checkSigned(entries: readonly xdr.SorobanAuthorizationEntry[], p
     const credentials = credentialsOf(entry) ?? refuse("credentials");
     const until = credentials.signatureExpirationLedger;
     if (until <= seen.latestLedger) refuse("expiry", "the signature has expired");
-    if (until > seen.latestLedger + MAX_SIGNATURE_LEDGERS) refuse("expiry", "the signature lasts too long");
+    if (until > seen.latestLedger + longest(seen.ledgerMs ?? DEFAULT_LEDGER_MS)) refuse("expiry", "the signature lasts too long");
     const signature = credentials.signature;
     const one = signature.type === "scvVec" && signature.vec?.length === 1 ? signature.vec[0]! : refuse("signature");
     const fields = new Map((one.type === "scvMap" ? one.map ?? [] : []).map((e) =>
@@ -111,7 +114,7 @@ export async function buildRouteTransaction(client: ChainClient, p: Signable, ke
   const account = await server.getAccount(relayer);
   const { entries, latestLedger } = await recordRoute(client, p, relayer);
   if (p.signer && !key) refuse("key");
-  const auth = p.signer ? await signCall(p, key!, entries, { relayer, latestLedger, passphrase: client.network.passphrase }) : [];
+  const auth = p.signer ? await signCall(p, key!, entries, { relayer, latestLedger, passphrase: client.network.passphrase, ledgerMs: await ledgerMs(client) }) : [];
   const maxTime = Number((await server.getLatestLedger()).closeTime) + 120;
   return assembleRouteTransaction(client, p, auth, { relayer, sequence: BigInt(account.sequenceNumber()), minTime: 0, maxTime });
 }

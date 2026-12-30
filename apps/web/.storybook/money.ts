@@ -14,6 +14,7 @@ export function money({ atoms = "2505000000", empty = false }: { atoms?: string 
     ok(/\/payment-requests$/, { requests: [] }),
     ok(/\/v1\/receipts$/, { receipts: [] }),
     ok(/\/v1\/bridge-arrivals$/, { sources: [], arrivals: [] }),
+    ok(/\/v1\/departures$/, { chains: [], departures: [] }),
     ok(/\/v1\/wallet\/group-moves/, { moves: [], next: null }),
     ok(/\/payment-notices$/, { notices: [], unread: 0 }),
     ok(/\/asset-swaps$/, { swaps: [] }),

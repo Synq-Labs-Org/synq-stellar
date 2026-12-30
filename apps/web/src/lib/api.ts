@@ -45,6 +45,8 @@ export interface CallOptions<N extends RouteName> {
   /** Idempotency key. Reuse it to ask again about the same request; a new one is made when omitted. */
   key?: string;
   signal?: AbortSignal;
+  /** The step to wake for if this is refused RESTORE_NEEDED, where the address names something else. */
+  wakeId?: string;
 }
 
 export function pathOf(name: RouteName, params: Record<string, string> = {}, query: Record<string, string> = {}): string {
@@ -81,6 +83,12 @@ export function setSessionLostHandler(handler: () => void): void {
 }
 export function sessionLost(): void {
   onSessionLost();
+}
+
+let onRestoreNeeded: (operationId: string) => void = () => {};
+/** A step was refused because data it needs is archived: views/safety offers to wake it. */
+export function setRestoreNeededHandler(handler: (operationId: string) => void): void {
+  onRestoreNeeded = handler;
 }
 
 export async function failureOf(response: Response): Promise<ApiFailure> {
@@ -175,6 +183,8 @@ export async function api<N extends RouteName>(name: N, options: CallOptions<N> 
       const failure = await failureOf(response);
       // A failed sign-in attempt is not a lost session.
       if (failure.code === "SESSION_EXPIRED" || (failure.code === "UNAUTHENTICATED" && name !== "authSession")) onSessionLost();
+      const asleep = options.wakeId ?? options.params?.id;
+      if (failure.code === "RESTORE_NEEDED" && asleep) onRestoreNeeded(asleep);
       throw failure;
     }
     // An older tab keeps reading a group that has events of a kind it does not know.

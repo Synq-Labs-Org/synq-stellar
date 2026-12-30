@@ -75,6 +75,8 @@ export async function endSignIn(db: PoolClient, userId: string, keys: EmailKeys 
     [userId]);
   await db.query("INSERT INTO retired_usernames (username) SELECT username FROM users WHERE id = $1 AND username IS NOT NULL ON CONFLICT DO NOTHING", [userId]);
   await db.query("DELETE FROM user_photos WHERE user_id = $1", [userId]);
+  // Every alert address and what was waiting to be sent to it.
+  for (const table of ["alerts", "push_subscriptions", "alert_preferences", "wake_sends"]) await db.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
   await db.query(
     "UPDATE users SET username = NULL, display_name = 'Closed account', photo_version = photo_version + 1, closed_at = now() WHERE id = $1",
     [userId]);

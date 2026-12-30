@@ -4,6 +4,7 @@ import { lineProblem } from "../lib/plain.ts";
 import { Notice, Pill } from "../ui/components.tsx";
 import { Orb } from "../ui/Orb.tsx";
 import { HeldGroups } from "./asset-groups/Held.tsx";
+import { HeldGoals } from "./goals/HeldGoals.tsx";
 import { startNewGroup } from "./new-group/Flow.tsx";
 
 export function Groups() {
@@ -22,6 +23,7 @@ export function Groups() {
         {problem && <Notice tone="warn">{problem}</Notice>}
       </form>
       <HeldGroups />
+      <HeldGoals />
     </div>
   );
 }

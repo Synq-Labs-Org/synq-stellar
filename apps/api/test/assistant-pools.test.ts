@@ -5,7 +5,7 @@ import {
   type AquariusPoolFacts,
 } from "@sync-stellar/plugin-aquarius";
 import {
-  BLEND_ORACLE, BLEND_POOL, BLEND_RESERVES, BLEND_REVIEWED_ON, CIRCLE_USDC, XLM,
+  BLEND_ORACLE, BLEND_POOL, BLEND_RESERVES, BLEND_REVIEWED_ON, CIRCLE_USDC, OWN_POOL, SECOND_POOL, XLM,
   type BlendPoolFacts,
 } from "@sync-stellar/plugin-blend";
 import {
@@ -785,5 +785,33 @@ describe("one of our pools alone", () => {
     expect(loss({ amount: "500 USDC" })).toEqual({ ok: false, code: "NOT_YOUR_WORDS" });
     expect(loss({ amount: "" })).toEqual({ ok: false, code: "NOT_YOUR_WORDS" });
     expect(loss({ move: "doubles" })).toEqual({ ok: false, code: "NOT_YOUR_WORDS" });
+  });
+});
+
+describe("the two added lending pools", () => {
+  const card = async (pin: typeof OWN_POOL, over: Partial<BlendPoolFacts>) => {
+    const readers = makeReaders(makeBlend({ address: pin.address, admin: pin.admin, oracle: pin.oracle.address, ...over }));
+    const out = await poolCards({ readers, question: "q", pools: [pin.address], what: "ALL", lossAmount: null, move: null, now: NOW });
+    expect(readers.blend).toHaveBeenCalledWith(pin);
+    const draft = out.ok ? out.drafts[0]! : null;
+    expect(makeCard(draft!, "bcdfghjk" as never, 0).ref).toBeTruthy();
+    return draft!;
+  };
+
+  it("names Sync's own pool as what it is, and says who can change it and where its prices come from", async () => {
+    const draft = await card(OWN_POOL, { oracleKind: "test feed" });
+    expect(draft.title).toBe("Sync's own test pool, test money");
+    expect(draft.type === "POOL" && draft.body.whoCanChange).toEqual([
+      "Sync runs this pool itself, on the test network only. It holds only test money.",
+      "Sync holds the key that can change this pool.",
+      "Prices come from a public test feed. Sync can't see who runs that feed.",
+    ]);
+    expect(draft.type === "POOL" && draft.body.howMuch[0]).toMatch(/^USDC: /);
+  });
+
+  it("counts only XLM for the second Blend pool, which takes no other coin of a group", async () => {
+    const draft = await card(SECOND_POOL, {});
+    expect(draft.title).toBe("Second Blend lending pool, test money");
+    expect(draft.type === "POOL" && draft.body.howMuch.filter((line) => /^(USDC|XLM): /.test(line))).toEqual([expect.stringMatching(/^XLM: /)]);
   });
 });

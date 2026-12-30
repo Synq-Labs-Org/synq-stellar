@@ -10,10 +10,10 @@ import { randomUUID } from "node:crypto";
 import { Account, Keypair, StrKey, TransactionBuilder, xdr, type Transaction, type rpc } from "@stellar/stellar-sdk";
 import { createChainClient, type RpcPort } from "@sync-stellar/chain-stellar";
 import { Refusal, TESTNET_PASSPHRASE } from "@sync-stellar/domain";
-import { instanceOf, readEntries, valueOf, type Observed } from "./entries.ts";
+import { codeTargets, readEntries, valueOf, type Observed } from "./entries.ts";
 import { balance, code, instance, type Role, type Target } from "./keys.ts";
 import { accountEntries, assetVaultEntries, usdcVaultEntries, type MoneyEntries } from "./money.ts";
-import { buildPlan, buildTransactions, DAY_LEDGERS, readLimits, type Batch, type Limits, type Plan, type PlanOptions, type UnsignedTransaction } from "./plan.ts";
+import { buildPlan, buildTransactions, DAY_LEDGERS, ledgersPerDay, readLimits, type Batch, type Limits, type Plan, type PlanOptions, type UnsignedTransaction } from "./plan.ts";
 import { configFromEnv, validateConfig, type ContractRef, type UpkeepConfig } from "./upkeep-config.ts";
 import {
   createMemoryUpkeepStore, createPostgresUpkeepStore, type PendingSend, type SendState, type UpkeepDb, type UpkeepStore,
@@ -90,6 +90,8 @@ export interface UpkeepResult {
   readonly alarms: readonly Alarm[];
   readonly detail: string | null;
   readonly latestLedger: number | null;
+  /** The network's close time, where this run read its settings. */
+  readonly ledgerMs?: number;
   readonly entries: readonly { readonly label: string; readonly state: string; readonly liveUntil: number | null;
     readonly remaining: number | null; readonly role: Role; readonly shared: boolean; readonly priority: number | undefined }[];
   readonly planned: readonly { readonly kind: "restore" | "extend"; readonly labels: readonly string[] }[];
@@ -287,14 +289,11 @@ export async function readInventory(
   }
 
   // The code entries of every included contract, each wasm hash once.
-  for (const id of requiredInstances) {
-    const t = targets.get(id);
-    const obs = t ? seen.get(t.id) : undefined;
-    const info = obs && (obs.state === "live" || obs.state === "archived") ? instanceOf(obs) : null;
-    if (!t || !info?.wasmHash) continue;
-    const label = t.label.replace(/ instance$/, "");
-    add(code(info.wasmHash, label, { shared: true, required: true, priority: t.priority ?? 1 }), true);
-  }
+  const included = [...requiredInstances].flatMap((id) => {
+    const obs = targets.has(id) ? seen.get(id) : undefined;
+    return obs && (obs.state === "live" || obs.state === "archived") ? [{ ...obs, priority: targets.get(id)!.priority ?? 1 }] : [];
+  });
+  for (const t of await codeTargets(included, read, (x) => seen.get(x.id), (e) => ({ shared: true, required: true, priority: e.priority ?? 1 }))) add(t, true);
   for (const pair of receiverPairs) {
     if (!includedReceivers.has(pair.instance.id)) {
       targets.delete(pair.instance.id);
@@ -376,7 +375,7 @@ async function readMoney(
     await add(`asset vault ${vault}`, `asset vault ${vault} `, () => assetVaultEntries(server, vault));
   }
   for (const account of accounts) {
-    await add(`account ${account}`, "", () => accountEntries(server, account, [config.usdcSac, config.nativeSac]));
+    await add(`account ${account}`, "", () => accountEntries(server, account, [config.usdcSac, config.nativeSac, config.eurcSac]));
   }
 }
 
@@ -679,6 +678,7 @@ async function runLocked(config: UpkeepConfig, deps: UpkeepDeps, owner: string):
   // 4. Plan: whatever an exit needs first, restores before extensions, soonest lapse first.
   let plan: Plan | null = null;
   if (server && limits && inventory && !stop) {
+    if (limits.ledgerMs !== undefined) result = { ...result, ledgerMs: limits.ledgerMs };
     let failed = new Set<string>();
     try {
       failed = new Set(await deps.store.failedKeys(new Date(now().getTime() - 86_400_000)));
@@ -686,8 +686,8 @@ async function runLocked(config: UpkeepConfig, deps: UpkeepDeps, owner: string):
       stopWith("DATABASE_UNREADABLE", describeErrors(error));
     }
     plan = planByUrgency(inventory.entries, failed, {
-      limits, warnBelow: config.extendBelowDays * DAY_LEDGERS,
-      extendTo: Math.min(config.extendToDays * DAY_LEDGERS, limits.maxExtendTo), extendShared: true,
+      limits, warnBelow: config.extendBelowDays * ledgersPerDay(limits.ledgerMs),
+      extendTo: Math.min(config.extendToDays * ledgersPerDay(limits.ledgerMs), limits.maxExtendTo), extendShared: true,
     });
     if (plan.oversize.length) addAlarm("OVERSIZE", plan.oversize.map((e) => e.label).join(", "));
   }
@@ -970,7 +970,7 @@ export async function quoteUpkeep(
   }
   const limits = deps.limits ?? await readLimits(server);
   const out: { days: number; extendTo: number | null; stroops: bigint | null; error: string | null }[] = [];
-  const add = days * DAY_LEDGERS;
+  const add = days * ledgersPerDay(limits.ledgerMs);
   const eligible = inventory.entries.filter((e) => e.remaining !== null && e.remaining >= 0 && e.remaining + add <= limits.maxExtendTo);
   const base = eligible.length ? Math.max(...eligible.map((e) => e.remaining!)) : null;
   const extendTo = base === null ? null : base + add;

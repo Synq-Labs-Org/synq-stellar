@@ -2,6 +2,7 @@
  * What was said is remembered in the same transaction as the card that said it, under the group's row lock. So a
  * crash leaves both or neither, and two copies of the API cannot say the same thing.
  */
+import { REVIEWED_COINS } from "@sync-stellar/schemas";
 import type { PoolClient } from "pg";
 import { watchAlertSchema } from "@sync-stellar/schemas";
 import { iso, STAGES, endDates, type Facts, type Seen } from "./observe.ts";
@@ -139,7 +140,7 @@ export async function tellHeld(db: PoolClient, group: string): Promise<void> {
         AND NOT EXISTS (SELECT 1 FROM chat_events c WHERE c.group_id = e.group_id AND c.actor = 'system' AND c.client_key = 'agent-held:' || e.id)
       ORDER BY e.updated_at, e.id`, [group]);
   for (const row of rows) {
-    const name = row.kind === "AGENT_EXECUTE" || row.asset === row.usdc ? "USDC" : "XLM";
+    const name = row.kind === "AGENT_EXECUTE" ? "USDC" : row.asset !== row.usdc ? "XLM" : row.usdc === REVIEWED_COINS.EURC.contract ? "EURC" : "USDC";
     const expected = row.min === null ? "an amount that was not recorded" : `at least ${units(BigInt(row.min))} ${name}`;
     const seen = !row.observed ? "the network recorded the move as failed"
       : `${row.observed.vaultEffect == null ? "no amount could be read back" : `${units(BigInt(row.observed.vaultEffect))} ${name}`}`

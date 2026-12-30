@@ -71,6 +71,8 @@ export interface Input {
   members: readonly { userId: string; displayName: string }[];
   /** The coins the group holds. */
   coins: readonly Coin[];
+  /** The group's vault holds money as it is read now. */
+  held?: boolean;
   /** The chat with a contact, or null when they are none. */
   chatOf: (userId: string) => string | null;
 }
@@ -117,6 +119,8 @@ export function exitView(input: Input): ExitView | null {
   const checking = !input.offline && !!data?.checking;
   const stale = input.offline || input.unread || !data || checking;
   const mine = result?.mine ?? null;
+  // A rehearsal that found nothing in anybody, in a group that holds money now: it ran before the money came.
+  const before = !!input.held && !!result && !result.failed && result.members.every((m) => m.state === "NOTHING_IN");
 
   const people: Person[] = rowsOf(input).map(({ row, listed }, i) => {
     const known = input.members.find((m) => m.userId === (row.me ? input.me : row.userId))?.displayName;
@@ -135,6 +139,7 @@ export function exitView(input: Input): ExitView | null {
       if (worse === "cant" && reasons.length === 0) { kind = "unknown"; why = "UNKNOWN_ANSWER"; }
     } else if (row.me && kind === "cant") { kind = "unknown"; why = "UNKNOWN_ANSWER"; }
     if (result?.failed && !stale && kind !== "cant") { kind = "unknown"; why = knownWhy(result.failed); }
+    if (before && !stale && kind === "empty") { kind = "unknown"; why = "NOT_YET"; }
     if (checking) kind = "checking";
     else if (old && !stale) kind = "old";
     const own = row.me && !stale && !old && mine;
@@ -160,6 +165,7 @@ export function exitView(input: Input): ExitView | null {
   if (checking) return { ...base, when: null, truth: TRUTH_RUNNING, state: "checking", title: TITLE.checking, line: LINE.checking };
   if (!result) return { ...base, state: "never", title: TITLE.never, line: LINE.never, main: ask(ACT.now) };
   if (old) return { ...base, state: "old", title: TITLE.old, line: lastCheck(when!), main: ask(ACT.now) };
+  if (before) return { ...base, truth: null, state: "unknown", title: TITLE.unknown, line: LINE.since, main: ask(ACT.now) };
 
   const cant = people.filter((p) => p.kind === "cant");
   const you = cant.find((p) => p.me);

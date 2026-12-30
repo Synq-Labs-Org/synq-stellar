@@ -13,6 +13,7 @@ import { fingerprint, intendedOperation, shortId, type PasskeyIntent } from "../
 import { approveTerms, register, signPrepared, toBase64Url } from "../lib/signing.ts";
 import type { SessionResponse } from "../types.ts";
 import { Columns, Facts, Failure, Notice, PageHeading, Pill, Section, TransactionLine, TxLink } from "../ui/components.tsx";
+import { SafetyActions } from "./safety/SafetyActions.tsx";
 import { Icon } from "../ui/icons.tsx";
 
 interface Review { operation: AccountOperation; intent: PasskeyIntent }
@@ -349,6 +350,7 @@ export function Passkeys({ session, onSignOut, profile }: { session: SessionResp
         <Section title="This session">
           <div className="session-actions">
             <a className="button" href="#/security">Security and sign-in</a>
+            <SafetyActions />
             <a className="button" href="#/services">Services on this server</a>
             <button type="button" disabled={logout.busy} onClick={() => void logout.run("logout", async (key) => {
               await api("authLogout", { body: {}, key });

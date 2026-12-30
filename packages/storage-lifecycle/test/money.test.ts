@@ -4,9 +4,10 @@ import { Account, Keypair, type rpc, type xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import {
   accountEntries, addr, assetVaultEntries, balance, bytes32, createMemoryUpkeepStore, createUpkeepRunner, DAY_LEDGERS, DEFAULT_TESTNET_SHARED_CODE,
-  EXIT, instance, MANAGE, persistent, runUpkeep, sym, u32, u64, upkeepChore, upkeepHealth, usdcVaultEntries, variant,
+  DEFAULT_UPKEEP_CONFIG, EXIT, instance, MANAGE, persistent, runUpkeep, sym, u32, u64, upkeepChore, upkeepHealth, usdcVaultEntries, variant,
   type InventoryRows, type Target, type UpkeepConfig, type UpkeepDeps, type UpkeepTransport,
 } from "../src/index.ts";
+import { REVIEWED_COINS } from "../../schemas/src/coins.ts";
 import { TESTNET_ASSET_GROUPS } from "../../schemas/src/testnet.ts";
 import { account, contractId, FixtureLedger, i128, ids, map, seededVault, vec } from "./fixture-ledger.ts";
 import { config, NOW, SOURCE_KEY } from "./upkeep-world.ts";
@@ -100,7 +101,7 @@ function node(l: FixtureLedger, over: Partial<UpkeepConfig> = {}, balanceStroops
   };
   let clock = NOW;
   const settings = config({
-    send: true, includeMoney: true, includeReceivers: false, usdcSac: usdc, nativeSac: xlm,
+    send: true, includeMoney: true, includeReceivers: false, usdcSac: usdc, nativeSac: xlm, eurcSac: REVIEWED_COINS.EURC.contract,
     contracts: [{ name: "passkey verifier", address: contractId("verifier"), priority: 1 }], extraContracts: [],
     sharedCode: [], dailyCeilingStroops: 10n ** 12n, monthlyCeilingStroops: 10n ** 14n, minReserveStroops: 0n, ...over,
   });
@@ -174,6 +175,47 @@ describe("entries that hold money", () => {
   });
 });
 
+describe("what a way out touches in euro groups and in groups with two lending pools", () => {
+  /** The least of a coin group vault that names its coins and pools. */
+  function coinVault(first: string, pools: readonly { pool: string; asset: number }[]) {
+    const l = new FixtureLedger();
+    const [vault, mandate, authority] = ["ev", "em", "ea"].map(contractId) as [string, string, string];
+    l.putContract(vault, "avault", { Config: map({ authority: addr(authority), mandate: addr(mandate), usdc: addr(first), xlm: addr(xlm) }) });
+    l.putContract(mandate, "amandate");
+    l.putContract(authority, "aauthority");
+    for (const c of [first, xlm]) l.putContract(c, null);
+    put(l, vault, variant("Pools"), vec(...pools.map((p) => map({ asset: u32(p.asset), pool: addr(p.pool) }))));
+    for (const p of pools) {
+      l.putContract(p.pool, "pool");
+      put(l, p.pool, variant("Positions", addr(vault)), map({}));
+      put(l, p.pool, variant("ResData", addr(p.asset ? xlm : first)), map({}));
+    }
+    l.put(balance(first, vault, "x"), map({ amount: i128(5n) }));
+    return { l, vault };
+  }
+
+  it("names a euro vault's coin EURC, never USDC", async () => {
+    const eurc = REVIEWED_COINS.EURC.contract;
+    expect(DEFAULT_UPKEEP_CONFIG.eurcSac).toBe(eurc);
+    const { l, vault } = coinVault(eurc, []);
+    const found = await assetVaultEntries(l.port, vault);
+    const exits = found.entries.filter((e) => e.priority === EXIT).map((e) => e.label);
+    expect(exits).toEqual(expect.arrayContaining(["EURC instance", "vault EURC balance"]));
+    expect(exits.some((label) => label.includes("USDC"))).toBe(false);
+  });
+
+  it("covers the positions and reserve data of both lending pools", async () => {
+    const pools = [{ pool: contractId("first pool"), asset: 0 }, { pool: contractId("second pool"), asset: 0 }];
+    const { l, vault } = coinVault(usdc, pools);
+    const found = await assetVaultEntries(l.port, vault);
+    const exits = found.entries.filter((e) => e.priority === EXIT).map((e) => e.label);
+    for (const { pool } of pools) {
+      expect(exits).toEqual(expect.arrayContaining([`vault positions in ${pool}`, `reserve data of ${pool}`]));
+      expect(found.entries.some((e) => e.role === "instance" && e.contract === pool && e.priority === EXIT), pool).toBe(true);
+    }
+  });
+});
+
 describe("coin groups from the database", () => {
   it("have their contracts, code, shares and waiting withdrawals extended", async () => {
     const l = world();
@@ -191,6 +233,12 @@ describe("coin groups from the database", () => {
       ...[holder, left].map((m) => persistent(vault, variant("Shares", addr(m)), "x", "accounting")),
       persistent(vault, variant("Request", addr(left), bytes32(request)), "x", "accounting"),
     ];
+    // A euro group member's EURC sits in their account, beside the other two coins.
+    const eurc = REVIEWED_COINS.EURC.contract;
+    l.putContract(eurc, null);
+    const euros = balance(eurc, wallet, "x");
+    l.put(euros, map({ amount: i128(5n) }));
+    targets.push(euros);
     for (const t of targets) l.entries.get(t.id)!.liveUntil = l.latest + 3 * DAY;
     const n = node(l);
     const coin = { groupId: "coin", vault, mandate, authority, members: [holder, left], requests: [{ member: left, id: request }] };

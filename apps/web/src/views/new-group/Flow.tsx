@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiFailure } from "../../lib/api.ts";
 import type { Mode } from "../../lib/asset-groups.ts";
 import { chooseAssetGroup } from "../../lib/asset-groups-setup.ts";
+import { issuerPowers } from "../../lib/coins.ts";
 import { MODE_LOOK, rememberGroups, useGroupLook, useGroupMode } from "../../lib/group-look.ts";
 import { useAction } from "../../lib/hooks.ts";
 import { explain } from "../../lib/messages.ts";
@@ -177,7 +178,10 @@ export function NewGroupFlow({ groupId, me, people, onCreated }: {
         <h1 data-focus="" tabIndex={-1}>What will it hold?</h1>
         <p className="new-sub"><bdi>{name.trim()}</bdi></p>
         <CoinCards value={mode} onChange={(next) => { if (!locked) { create.clear(); setMode(next); } }} hideLegend />
-        <p className="new-quiet">You can’t change this later.</p>
+        <div className="new-quiet">
+          <p>You can’t change this later.</p>
+          {mode === "EURC_ONLY" && <p className="euro-powers">{issuerPowers("EURC")}</p>}
+        </div>
         <Pill kind="pri" className="new-go" disabled={busy || !mode} onClick={make}>{busy ? "Creating…" : "Create group"}</Pill>
         <div className="new-problem">
           <Failure error={create.error} what="Creating the group" />

@@ -3,7 +3,7 @@
  * These are summaries: every term, word for word, is in `RulesWords`, which is also what the passkey sheet shows.
  */
 import { grouped } from "../../../lib/amount.ts";
-import { COINS, coinsOf, MODE_NAME, type Coin } from "../../../lib/asset-groups.ts";
+import { coinAt, coinsOf, slotOf, MODE_NAME, type Coin } from "../../../lib/asset-groups.ts";
 import type { AssetParams } from "../../../lib/asset-groups-params.ts";
 import { duration, may, payable, percentOf, ruleSections } from "../../../lib/asset-groups-rules.ts";
 import { dateTime } from "../../../lib/network.ts";
@@ -48,9 +48,9 @@ export function extras(p: Powers): Agreed[] {
 }
 
 export { may, payable };
-const limitsOf = (p: Powers, coin: Coin) => p.assets[COINS.indexOf(coin)]!;
+const limitsOf = (p: Powers, coin: Coin) => p.assets[slotOf(coin)]!;
 /** The pools the agent could really lend to: listed, for a coin it may move, with a share above nothing. */
-export const lendable = (p: Powers) => p.pools.filter((r) => r.maxExposureBps > 0 && may(p, COINS[r.asset]!));
+export const lendable = (p: Powers) => p.pools.filter((r) => r.maxExposureBps > 0 && may(p, coinAt(p.mode, r.asset)));
 
 function amounts(p: AssetParams, pick: (l: AssetParams["assets"][number]) => bigint, coins = coinsOf(p.mode)): Figure[] {
   const found = coins.filter((c) => pick(limitsOf(p, c)) > 0n).map((c) => ({ text: grouped(pick(limitsOf(p, c))), coin: c }));
@@ -62,8 +62,8 @@ export function agreedRows(p: AssetParams): Agreed[] {
   const keeps = coins.map((c) => [c, limitsOf(p, c).minLiquidBps] as const);
   const same = keeps.every(([, bps]) => bps === keeps[0]![1]);
   const pools = lendable(p);
-  const lentCoins = coins.filter((c) => pools.some((r) => r.asset === COINS.indexOf(c)));
-  const lentNote = lentCoins.map((c) => `at most ${pools.filter((r) => r.asset === COINS.indexOf(c)).map((r) => percentOf(r.maxExposureBps)).join(" and ")} of the ${c}`).join(", ");
+  const lentCoins = coins.filter((c) => pools.some((r) => r.asset === slotOf(c)));
+  const lentNote = lentCoins.map((c) => `at most ${pools.filter((r) => r.asset === slotOf(c)).map((r) => percentOf(r.maxExposureBps)).join(" and ")} of the ${c}`).join(", ");
   const paying = p.expensePayee[0];
   const expenses = payable(p);
   const total = coins.filter((c) => may(p, c)).map((c) => `${grouped(limitsOf(p, c).agentBudget)} ${c}`);
@@ -164,7 +164,7 @@ export function changes(before: AssetParams, after: AssetParams, nameOf: (addres
   fixed("authority", "The contract that holds the agent's powers", shortAddress);
   fixed("networkId", "The network", shortAddress);
   fixed("mode", "What the group holds", (m) => MODE_NAME[m]);
-  fixed("usdc", "The USDC contract", shortAddress);
+  fixed("usdc", after.mode === "EURC_ONLY" ? "The EURC contract" : "The USDC contract", shortAddress);
   fixed("xlm", "The XLM contract", shortAddress);
   fixed("schema", "The format of the rules", String);
   // The contract refuses it; this app has nothing of its own to check it by.
@@ -188,7 +188,7 @@ export function changes(before: AssetParams, after: AssetParams, nameOf: (addres
   const poolKey = (r: AssetParams["pools"][number]) => `${r.pool} ${r.asset}`;
   for (const r of after.pools) {
     const old = before.pools.find((o) => poolKey(o) === poolKey(r));
-    const where = `${shortAddress(r.pool)}, ${COINS[r.asset]}`;
+    const where = `${shortAddress(r.pool)}, ${coinAt(after.mode, r.asset)}`;
     if (!old) add("Lend to a new pool", `Pool ${where}`, "not lent to", `at most ${percentOf(r.maxExposureBps)}`, true, true);
     else {
       const more = r.maxExposureBps > old.maxExposureBps;
@@ -197,7 +197,7 @@ export function changes(before: AssetParams, after: AssetParams, nameOf: (addres
     }
   }
   for (const r of before.pools.filter((o) => !after.pools.some((n) => poolKey(n) === poolKey(o)))) {
-    add("Stop lending to a pool", `Pool ${shortAddress(r.pool)}, ${COINS[r.asset]}`, `at most ${percentOf(r.maxExposureBps)}`, "not lent to");
+    add("Stop lending to a pool", `Pool ${shortAddress(r.pool)}, ${coinAt(after.mode, r.asset)}`, `at most ${percentOf(r.maxExposureBps)}`, "not lent to");
   }
   if (plainList(before.pools, after.pools, poolKey)) {
     named.pools = after.pools.map((r) => {
@@ -235,7 +235,7 @@ export function changes(before: AssetParams, after: AssetParams, nameOf: (addres
     if (a.minLiquidBps !== b.minLiquidBps) add(b.minLiquidBps < a.minLiquidBps ? "Keep less in cash" : "Keep more in cash", `Cash kept, ${coin}`, percentOf(a.minLiquidBps), percentOf(b.minLiquidBps), b.minLiquidBps < a.minLiquidBps, b.minLiquidBps < a.minLiquidBps);
     if (a.expenseMaxOp !== b.expenseMaxOp) add("Change expense limits", `Largest expense, ${coin}`, money(a.expenseMaxOp), money(b.expenseMaxOp), b.expenseMaxOp > a.expenseMaxOp, b.expenseMaxOp > a.expenseMaxOp);
     overTime("expenseMaxPeriod", () => "Change expense limits", `Expenses in ${inDays(after.periodSecs)}, ${coin}`, `Expenses over time, ${coin}`);
-    named.assets[COINS.indexOf(coin)] = { ...a, ...only(b, ["maxAction", "maxPeriodSpend", "agentBudget", "minLiquidBps", "expenseMaxOp", "expenseMaxPeriod"]) };
+    named.assets[slotOf(coin)] = { ...a, ...only(b, ["maxAction", "maxPeriodSpend", "agentBudget", "minLiquidBps", "expenseMaxOp", "expenseMaxPeriod"]) };
   }
   const [p, q] = [before.price[0], after.price[0]];
   if (p && q) {

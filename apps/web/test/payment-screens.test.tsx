@@ -192,6 +192,13 @@ describe("sending", () => {
     expect(created[1]!.body).toEqual({ kind: "PAYMENT", source: { type: "ACCOUNT" }, payee: { type: "PERSON", personId: PERSON }, asset: "XLM", amountAtoms: "50000000", feeMode: "XLM", maxFeeAtoms: "10000000" });
   });
 
+  it.each([["XLM", "1000000000", "0"], ["USDC", "0", "50000000"]] as const)("starts on %s when it is the only coin held", async (coin, xlm, usdc) => {
+    server({ "GET /v1/me/balances": () => json({ ...balances, account: { ...balances.account, balances: [{ asset: "XLM", atoms: xlm }, { asset: "USDC", atoms: usdc }] } }) });
+    render(<Send people={people} toUser={null} />);
+    await screen.findByText(new RegExp(`You have .* ${coin}`));
+    expect((screen.getByLabelText(coin) as HTMLInputElement).checked).toBe(true);
+  });
+
   it("asks how much first, then who, and keeps what was typed when going back", async () => {
     const calls = server({ "GET /v1/me/balances": () => json(balances) });
     render(<Send people={people} toUser={null} />);

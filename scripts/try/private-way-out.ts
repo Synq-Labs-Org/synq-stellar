@@ -9,8 +9,9 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { createChainClient } from "../../packages/chain-stellar/src/index.ts";
+import { createChainClient, restoreFirst } from "../../packages/chain-stellar/src/index.ts";
 import { TESTNET_PASSPHRASE } from "../../packages/domain/src/index.ts";
+import { wake } from "./wake.ts";
 import { Keypair, Operation, rpc, scValToNative, StrKey, TransactionBuilder, xdr } from "../../packages/identity/test/sdk.ts";
 
 export interface WayOut { contract: string; fn: "open_exit"; args: xdr.ScVal[]; asset: number; atoms: bigint; to: string }
@@ -36,7 +37,8 @@ async function main() {
   const payer = Keypair.fromSecret(secret);
   console.log(`pool ${call.contract}\npays ${amount(call.atoms)} ${call.asset === 1 ? "XLM" : "test dollar"} to ${call.to}\nfee from ${payer.publicKey()}`);
 
-  const server = await createChainClient({ rpcUrl: values.rpc, passphrase: TESTNET_PASSPHRASE }).rpc() as unknown as rpc.Server;
+  const client = createChainClient({ rpcUrl: values.rpc, passphrase: TESTNET_PASSPHRASE });
+  const server = await client.rpc() as unknown as rpc.Server;
   const built = new TransactionBuilder(await server.getAccount(payer.publicKey()), { fee: "1000", networkPassphrase: TESTNET_PASSPHRASE })
     .addOperation(Operation.invokeContractFunction({ contract: call.contract, function: call.fn, args: call.args })).setTimeout(120).build();
   const simulation = await server.simulateTransaction(built);
@@ -44,7 +46,14 @@ async function main() {
     const stale = /Error\(Contract, #4\)/.test(simulation.error) ? " The pool has moved on since this was signed: sign again." : "";
     throw new Error(`the pool would refuse it, nothing was sent.${stale}\n${simulation.error}`);
   }
-  if (rpc.Api.isSimulationRestore(simulation)) throw new Error("an archived entry must be restored first; nothing was sent");
+  const asleep = await restoreFirst(server, simulation);
+  if (asleep.length) {
+    console.log(`${asleep.length} archived entries have to be restored first, by a transaction of their own`);
+    if (!values.send) return console.log("dry run: nothing was sent. Add --send to restore them and send the call.");
+    await wake(client, payer, asleep, 100_000_000n, console.log);
+    // The call is built again on the next run, against the restored entries.
+    return console.log("restored. Run the same command again to send the call.");
+  }
   const tx = rpc.assembleTransaction(built, simulation).build();
   console.log(`fee at most ${amount(BigInt(tx.fee))} XLM`);
   if (!values.send) return console.log("dry run: nothing was sent. Add --send to send it.");

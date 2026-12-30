@@ -1,15 +1,18 @@
-/** The real SourcePort for Arc testnet. It reads receipts and re-sends stored bytes; it holds no key. */
+/** The real SourcePorts for the source chains. They read receipts and re-send stored bytes; they hold no key. */
 import { Refusal } from "@sync-stellar/domain";
-import { ARC } from "@sync-stellar/plugin-cctp";
+import { ARC, chainOf } from "@sync-stellar/plugin-cctp";
 import { createPublicClient, http, keccak256, TransactionNotFoundError, TransactionReceiptNotFoundError, type Hex } from "viem";
 import type { SourcePort } from "./ports.ts";
 
-export function createArcSource(rpcUrl: string = ARC.rpcUrl): SourcePort {
+export const createArcSource = (rpcUrl: string = ARC.rpcUrl): SourcePort => createChainSource(ARC.domain, rpcUrl);
+
+export function createChainSource(domain: number, rpcUrl: string = chainOf(domain).rpcUrls[0]): SourcePort {
+  const chain = chainOf(domain);
   const client = createPublicClient({ transport: http(rpcUrl) });
-  const onArc = async () => { if ((await client.getChainId()) !== ARC.chainId) throw new Refusal("NETWORK_MISMATCH", { chain: "arc" }); };
+  const onChain = async () => { if ((await client.getChainId()) !== chain.chainId) throw new Refusal("NETWORK_MISMATCH", { chain: chain.slug }); };
   return {
     async receipt(txHash) {
-      await onArc();
+      await onChain();
       try {
         const r = await client.getTransactionReceipt({ hash: txHash as Hex });
         return { status: r.status, logs: r.logs.map((l) => ({ address: l.address, topics: l.topics, data: l.data })) };
@@ -19,7 +22,7 @@ export function createArcSource(rpcUrl: string = ARC.rpcUrl): SourcePort {
       }
     },
     async broadcast(raw) {
-      await onArc();
+      await onChain();
       try {
         await client.sendRawTransaction({ serializedTransaction: raw });
       } catch (error) {
@@ -28,6 +31,35 @@ export function createArcSource(rpcUrl: string = ARC.rpcUrl): SourcePort {
           if (lookup instanceof TransactionNotFoundError) throw error;
           throw lookup;
         }
+      }
+    },
+  };
+}
+
+/**
+ * Receipts of any pinned chain. The second node is asked when the first fails or has none. A receipt is only a lead:
+ * what counts is Circle's attestation over the same message, which the Stellar contracts check.
+ */
+export function createEvmSources(): Pick<SourcePort, "receipt"> {
+  const made = new Map<string, SourcePort>();
+  const source = (rpcUrl: string, domain: number) => {
+    let found = made.get(rpcUrl);
+    if (!found) made.set(rpcUrl, found = createChainSource(domain, rpcUrl));
+    return found;
+  };
+  return {
+    async receipt(txHash, domain = ARC.domain) {
+      const [first, second] = chainOf(domain).rpcUrls;
+      let failed: unknown;
+      try {
+        const found = await source(first, domain).receipt(txHash);
+        if (found) return found;
+      } catch (error) { failed = error; }
+      try {
+        return await source(second, domain).receipt(txHash);
+      } catch (error) {
+        if (failed) throw error;
+        return null;
       }
     },
   };

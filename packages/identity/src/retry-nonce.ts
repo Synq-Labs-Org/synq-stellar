@@ -9,20 +9,22 @@
  */
 import { createHash } from "node:crypto";
 import { Address, TransactionBuilder, xdr, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
-import { credentialsOf, pollEvents, type ChainClient, type ChainEvent, type EventCursor } from "@sync-stellar/chain-stellar";
-import { Refusal } from "@sync-stellar/domain";
+import { credentialsOf, ledgerMs, pollEvents, type ChainClient, type ChainEvent, type EventCursor } from "@sync-stellar/chain-stellar";
+import { ledgersFor, Refusal } from "@sync-stellar/domain";
 import { ledgerEntries, withAdvisoryLock, withTransaction, type Pool } from "@sync-stellar/ledger";
 import { createChallengeStore, type ChallengeRecord } from "./challenges.ts";
 
-/** Fewest ledgers, about 5 s each, in which a passkey can still be asked and the entry still be included. */
-const MIN_LEDGERS = 12;
+/** The least time, in seconds, in which a passkey can still be asked and the entry still be included. */
+const MIN_SECONDS = 60;
 /** For exits, pausing, revoking and removing a passkey, which should wait as little as possible. */
-const MIN_LEDGERS_PROTECTIVE = 6;
-const PROTECTIVE = new Set(["request_redeem", "redeem_in_kind", "cancel_redeem", "unwind_for_exit", "pause", "revoke_agent", "remove_context_rule"]);
+const MIN_SECONDS_PROTECTIVE = 30;
+const PROTECTIVE = new Set(["take_back", "request_redeem", "redeem_in_kind", "cancel_redeem", "unwind_for_exit", "pause", "revoke_agent", "remove_context_rule"]);
 /** Where an argument names what is acted on, so that acting on another one is another operation. The index is where it starts. */
 const TARGET_FROM: Readonly<Record<string, number>> = { cancel_redeem: 1, unwind_for_exit: 1, cancel_intent: 1, remove_context_rule: 0 };
-/** Ledgers can close slower than the usual 5 s, so a wait is stated on the long side. */
-const WAIT_SECONDS_PER_LEDGER = 6;
+/** Where one argument alone names it: a goal's id, so that one goal's approval never ties up another's. */
+const TARGET_AT: Readonly<Record<string, number>> = { give: 1, give_from_vault: 1, take_back: 1 };
+/** Ledgers can close slower than the network's target, so a wait is stated on the long side: by this factor. */
+const WAIT_FACTOR = 1.2;
 /**
  * The host keeps a used nonce in temporary storage, which on testnet lives at least 720 ledgers from the ledger that wrote
  * it, even past the entry's own expiry. Within this many ledgers of the first preparation, a missing one was never used.
@@ -32,11 +34,12 @@ const NONCE_READABLE_LEDGERS = 700;
 const KEPT_LEDGERS = 120_960;
 const MAX_EVENT_PAGES = 100;
 /**
- * Fewest seconds a testnet ledger takes to close, as counted here. The closest of 60,000 ledgers read on 2026-12-20 to
- * 2026-12-23 were 5 s apart. A node's claim that an entry has expired is not taken before that many ledgers had time to
- * close on our own clock.
+ * Fewest seconds a ledger is taken to close in, as a share of the network's target: 4 s where the target is 5. The closest
+ * of 60,000 testnet ledgers read on 2026-12-20 to 2026-12-23 were the target apart. A node's claim that an entry has
+ * expired is not taken before that many ledgers had time to close on our own clock.
  */
-const MIN_SECONDS_PER_LEDGER = 4;
+const MIN_SHARE_OF_TARGET = 0.8;
+const minSecondsPerLedger = (closeMs: number) => (closeMs * MIN_SHARE_OF_TARGET) / 1000;
 const CONFIRMED_STATES = "('CONFIRMED','RECONCILED')";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -147,12 +150,13 @@ async function record(pool: Pool, network: string, slot: string, request: NonceR
 
 /** The earlier nonce and expiry if the next entry must carry them; null if it may start afresh. Refuses otherwise. */
 async function outstanding(pool: Pool, client: ChainClient, network: string, slot: string, request: NonceRequest,
-  earlier: Earlier): Promise<Bound | null> {
+  earlier: Earlier, closeMs: number): Promise<Bound | null> {
   const { account, fn, latestLedger } = request;
+  const waitSeconds = Math.ceil((closeMs * WAIT_FACTOR) / 1000);
   const expirationLedger = Number(earlier.expires_ledger);
   // The furthest the chain can be by our clock. A clock that reads earlier than the issue says nothing.
   const elapsed = (request.now - earlier.issued_at.getTime()) / 1000;
-  const reachable = elapsed < 0 ? latestLedger : Number(earlier.first_ledger) + Math.floor(elapsed / MIN_SECONDS_PER_LEDGER);
+  const reachable = elapsed < 0 ? latestLedger : Number(earlier.first_ledger) + Math.floor(elapsed / minSecondsPerLedger(closeMs));
   const tooSoon = latestLedger > expirationLedger && reachable <= expirationLedger;
   const live = tooSoon || expirationLedger >= latestLedger;
   /** The ledger to count the remaining life from. */
@@ -162,11 +166,11 @@ async function outstanding(pool: Pool, client: ChainClient, network: string, slo
   if (confirmed.rowCount) return null;
   const share = () => {
     const remaining = expirationLedger - current;
-    const needed = PROTECTIVE.has(fn) ? MIN_LEDGERS_PROTECTIVE : MIN_LEDGERS;
+    const needed = ledgersFor(PROTECTIVE.has(fn) ? MIN_SECONDS_PROTECTIVE : MIN_SECONDS, closeMs);
     // Where the node and our clock disagree nothing is refused: the old nonce is safe to sign again either way.
     if (remaining < needed && !tooSoon) {
       // The public error shape carries one field, so it is the number of seconds.
-      throw new Refusal("EARLIER_APPROVAL_LIVE", { field: String((remaining + 1) * WAIT_SECONDS_PER_LEDGER) });
+      throw new Refusal("EARLIER_APPROVAL_LIVE", { field: String((remaining + 1) * waitSeconds) });
     }
     return { nonce: BigInt(earlier.nonce), expirationLedger, ledgersLeft: Math.max(remaining, needed) };
   };
@@ -189,7 +193,7 @@ async function outstanding(pool: Pool, client: ChainClient, network: string, slo
     return ours.rowCount ? null : record(pool, network, slot, request, earlier, result.found, true);
   }
   if (live) {
-    throw new Refusal("EARLIER_APPROVAL_UNREADABLE", { field: String((expirationLedger - current + 1) * WAIT_SECONDS_PER_LEDGER) });
+    throw new Refusal("EARLIER_APPROVAL_UNREADABLE", { field: String((expirationLedger - current + 1) * waitSeconds) });
   }
   if (result.outcome === "NONE") return consumed ? record(pool, network, slot, request, earlier, null, true) : null;
   // It could not be read just now. Exits are not held for that; anything else waits for a read that works.
@@ -202,8 +206,12 @@ export async function bindNonce(pool: Pool, client: ChainClient, request: NonceR
   const { account, contract, fn, latestLedger } = request;
   const network = sha256(request.passphrase);
   const from = Object.hasOwn(TARGET_FROM, fn) ? TARGET_FROM[fn] : undefined;
-  const target = from === undefined ? [] : request.args.slice(from).map((a) => a.toXdr("base64"));
+  const at = Object.hasOwn(TARGET_AT, fn) ? TARGET_AT[fn] : undefined;
+  const named = at !== undefined ? request.args.slice(at, at + 1) : from === undefined ? [] : request.args.slice(from);
+  const target = named.map((a) => a.toXdr("base64"));
   const slot = sha256(JSON.stringify([account, contract, fn, ...target]));
+  const closeMs = await ledgerMs(client);
+  const minSeconds = minSecondsPerLedger(closeMs);
   return withAdvisoryLock(pool, `approval-nonce:${network}:${slot}`, async () => {
     const landed = await pool.query<{ id: string; tx_hash: string | null; went_through: boolean }>(
       "SELECT id, tx_hash, went_through FROM landed_approvals WHERE network = $1 AND slot = $2 AND acknowledged_at IS NULL ORDER BY found_at LIMIT 1", [network, slot]);
@@ -212,14 +220,14 @@ export async function bindNonce(pool: Pool, client: ChainClient, request: NonceR
     // Gone once nothing about them can matter: expired and never signed, expired and confirmed, or too old to be read.
     await pool.query(
       `DELETE FROM approval_nonces n WHERE network = $1 AND expires_ledger < $2
-         AND issued_at <= $3::timestamptz - make_interval(secs => (expires_ledger - first_ledger + 1) * ${MIN_SECONDS_PER_LEDGER})
+         AND issued_at <= $3::timestamptz - make_interval(secs => (expires_ledger - first_ledger + 1) * $4::numeric)
          AND (NOT signed
-           OR (expires_ledger < $2::bigint - ${KEPT_LEDGERS} AND issued_at <= $3::timestamptz - make_interval(secs => ${KEPT_LEDGERS * MIN_SECONDS_PER_LEDGER}))
+           OR (expires_ledger < $2::bigint - ${KEPT_LEDGERS} AND issued_at <= $3::timestamptz - make_interval(secs => ${KEPT_LEDGERS} * $4::numeric))
            OR EXISTS (SELECT 1 FROM executions e WHERE e.action_key = ANY(n.action_keys) AND e.state IN ${CONFIRMED_STATES}))`,
-      [network, latestLedger, new Date(request.now)]);
+      [network, latestLedger, new Date(request.now), minSeconds]);
     const { rows } = await pool.query<Earlier>(
       "SELECT nonce, first_ledger, expires_ledger, signed, action_keys, issued_at FROM approval_nonces WHERE network = $1 AND slot = $2", [network, slot]);
-    const shared = rows[0] ? await outstanding(pool, client, network, slot, request, rows[0]) : null;
+    const shared = rows[0] ? await outstanding(pool, client, network, slot, request, rows[0], closeMs) : null;
     if (shared) {
       await pool.query("UPDATE approval_nonces SET action_keys = array_append(action_keys, $3) WHERE network = $1 AND slot = $2",
         [network, slot, request.actionKey]);

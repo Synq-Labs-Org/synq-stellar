@@ -87,7 +87,7 @@ function assertCandidate(c: ArrivalClaimCandidate): void {
   if (!HEX32.test(c.nonce)) throw new Refusal("CCTP_BAD_NONCE", { field: "nonce" });
   if (!HEX32.test(c.messageHash)) throw new Refusal("CCTP_BAD_MESSAGE", { field: "messageHash" });
   if (!HEX32.test(c.claimId)) throw new Refusal("CCTP_BAD_CLAIM_ID", { field: "claimId" });
-  if (c.kind !== "PERSONAL" && c.kind !== "INVOICE") throw new Refusal("CCTP_BAD_RECIPIENT_KIND", { field: "kind" });
+  if (c.kind !== "PERSONAL" && c.kind !== "INVOICE" && c.kind !== "GROUP") throw new Refusal("CCTP_BAD_RECIPIENT_KIND", { field: "kind" });
   if (typeof c.sourceTx !== "string" || c.sourceTx.length === 0) throw new Refusal("CCTP_BAD_TX_HASH", { field: "sourceTx" });
   if (c.amountAtoms <= 0n || c.expectedAmountAtoms <= 0n) throw new Refusal("ZERO_AMOUNT", { field: "amountAtoms" });
 }

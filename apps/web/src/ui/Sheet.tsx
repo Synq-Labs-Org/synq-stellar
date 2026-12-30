@@ -8,6 +8,9 @@ import { Icon } from "./icons.tsx";
 import "../styles/round.css";
 import "../styles/sheet.css";
 
+/** Open sheets, the newest last. Only that one answers the keyboard: one can open over another. */
+const open: HTMLElement[] = [];
+
 const STOPS = "button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary";
 
 export function Sheet({ title, onClose, onBack, stay = false, children }: {
@@ -24,7 +27,10 @@ export function Sheet({ title, onClose, onBack, stay = false, children }: {
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     panel.current?.querySelector<HTMLElement>("button")?.focus();
+    const own = panel.current!;
+    open.push(own);
     const key = (event: KeyboardEvent) => {
+      if (open.at(-1) !== own) return;
       if (event.key === "Escape") return event.defaultPrevented ? undefined : shut.current();
       if (event.key !== "Tab" || !panel.current) return;
       const stops = [...panel.current.querySelectorAll<HTMLElement>(STOPS)];
@@ -36,7 +42,11 @@ export function Sheet({ title, onClose, onBack, stay = false, children }: {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     addEventListener("keydown", key);
-    return () => { removeEventListener("keydown", key); before?.focus(); };
+    return () => {
+      removeEventListener("keydown", key);
+      open.splice(open.indexOf(own), 1);
+      before?.focus();
+    };
   }, []);
   return createPortal(
     <>

@@ -5,7 +5,9 @@ import type { Status } from "./status.ts";
 
 export type AssetCode = PaymentDto["asset"];
 export const ASSET_CODES: readonly AssetCode[] = ["XLM", "USDC"];
-export interface Amount { asset: AssetCode; atoms: string }
+/** What a balance or a wallet's own send can be in: the payment assets, and EURC, which payments do not move. */
+export type HeldAsset = AssetCode | "EURC";
+export interface Amount { asset: HeldAsset; atoms: string }
 
 export const money = (amount: Amount): string => `${grouped(amount.atoms)} ${amount.asset}`;
 export const paid = (payment: PaymentDto): Amount => ({ asset: payment.asset, atoms: payment.amountAtoms });

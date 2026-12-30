@@ -5,13 +5,14 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { Account, Address, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, StrKey, Transaction, xdr } from "../../../packages/identity/test/sdk.ts";
-import { findGroup, type AssetGroup } from "../../../packages/asset-groups/src/index.ts";
+import { findGroup, type AssetGroup, type PoolReview } from "../../../packages/asset-groups/src/index.ts";
 import { createChainClient, type RpcPort } from "../../../packages/chain-stellar/src/index.ts";
 import { TESTNET_PASSPHRASE } from "../../../packages/domain/src/index.ts";
 import type { Pool } from "../../../packages/ledger/src/index.ts";
 import { assetParamsToScVal, encodeAssetParams, type AssetMandateParams } from "../../../packages/mandate/src/index.ts";
 import { baseParams, contract, LIMIT, UNIT, ZERO_TERMS } from "../../../packages/mandate/test/asset-helpers.ts";
-import { PINNED_ORACLE, PINNED_POOL_CODE } from "../../../packages/asset-groups/src/index.ts";
+import { REVIEWED_COINS } from "../../../packages/schemas/src/coins.ts";
+import { baseAssetOf, PINNED_ORACLE, PINNED_POOL_CODE } from "../../../packages/asset-groups/src/index.ts";
 
 export { UNIT, contract };
 export const RATE = 1_000_000_000_000n;
@@ -31,12 +32,17 @@ function val(v: unknown): xdr.ScVal {
 const u64 = (n: bigint) => nativeToScVal(n, { type: "u64" });
 const hex = (b: unknown) => Buffer.from(b as Uint8Array).toString("hex");
 
+/** The fixture's pools are on no list, so the build's own review would lend them nothing. */
+export const passes = async (_client: unknown, pool: string, token: string): Promise<PoolReview> => (
+  { pool, token, verdict: "OK", refusals: [], warnings: [] });
+
 export class AssetChain {
   readonly agent = Keypair.random();
   readonly source = Keypair.random();
   readonly chainGroupId = createHash("sha256").update(randomUUID()).digest("hex");
   readonly addresses: AssetGroup["addresses"];
-  readonly usdc = contract(12);
+  /** The first slot: a euro group's is the reviewed EURC contract, which the database asks for. */
+  readonly usdc: string;
   readonly xlm = contract(13);
   readonly pools = [contract(20), contract(21), contract(22)];
   params: AssetMandateParams;
@@ -73,6 +79,7 @@ export class AssetChain {
   constructor(over: Parameters<typeof baseParams>[0] = {}, now = BigInt(Math.floor(Date.now() / 1000))) {
     const id = () => StrKey.encodeContract(createHash("sha256").update(randomUUID()).digest());
     this.addresses = { mandate: id(), authority: id(), vault: id() };
+    this.usdc = over.mode === "EURC_ONLY" ? REVIEWED_COINS.EURC.contract : contract(12);
     this.params = baseParams({
       groupId: this.chainGroupId, networkId: createChainClient({ rpcUrl: "https://fixture.invalid" }).network.networkId,
       vault: this.addresses.vault, authority: this.addresses.authority, agent: this.agent.publicKey(), usdc: this.usdc, xlm: this.xlm,
@@ -103,7 +110,7 @@ export class AssetChain {
       `INSERT INTO asset_groups (group_id, mode, base_asset, interface_version, registry_version, usdc, xlm, founders, priced_allowed,
          mandate, authority, vault, mandate_wasm, authority_wasm, vault_wasm, ready_at, created_by)
        VALUES ($1,$2,$3,1,1,$4,$5,$6,false,$7,$8,$9,$10,$11,$12,now(),$13)`,
-      [group, this.params.mode, this.params.mode === "XLM_ONLY" ? "XLM" : "USDC", this.usdc, this.xlm, [...this.params.members],
+      [group, this.params.mode, baseAssetOf(this.params.mode), this.usdc, this.xlm, [...this.params.members],
         this.addresses.mandate, this.addresses.authority, this.addresses.vault, HASHES.mandate, HASHES.authority, HASHES.vault, user]);
     return (await findGroup(pool, group))!;
   }
@@ -119,7 +126,7 @@ export class AssetChain {
   private read(target: string, fn: string, args: readonly xdr.ScVal[]): xdr.ScVal {
     const { mandate, authority, vault } = this.addresses;
     const native = args.map((a) => scValToNative(a) as unknown);
-    const mode = { USDC_ONLY: 0, XLM_ONLY: 1, MIXED: 2 }[this.params.mode];
+    const mode = { USDC_ONLY: 0, XLM_ONLY: 1, MIXED: 2, EURC_ONLY: 0 }[this.params.mode];
     const both = { mode, usdc: this.usdc, xlm: this.xlm };
     if (fn === "config" && target === vault) return val({ ...both, mandate, authority, allow_priced_deposit: false, oracle: this.params.mode === "MIXED" ? [this.oracleFields()] : [] });
     if (fn === "config" && target === mandate) {

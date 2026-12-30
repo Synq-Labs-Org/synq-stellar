@@ -105,18 +105,26 @@ function privateEnv(file: string | undefined): Record<string, string> {
   return Object.fromEntries([...readFileSync(file, "utf8").matchAll(/^(PRIVATE_[A-Z_]+)="?([^"\r\n]*)"?$/gm)].map((m) => [m[1]!, m[2]!]));
 }
 
+/** The alert keys scripts/alerts/keys.ts wrote, for the API alone. Without the file alerts stay off. */
+export function alertEnv(file: URL): Record<string, string> {
+  if (!existsSync(file)) return {};
+  return Object.fromEntries([...readFileSync(file, "utf8").matchAll(/^(PUSH_(?:PUBLIC_KEY|PRIVATE_KEY|SUBJECT))="?([^"\r\n]*)"?$/gm)].map((m) => [m[1]!, m[2]!]));
+}
+
 export type ServiceKey = "sponsor" | "agent" | "execution" | "relayer" | "keeper" | "payments" | "upkeep" | "groupKeeper" | "groupAgentSource";
 /**
  * Money from another chain. `OTHER_CHAINS=1` starts the worker that follows it; a route is open only if ARRIVAL_ROUTES
  * names it too. So a route is closed again by leaving ARRIVAL_ROUTES out, and what was already sent is still followed.
+ * DEPARTURE_ROUTES does the same for money going out.
  */
 export function otherChains(env: NodeJS.ProcessEnv): { wanted: boolean; apiEnv: Record<string, string> } {
   const wanted = env.OTHER_CHAINS === "1";
-  return { wanted, apiEnv: wanted && env.ARRIVAL_ROUTES ? { ARRIVAL_ROUTES: env.ARRIVAL_ROUTES } : {} };
+  const named = (name: string): Record<string, string> => (wanted && env[name] ? { [name]: env[name] } : {});
+  return { wanted, apiEnv: { ...named("ARRIVAL_ROUTES"), ...named("DEPARTURE_ROUTES") } };
 }
 export interface Service { name: string; args: string[]; env: Record<string, string>; cwd: URL }
 /** The API, the workers and the web server, with what each is told. The demonstration runner starts the same ones. */
-export function services(keys: Record<ServiceKey, Keypair> & { arrivals?: Keypair }, shared: Record<string, string>,
+export function services(keys: Record<ServiceKey, Keypair> & { arrivals?: Keypair; goalKeeper?: Keypair }, shared: Record<string, string>,
   at: { origin: string; apiPort: number; webPort: number; queue: string; web: URL; vite: string; built: string },
   apiEnv: Record<string, string> = {}): Service[] {
   const main_ = (path: string) => [new URL(path, ROOT).pathname];
@@ -130,6 +138,7 @@ export function services(keys: Record<ServiceKey, Keypair> & { arrivals?: Keypai
     { name: "execution", args: main_("workers/execution/src/main.ts"), cwd: ROOT, env: { ...shared, AGENT_SECRET_KEY: keys.agent.secret(), EXECUTION_SOURCE_SECRET_KEY: keys.execution.secret() } },
     { name: "redemption", args: main_("workers/redemption/src/main.ts"), cwd: ROOT, env: { ...shared, REDEMPTION_SECRET_KEY: keys.keeper.secret() } },
     { name: "asset-groups", args: main_("workers/asset-groups/src/main.ts"), cwd: ROOT, env: { ...shared, ASSET_WITHDRAWAL_SECRET_KEY: keys.groupKeeper.secret() } },
+    ...(keys.goalKeeper ? [{ name: "goals", args: main_("workers/goals/src/main.ts"), cwd: ROOT, env: { ...shared, GOAL_WORKER_SECRET_KEY: keys.goalKeeper.secret() } }] : []),
     { name: "asset-agent", args: main_("workers/workflow/src/asset-main.ts"), cwd: ROOT, env: {
       ...shared, ASSET_AGENT: "1", ASSET_AGENT_SECRET_KEY: keys.agent.secret(), ASSET_AGENT_SOURCE_SECRET_KEY: keys.groupAgentSource.secret(),
     } },
@@ -158,6 +167,8 @@ async function main(): Promise<void> {
     upkeep: await ownAccount("upkeep"),
     // Pay the fees of the queued withdrawals and of the agent in groups that hold USDC, XLM or both.
     groupKeeper: await ownAccount("group-keeper"), groupAgentSource: await ownAccount("group-agent-source"),
+    // Pays for paying full goals and sending money back from missed ones.
+    goalKeeper: await ownAccount("goal-keeper"),
     // Pays for finishing transfers from another chain.
     ...(chains.wanted ? { arrivals: await ownAccount("arrivals") } : {}),
   };
@@ -203,7 +214,7 @@ async function main(): Promise<void> {
   };
   const sending = emailSending();
   const emailEnv = { WALLET_LOGIN: "1", EMAIL_LOGIN: "1", ...sending.env, ...localEmailKeys() };
-  for (const service of services(keys, shared, { origin: ORIGIN, apiPort: API_PORT, webPort: WEB_PORT, queue: "sync-try", web, vite, built }, { ...emailEnv, ...assistant, ...asked("ACCOUNT_CLOSING"), ...asked("EXIT_CHECK"), ...privateEnv(process.env.SYNC_PRIVATE_ENV), ...chains.apiEnv })) start(service.name, service.args, service.env, service.cwd);
+  for (const service of services(keys, shared, { origin: ORIGIN, apiPort: API_PORT, webPort: WEB_PORT, queue: "sync-try", web, vite, built }, { ...emailEnv, ...assistant, ...asked("ACCOUNT_CLOSING"), ...asked("EXIT_CHECK"), ...privateEnv(process.env.SYNC_PRIVATE_ENV), ...alertEnv(new URL(".secrets/safety-alerts/push.env", ROOT)), ...chains.apiEnv })) start(service.name, service.args, service.env, service.cwd);
   // Optional read-only market collector, off by default; nothing in startup waits for it.
   if (process.env.MARKET_RECORDS === "1") {
     start("watcher", [new URL("workers/watcher/src/main.ts", ROOT).pathname], { DATABASE_URL, STELLAR_RPC_URL: RPC_URL }, ROOT, true);

@@ -41,12 +41,18 @@ sync-venue-defindex = { path = "../venue-defindex" }
 sync-venue-soroswap = { path = "../venue-soroswap" }
 sync-venue-spectra = { path = "../venue-spectra" }
 sync-asset-swap = { path = "../asset-swap" }
+sync-goal-vault = { path = "../goal-vault" }
+sync-test-oracle = { path = "../test-oracle" }
 # The same host the SDK uses; `e2e_invoke` is what an RPC simulation runs.
 soroban-env-host = { version = "=30.0.1", features = ["recording_mode", "testutils"] }
 
 [[test]]
 name = "main"
 path = "tests/main.rs"
+
+[[test]]
+name = "goal_vault"
+path = "tests/goal_vault.rs"
 
 [[test]]
 name = "asset_swap"
@@ -109,3 +115,8 @@ required-features = ["fork"]
 name = "estimate"
 path = "fork/estimate.rs"
 required-features = ["fork"]
+
+[[test]]
+name = "upstream_two_pools"
+path = "tests/upstream_two_pools.rs"
+required-features = ["upstream"]

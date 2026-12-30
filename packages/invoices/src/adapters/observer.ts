@@ -5,7 +5,7 @@
  * has the history after the cursor, that is recorded and reported, never skipped silently.
  */
 import { Address, xdr } from "@stellar/stellar-sdk";
-import type { ChainClient } from "@sync-stellar/chain-stellar";
+import { ledgerMs, type ChainClient } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
 import { ASSETS } from "@sync-stellar/registry";
 import type { Pool } from "pg";
@@ -14,8 +14,8 @@ import type { LedgerPort, VerifiedTransfer } from "../ports.ts";
 const PAGE = 100;
 /** Requests for one address in one pass; the next pass goes on from the saved cursor. */
 const PAGES = 20;
-/** Shorter than a ledger takes, so that a start reckoned from a time is never after it. */
-const SECONDS_PER_LEDGER = 4;
+/** Of the network's target close time: shorter than a ledger takes, so that a start reckoned from a time is never after it. */
+const SHARE_OF_TARGET = 0.8;
 /** The ledger a `getEvents` cursor stands at. */
 const ledgerOf = (cursor: string) => Number(BigInt(cursor.split("-")[0]!) >> 32n);
 
@@ -33,7 +33,7 @@ export function invoiceObserver({ pool, client, ledger, observe }: {
     const saved = (await pool.query<{ cursor: string | null; start_ledger: string }>(
       "SELECT cursor, start_ledger FROM invoice_observer WHERE network_id = $1 AND address = $2", [networkId, address])).rows[0];
     let cursor = saved?.cursor ?? null;
-    let start = saved ? Number(saved.start_ledger) : health.latestLedger - Math.ceil((Date.now() - since.getTime()) / 1000 / SECONDS_PER_LEDGER);
+    let start = saved ? Number(saved.start_ledger) : health.latestLedger - Math.ceil((Date.now() - since.getTime()) / (await ledgerMs(client) * SHARE_OF_TARGET));
     const next = cursor ? ledgerOf(cursor) : start;
     if (next <= health.oldestLedger) {
       // Of a new address this is certain only if the node's history could begin after the first invoice; say so either way.

@@ -4,6 +4,7 @@ import { newRecoveryCode, parseRecoveryCode } from "@sync-stellar/private-wallet
 import { receivingKeyMessage } from "@sync-stellar/private-wallet/receiving";
 import { ownReceivingKey } from "@sync-stellar/private-wallet/spend";
 import { KIND } from "@sync-stellar/private-wallet/sealed";
+import { askPaymentId } from "@sync-stellar/private-wallet/requests";
 import { sha256 } from "@noble/hashes/sha2";
 import { TESTNET_PASSPHRASE } from "../network.ts";
 import { runExit, runPay, runSwap, runTakeOut, quoteSwapStep } from "./actions.ts";
@@ -13,6 +14,10 @@ import { codeOf, fail, type PrivateError } from "./errors.ts";
 import { approveRules, chooseLeave, prepareMemberCall, runGroupCall, runGroupIn, runGroupOut, setMember, signMemberCall, type MemberAsk, type MemberChecked } from "./group.ts";
 import { lendingAddress, runLendIn, runLendOut } from "./lending.ts";
 import { ARTIFACTS, ASSETS, POOL_WASM_SHA256, type AssetId } from "./pins.ts";
+import type { BillDto } from "@sync-stellar/schemas";
+import type { PaymentProof } from "@sync-stellar/private-wallet/proof";
+import { exportHistory, makeProof, openingOf, type Between } from "./proofs.ts";
+import { askPrivately, findArrivals, openPart, type Arrivals, type Asked, type PrivateAsk } from "./requests.ts";
 import { preparePutIn, settlePutIn, signPutIn, type Prepared } from "./put-in.ts";
 import { EMPTY_SNAPSHOT, isOver, needOf, type ActionKind, type ActionRecord, type ClientDeps, type HistoryEntry, type Lending, type LeaveChoice, type Snapshot } from "./types.ts";
 
@@ -75,7 +80,12 @@ export function createPrivateClient(deps: ClientDeps) {
       id: `note:${n.position}`, type: types[n.kind]!, asset: n.asset as AssetId, amount: n.amount, at: null,
       ...(n.kind === KIND.payment ? { ...named(people.get(n.sender) ?? claimedBy.get(n.sender)), memo: n.memo ? new TextDecoder().decode(bytesOf(n.memo)) : undefined } : {}),
     }] : []);
-    const sent = core.sent.map((s): HistoryEntry => ({ ...s, amount: BigInt(s.amount), at: Math.floor(s.at / 1000) }));
+    // The opening stays out of what a screen holds: it is handed out only when a proof or an export is asked for.
+    const sent = core.sent.map((s): HistoryEntry => {
+      const entry = { ...s };
+      delete entry.paid;
+      return { ...entry, amount: BigInt(s.amount), at: Math.floor(s.at / 1000) };
+    });
     // Money back from a group or from lending lands as a payment into the pool. It is one event, so it is listed once.
     for (const back of sent.filter((s) => s.type === "GROUP_OUT" || s.type === "LENT_BACK")) {
       const twin = found.findIndex((n) => n.type === "PUT_IN" && n.asset === back.asset && n.amount === back.amount);
@@ -310,7 +320,59 @@ export function createPrivateClient(deps: ClientDeps) {
     void run(slot);
   }
 
+  /** For the calls that answer with something: null and the error said, where they could not. */
+  async function answer<T>(work: () => Promise<T>): Promise<T | null> {
+    let found: T | null = null;
+    await attempt(async () => {
+      if (!core.on) return fail("NOT_TURNED_ON");
+      found = await work();
+    });
+    return found;
+  }
+
   return {
+    /** Sealed for each person; only who is asked, and when, is known to the server. Both sides need private payments on. */
+    askPrivately: (input: PrivateAsk, key?: string): Promise<BillDto | null> => answer(() => core.lock(async () => {
+      if (receivingKey !== "PUBLISHED") await refreshKey();
+      // Without their own key published the others could not open what they are sent.
+      if (receivingKey !== "PUBLISHED") return fail("NO_RECEIVING_KEY");
+      return askPrivately(core, input, key);
+    })),
+    /** What one private part asks for. Null with no error: it cannot be read on this device. */
+    openRequest: (bill: BillDto, partId: string): Promise<Asked | null> => answer(() => openPart(core, bill, partId)),
+    /** Pays a private request, in the "pay" slot. The amount comes from the sealed words and from nothing else. */
+    async payRequest(input: { billId: string; partId: string; notice?: boolean }): Promise<void> {
+      const found = await answer(async () => {
+        const bill = await deps.api("bill", { params: { id: input.billId } });
+        if (bill.parts.find((p) => p.id === input.partId)?.personId !== deps.userId) return fail("REQUEST_CLOSED");
+        const asked = await openPart(core, bill, input.partId) ?? fail("REQUEST_UNREADABLE");
+        return { asked, to: bill.creatorId };
+      });
+      if (!found) return;
+      return positive("pay", "pay", {
+        ...money(found.asked), personId: found.to, partId: input.partId, memo: "", notice: input.notice ?? false,
+      });
+    },
+    /** For the one who asked: finds the money in this wallet and says so. Reads the ledger first. */
+    findArrivals: (bills: readonly BillDto[]): Promise<Arrivals | null> => answer(() => core.lock(async () => {
+      await core.sync();
+      return findArrivals(core, bills);
+    })),
+    /** The history line of a private request's money on this device: the payer's own payment, or the note that arrived. */
+    async proofEntryFor(partId: string): Promise<string | null> {
+      if (!core.on) return null;
+      if (core.sent.some((s) => s.id === partId && s.paid)) return partId;
+      const mark = hexOf(askPaymentId(partId));
+      const note = core.state.notes.find((n) => n.kind === KIND.payment && n.paymentId === mark);
+      return note ? `note:${note.position}` : null;
+    },
+    /** Whether this history line can be proven from this device. */
+    canProve: async (entryId: string): Promise<boolean> => core.on && await openingOf(core, entryId) !== null,
+    proveOne: (input: { entryId: string; reader: string; other?: string | null }): Promise<PaymentProof | null> =>
+      answer(() => core.lock(async () => { await core.sync(); return makeProof(core, input); })),
+    /** The history as files, made here. It cannot show that no line is missing, and says so inside. */
+    exportHistory: (nameOf: (personId: string) => string | undefined, span: Between = {}): Promise<{ json: string; csv: string } | null> =>
+      answer(() => core.lock(() => exportHistory(core, history(), nameOf, core.now(), span))),
     prepareGroupCall,
     sendGroupCall,
     init,

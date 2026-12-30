@@ -35,7 +35,8 @@ export interface StellarPort {
 }
 
 export interface SourcePort {
-  receipt(txHash: string): Promise<SourceReceipt | null>;
+  /** `domain` names the source chain; Arc where it is not said. */
+  receipt(txHash: string, domain?: number): Promise<SourceReceipt | null>;
   /** Must tolerate the same bytes being sent twice. */
   broadcast(raw: Hex): Promise<void>;
 }

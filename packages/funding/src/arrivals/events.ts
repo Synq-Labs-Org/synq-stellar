@@ -24,12 +24,13 @@ export interface ArrivalFinalizedEvent {
   readonly recipient: string;
 }
 
-export function arrivalFinalized(e: ChainEvent, receiver: string): ArrivalFinalizedEvent | null {
+/** `group` is given for a deposit receiver, whose events name neither vault nor recovery: they are fixed at construction. */
+export function arrivalFinalized(e: ChainEvent, receiver: string, group?: { recipient: string }): ArrivalFinalizedEvent | null {
   const d = decode(e);
   if (e.contract !== receiver || d?.topics[0] !== "finalized") return null;
   const claimId = bytesHex(d.topics[1]);
   const amount = int(field(d, "amount"));
-  const recipient = field(d, "recipient");
+  const recipient = group ? (int(field(d, "shares")) === null ? null : group.recipient) : field(d, "recipient");
   return claimId !== null && amount !== null && typeof recipient === "string" ? { claimId, amount, recipient } : null;
 }
 
@@ -39,12 +40,12 @@ export interface ArrivalRecoveredEvent {
   readonly recovery: string;
 }
 
-export function arrivalRecovered(e: ChainEvent, receiver: string): ArrivalRecoveredEvent | null {
+export function arrivalRecovered(e: ChainEvent, receiver: string, group?: { recovery: string }): ArrivalRecoveredEvent | null {
   const d = decode(e);
   if (e.contract !== receiver || d?.topics[0] !== "recovered") return null;
   const claimId = bytesHex(d.topics[1]);
   const amount = int(field(d, "amount"));
-  const recovery = field(d, "recovery");
+  const recovery = group ? group.recovery : field(d, "recovery");
   return claimId !== null && amount !== null && typeof recovery === "string" ? { claimId, amount, recovery } : null;
 }
 

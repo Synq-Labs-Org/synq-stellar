@@ -116,8 +116,9 @@ describe("the options card", () => {
     w.both.vault.inPools = [80n * UNIT, 0n];
     w.both.vault.free = [30n * UNIT, w.both.vault.free[1]];
     w.both.vault.pool = w.lendingPoolAddress;
-    // The pool is all but wholly lent out and holds 2 USDC.
-    Object.assign(w.lendingPool, { dSupply: 9_997n * UNIT, cash: 2n * UNIT });
+    // The pool is all but wholly lent out and holds 2 USDC. It owes what it holds and has lent, as a real pool does: the
+    // review refuses one that owes more.
+    Object.assign(w.lendingPool, { bSupply: 1_000n * UNIT + 1_000n, dSupply: 998n * UNIT, cash: 2n * UNIT });
     const { card } = await look("alice", w.both.id);
     const all = option(card!, "100% in cash");
     expect(all.cash).toBe("In cash: a target of 110.00 USDC. The pool cannot pay all of it now: 32.00 USDC is free.");
@@ -128,7 +129,7 @@ describe("the options card", () => {
   it.each([
     ["the pool stops answering", { status: null }, "Sync cannot read everything it needs for this right now."],
     ["the pool takes no new money", { status: 4 }, "The lending pool is not taking new money now."],
-    ["the pool pays nothing", { dSupply: 0n }, "The lending pool pays nothing right now."],
+    ["the pool pays nothing", { dSupply: 0n, cash: 10_000n * UNIT }, "The lending pool pays nothing right now."],
   ])("offers only as it is when %s, and says why", async (_name, pool, reason) => {
     Object.assign(w.lendingPool, pool);
     const { card } = await look("alice", w.both.id);

@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { orbLook, type OrbLook } from "../ui/Orb.tsx";
 import type { Mode } from "./asset-groups.ts";
 
-export const MODE_LOOK: Record<Mode, OrbLook> = { USDC_ONLY: "abyss", XLM_ONLY: "silver", MIXED: "violet" };
+export const MODE_LOOK: Record<Mode, OrbLook> = { USDC_ONLY: "abyss", XLM_ONLY: "silver", MIXED: "violet", EURC_ONLY: "sea" };
 const KEY = "sync.group-modes";
 
 const said = new Map<string, Mode>();

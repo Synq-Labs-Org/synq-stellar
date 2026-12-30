@@ -12,8 +12,8 @@ import {
   type ArrivalRow,
 } from "@sync-stellar/funding";
 import {
-  ARC, ARRIVAL_RECEIVER, STELLAR, arrivalPairForSource, arrivalRouteStatus, assertArrivalRouteEnabled, describeArrivalBurn,
-  personalAccount, verifiedArrivalReceiver,
+  ARC, ARRIVAL_RECEIVER, DEPOSIT_RECEIVER_CODE_HASH, verifiedReceiver, EVM_CHAINS, STELLAR, arrivalPairForSource, arrivalRouteStatus, assertArrivalRouteEnabled, chainOf,
+  describeArrivalBurn, personalAccount, verifiedArrivalReceiver,
 } from "@sync-stellar/plugin-cctp";
 import { isPublicCode } from "../errors.ts";
 import type { ArrivalQuote, ArrivalQuoteRequest, ArrivalStatus, GuestArrivalQuoteRequest, MyArrivals } from "@sync-stellar/schemas";
@@ -45,6 +45,8 @@ export interface ArrivalReceiverDeployer {
 }
 
 export interface ArrivalsDeps {
+  /** Money into a group, prepared elsewhere; without it that route answers that it is unavailable. */
+  readonly intoGroup?: ArrivalsPort["intoGroup"];
   readonly store: ArrivalDatabaseStore;
   readonly chain: ArrivalChainPort;
   readonly passphrase: string;
@@ -55,6 +57,8 @@ export interface ArrivalsDeps {
   readonly invoices?: ArrivalInvoicePort;
   /** Defaults to the pair flags of plugins/cctp, every one off. */
   readonly gate?: ArrivalRouteGate;
+  /** Whether this chain and Stellar still show the pinned code, asked of two nodes. Absent only in tests. */
+  readonly pinned?: (sourceDomain: number) => Promise<boolean>;
   /**
    * Whether the worker that follows a burn to its end has been seen lately. While it has not, nothing new is offered or
    * given out. What was given out is listed, named and finished either way.
@@ -128,13 +132,21 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
     return { salt, address: contractIdFor(deps.passphrase, deps.receivers.deployer, salt) };
   }
 
+  /** The server's setting names the route, and the chain behind it is still the one pinned. */
+  async function routeOpen(sourceDomain: number): Promise<void> {
+    gate.assert(sourceDomain, STELLAR.domain);
+    if (deps.pinned && !(await deps.pinned(sourceDomain))) throw new Refusal("CCTP_ROUTE_DISABLED", { field: "pins" });
+  }
+
   function summaryOf(intent: ArrivalIntent): NonNullable<ArrivalQuote["summary"]> {
     const d = intent.destination;
     // For the lines shown only. No call is ever built from a receiver that was not read from the chain.
-    const recipient = d.type === "ACCOUNT"
-      ? personalAccount(d.address) : verifiedArrivalReceiver({ address: d.address, kind: intent.kind, codeHash: ARRIVAL_RECEIVER.codeHash });
+    const recipient = d.type === "ACCOUNT" ? personalAccount(d.address)
+      : intent.kind === "GROUP"
+        ? verifiedReceiver({ address: d.address, kind: "GROUP", codeHash: DEPOSIT_RECEIVER_CODE_HASH, pinnedCodeHash: DEPOSIT_RECEIVER_CODE_HASH })
+        : verifiedArrivalReceiver({ address: d.address, kind: intent.kind, codeHash: ARRIVAL_RECEIVER.codeHash });
     const shownBurn = describeArrivalBurn({
-      kind: intent.kind, recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms, maxFeeAtoms: intent.maxFeeAtoms,
+      kind: intent.kind, sourceDomain: intent.sourceDomain, recipient, claimId: intent.claimId, amountAtoms: intent.amountAtoms, maxFeeAtoms: intent.maxFeeAtoms,
       feeCapAtoms: intent.feeCapAtoms, minReceivedAtoms: intent.minReceivedAtoms,
     });
     const payee = d.type === "ACCOUNT" ? d.address : d.recipient;
@@ -153,7 +165,7 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
 
   /** Everything the receiver's address is computed from, so that a screen can compute it too. */
   function receiverTerms(intent: ArrivalIntent): NonNullable<ArrivalQuote["summary"]>["receiver"] {
-    if (intent.destination.type !== "RECEIVER" || !deps.receivers) return null;
+    if (intent.destination.type !== "RECEIVER" || intent.kind === "GROUP" || !deps.receivers) return null;
     const c = expectedReceiverConfig(intent);
     return {
       deployer: deps.receivers.deployer, salt: receiverSalt(c).toString("hex"), networkPassphrase: deps.passphrase, codeHash: ARRIVAL_RECEIVER.codeHash,
@@ -222,9 +234,11 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
     const earlier = await store.ownedByKey(owner, key);
     if (earlier) return quoted(earlier);
     try {
-      if (arrivalRouteStatus(input.sourceDomain).sourceDomain !== ARC.domain) throw new Refusal("CCTP_BLOCKED_PROVIDER", { field: "sourceDomain" });
-      if (input.sourceToken.toLowerCase() !== ARC.usdc.toLowerCase()) throw new Refusal("CCTP_UNSUPPORTED_TOKEN", { field: "sourceToken" });
-      gate.assert(input.sourceDomain, STELLAR.domain);
+      if (arrivalRouteStatus(input.sourceDomain).status === "BLOCKED_PROVIDER") throw new Refusal("CCTP_BLOCKED_PROVIDER", { field: "sourceDomain" });
+      if (input.sourceToken.toLowerCase() !== chainOf(input.sourceDomain).usdc.toLowerCase()) {
+        throw new Refusal("CCTP_UNSUPPORTED_TOKEN", { field: "sourceToken" });
+      }
+      await routeOpen(input.sourceDomain);
       await someoneFollows();
       await codeKeptAlive();
       const { intent, claimRef } = await termsFor(owner, input, key);
@@ -243,20 +257,22 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
     return arrival && (invoiceRef === undefined || arrival.claimRef === invoiceRef) ? arrival : null;
   }
 
-  /** The source chains a member may be offered now: only the one whose contracts are pinned, and only while it is on. */
+  /** The source chains a member may be offered now: pinned, switched on and unchanged. Arc is first. */
   async function sources(): Promise<MyArrivals["sources"]> {
     if (!deps.receivers) return [];
     try {
-      gate.assert(ARC.domain, STELLAR.domain);
       await someoneFollows();
       await codeKeptAlive();
     } catch {
-      // Off, or not readable now: nothing is offered. What is already under way is still listed.
+      // Not readable now: nothing is offered. What is already under way is still listed.
       return [];
     }
-    const pair = arrivalRouteStatus(ARC.domain);
-    if (pair.standardFinalitySeconds === null) return [];
-    return [{ sourceDomain: ARC.domain, chainId: ARC.chainId, sourceName: pair.sourceName, sourceToken: ARC.usdc, minutes: Math.ceil(pair.standardFinalitySeconds / 60) }];
+    const offered = await Promise.all(EVM_CHAINS.map(async (c) => {
+      // One chain that is off or cannot be checked takes nothing from the others.
+      if (!(await routeOpen(c.domain).then(() => true, () => false))) return null;
+      return { sourceDomain: c.domain, chainId: c.chainId, sourceName: c.name, sourceToken: c.usdc, minutes: Math.ceil(c.usualSeconds / 60) };
+    }));
+    return offered.filter((o) => o !== null);
   }
 
   async function burn(owner: ArrivalOwner, id: string, invoiceRef?: string) {
@@ -265,7 +281,7 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
     try {
       const intent = arrival.intent;
       if (arrival.burnIssuedAt !== null) throw new Refusal("BURN_ALREADY_ISSUED");
-      gate.assert(intent.sourceDomain, STELLAR.domain);
+      await routeOpen(intent.sourceDomain);
       await someoneFollows();
       const now = chain.now();
       if (intent.kind === "INVOICE") {
@@ -277,9 +293,13 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
       else await chain.verifyAccount(intent.recovery, "ACCOUNT");
       const d = intent.destination;
       if (d.type === "RECEIVER") {
-        const needed = intent.kind === "INVOICE" ? invoiceMinSeconds(intent.sourceDomain) : MIN_SECONDS;
+        const needed = intent.kind === "INVOICE" ? invoiceMinSeconds(intent.sourceDomain) : Math.max(MIN_SECONDS, invoiceMinSeconds(intent.sourceDomain));
         if (d.expiresAt < now + needed) throw new Refusal("INTENT_EXPIRING", { field: "expiresAt" });
         if (intent.kind === "PERSONAL") await proveOwn(owner as string, d.recipient, "recipient");
+        // A group's receiver was made with its intent, and is proven from the chain below, not made again.
+        const own = intent.kind === "GROUP";
+        if (own && !(await store.claimStatus(intent, now)).claimable) throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "RECEIVER_GROUP_CLOSED" });
+        if (!own) {
         const { address, salt } = derivedAddress(intent);
         if (address !== d.address) throw new Refusal("RECEIVER_ADDRESS_MISMATCH", { field: "address" });
         const made = (await chain.receiverInfo(address)).exists;
@@ -288,6 +308,7 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
         if (!made) {
           // A guest has no account to count against: their receivers are counted against the invoice.
           await deps.receivers!.deploy({ userId: typeof owner === "string" ? owner : arrival.claimRef!, salt, constructorArgs: receiverArgs(expectedReceiverConfig(intent)) });
+        }
         }
       }
       // Reads the destination again and issues once.
@@ -356,7 +377,7 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
     const creditTx = credited && credit ? credit.txHash : null;
     return {
       outlook: await outlook(arrival, state, creditTx),
-      id, kind: intent.kind, state, claimId: intent.claimId, amountAtoms: intent.amountAtoms.toString(),
+      id, kind: intent.kind, sourceDomain: intent.sourceDomain, state, claimId: intent.claimId, amountAtoms: intent.amountAtoms.toString(),
       minReceivedAtoms: intent.minReceivedAtoms.toString(), recipient: d.address, payee: d.type === "ACCOUNT" ? d.address : d.recipient,
       recovery: intent.recovery, expiresAt: d.type === "RECEIVER" ? d.expiresAt : null,
       sources: sources.map((s) => ({ txHash: `0x${s.sourceTx}`, state: s.state, reason: s.reason, destinationTxHash: s.destinationTx })),
@@ -371,10 +392,12 @@ export function createArrivalsPort(deps: ArrivalsDeps): ArrivalsPort {
 
   return {
     quote, burn, source, status,
+    intoGroup: deps.intoGroup ?? (async () => { throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "sponsor" }); }),
     async offer({ claimId, expiresAt }) {
       if (!deps.receivers || !deps.invoices) return null;
       try {
-        gate.assert(ARC.domain, STELLAR.domain);
+        // The checkout offers Arc only; another open chain is paid from by naming it in the quote.
+        await routeOpen(ARC.domain);
         await someoneFollows();
       } catch (error) {
         if (error instanceof Refusal) return null;

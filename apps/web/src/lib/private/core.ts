@@ -18,6 +18,8 @@ export interface Kept {
   /** The number of the one-time address used for each group. */
   addresses: Record<string, number>;
   sent: SentEntry[];
+  /** This device's own hold on each private request it set out to pay. */
+  claims?: Record<string, string>;
 }
 
 export class Core {
@@ -31,6 +33,7 @@ export class Core {
   contacts: Kept["contacts"] = {};
   addresses: Kept["addresses"] = {};
   sent: SentEntry[] = [];
+  claims: Record<string, string> = {};
   syncedAt: number | null = null;
   syncing = false;
   changed: () => void = () => {};
@@ -66,6 +69,7 @@ export class Core {
     this.contacts = kept.contacts;
     this.addresses = kept.addresses;
     this.sent = kept.sent;
+    this.claims = kept.claims ?? {};
   }
 
   clear(): void {
@@ -75,6 +79,7 @@ export class Core {
     this.contacts = {};
     this.addresses = {};
     this.sent = [];
+    this.claims = {};
     this.syncedAt = null;
   }
 
@@ -88,7 +93,7 @@ export class Core {
   async save(): Promise<void> {
     this.changed();
     if (!this.#secrets) return;
-    const kept: Kept = { v: 1, wallet: serializeState(this.state), actions: this.actions, contacts: this.contacts, addresses: this.addresses, sent: this.sent };
+    const kept: Kept = { v: 1, wallet: serializeState(this.state), actions: this.actions, contacts: this.contacts, addresses: this.addresses, sent: this.sent, claims: this.claims };
     await this.vault.saveState(JSON.stringify(kept)).catch(() => fail("STORAGE_FAILED"));
   }
 

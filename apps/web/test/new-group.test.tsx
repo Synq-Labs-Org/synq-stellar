@@ -133,11 +133,11 @@ describe("the name and what it holds", () => {
     expect(screen.queryByRole("radio")).toBeNull();
   });
 
-  it("offers three radio choices, none chosen, and says the choice is for good", async () => {
+  it("offers four radio choices, none chosen, and says the choice is for good", async () => {
     server();
     await open();
     await nameIt();
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
     expect(screen.getAllByRole("radio").some((r) => (r as HTMLInputElement).checked)).toBe(false);
     expect(document.body.textContent).toContain("You can’t change this later.");
     expect(createButton().disabled).toBe(true);

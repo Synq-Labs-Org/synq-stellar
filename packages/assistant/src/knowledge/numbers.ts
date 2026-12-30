@@ -16,7 +16,7 @@ export const NUMBERS = {
   formerPayoutWaitSecs: 7 * 86_400,
   /** contracts/asset-common OUTSIDE_HOLDER_WAIT */
   outsideHolderWaitSecs: 7 * 86_400,
-  /** apps/api/src/asset-groups.ts minFirstDeposit, both coins */
+  /** apps/api/src/asset-groups.ts minFirstDeposit, the same for each coin */
   minFirstDepositAtoms: 10_000_000,
   /** packages/requests/src/requests.ts */
   requestDefaultSecs: 7 * 86_400,

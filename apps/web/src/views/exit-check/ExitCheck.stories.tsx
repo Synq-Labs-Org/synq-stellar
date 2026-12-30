@@ -75,6 +75,8 @@ export const NewMember = of(viewOf({ states: ["could", "could", "could"] }, {}, 
 export const Never = of(viewOf({ result: null }));
 export const Old = of(viewOf({ result: { checkedAt: at(-2 * 24 * 60), old: true } }));
 export const Empty = of(viewOf({ states: ["empty", "empty", "empty", "empty"] }));
+// Run while everybody had nothing in, and money has come in since.
+export const MoneyCameInAfter = of(viewOf({ states: ["empty", "empty", "empty", "empty"] }, { held: true }));
 export const Checking = of(viewOf({}, {}, 4, { checking: true }));
 export const AskedJustNow = of(viewOf({ result: { checkedAt: at(0) } }, {}, 4, { canAskAt: at(5) }));
 export const Offline = of(viewOf({}, { offline: true }));

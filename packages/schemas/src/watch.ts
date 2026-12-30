@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { atomsSchema, timestampSchema } from "./common.ts";
 
-const coin = z.enum(["USDC", "XLM"]);
+const coin = z.enum(["USDC", "XLM", "EURC"]);
 const part = z.object({ coin, partAtoms: atomsSchema.nullable() });
 const common = { phase: z.enum(["OPEN", "OVER"]), since: timestampSchema, at: timestampSchema };
 /** The pool a group's money is in no longer concerns it, so the card ends without saying the pool is well. */

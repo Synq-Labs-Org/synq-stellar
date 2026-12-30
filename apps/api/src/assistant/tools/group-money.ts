@@ -8,7 +8,7 @@ import { decodeAssetParams } from "@sync-stellar/mandate";
 import type { AssetBalances, AssetTermsView, AssetWithdrawalDto, Mandate, Redemption } from "@sync-stellar/schemas";
 import {
   amount, done, groupOf, money, read, recordLook, refuse, sentence, Stop, unknown, words,
-  type Ctx, type Draft, type Got,
+  type Ctx, type FactCoin, type Draft, type Got,
 } from "./kit.ts";
 
 export type GroupKind = "COINS" | "VAULT";
@@ -100,7 +100,7 @@ function ownVaultWithdrawals(ctx: Ctx, mine: readonly Redemption[]): Draft[] {
  */
 const unixSeconds = (ctx: Ctx): bigint => BigInt(Math.floor(ctx.now.getTime() / 1000));
 
-function coinMayBeLent(ctx: Ctx, view: AssetTermsView, coin: "USDC" | "XLM"): boolean | null {
+function coinMayBeLent(ctx: Ctx, view: AssetTermsView, coin: FactCoin): boolean | null {
   const active = view.active;
   if (!active || active.agentRevoked) return false;
   try {
@@ -199,7 +199,8 @@ export async function groupMoney(ctx: Ctx, input: ToolInput<"group_money">) {
       if (parts.has("SHARES") && mayOwn) {
         if (b.me.sharesAtoms === "0") facts.push(sentence(ctx, "YOUR_SHARE", "You hold no share of this group's money.", about));
         else {
-          for (const [coin, atoms] of [["USDC", b.me.claim.usdcAtoms], ["XLM", b.me.claim.xlmAtoms]] as const) {
+          const first: FactCoin = b.mode === "EURC_ONLY" ? "EURC" : "USDC";
+          for (const [coin, atoms] of [[first, b.me.claim.usdcAtoms], ["XLM", b.me.claim.xlmAtoms]] as const) {
             if (atoms !== "0") facts.push(money(ctx, "YOUR_SHARE_VALUE", coin, atoms, about));
           }
         }

@@ -9,9 +9,10 @@ import type { ArrivalBurn, ArrivalQuote } from "@sync-stellar/schemas";
 import { parseDecimal, USDC_DECIMALS } from "./amount.ts";
 import { api, ApiFailure } from "./api.ts";
 import {
-  currentAccount, onArc, readFunds, receiptOf, sendCall, shortOf, walletRefused, type Eip1193,
+  currentAccount, onChain as walletOn, readFunds, receiptOf, sendCall, shortOf, walletRefused, type Eip1193,
 } from "./evmWallet.ts";
-import { checkPersonalBurn, type PersonalTerms } from "./invoiceArrivals.ts";
+import { chainByDomain, type SourceChain } from "./chains.ts";
+import { checkGroupBurn, checkPersonalBurn, SOURCE, type PersonalTerms } from "./invoiceArrivals.ts";
 
 /** Circle's limit on one burn on Arc testnet (docs/preflight/cctp.json), in Stellar atoms. */
 const MAX_ATOMS = 10_000_000n * 10n ** 7n;
@@ -28,6 +29,8 @@ export interface Kept {
   v: 1;
   id: string;
   atoms: string;
+  /** The chain picked, by Circle's number; absent for Arc. */
+  domain?: number;
   phase: Phase;
   /** When it was started, in milliseconds. */
   at: number;
@@ -38,12 +41,27 @@ export interface Kept {
   approveHash: string | null;
   approved: boolean;
   burnHash: string | null;
+  /** Set where the money is to join a group: what the passkey signed, which the calls are read against. */
+  group?: KeptGroup;
+}
+export interface KeptGroup {
+  groupId: string;
+  name: string;
+  receiver: string;
+  claimId: string;
+  expiresAt: number;
 }
 
 const PREFIX = "sync.from-chain.";
 const CHANGED = "sync:from-chain";
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const PHASES: readonly string[] = ["asking", "calls", "manual", "sending", "sent"];
+
+const chainOf = (kept: Pick<Kept, "domain">): SourceChain => {
+  const chain = chainByDomain(kept.domain ?? SOURCE.domain);
+  if (!chain) throw new Stopped("GONE");
+  return chain;
+};
 
 /** Why a step was not taken. Nothing was sent by a step that throws this. */
 export class Stopped extends Error {
@@ -139,21 +157,46 @@ function expect(account: string, id: string, ...phases: Phase[]): Kept {
  * Gets the two calls for a checked quote, once, and keeps them. Whatever fails here, nothing was sent: the calls are
  * only ever signed from what is kept.
  */
-export async function takeCalls(account: string, quote: ArrivalQuote, atoms: string, key: string, now = Date.now()): Promise<Kept> {
-  const id = quote.id!;
+export async function takeCalls(
+  account: string, quote: ArrivalQuote, atoms: string, key: string, now = Date.now(), domain: number = SOURCE.domain,
+): Promise<Kept> {
+  return take(account, { id: quote.id!, atoms, ...(domain === SOURCE.domain ? {} : { domain }), at: now, quote },
+    () => api("arrivalBurn", { params: { id: quote.id! }, body: {}, key }),
+    (calls) => checkPersonalBurn(calls, quote, { amountAtoms: atoms, account, sourceDomain: domain }, Date.now()));
+}
+
+/** The same for money that joins a group. `ask` is how the calls are come by; `group` is what the passkey signed. */
+export async function takeGroupCalls(
+  account: string, id: string, atoms: string, domain: number, group: KeptGroup, ask: () => Promise<ArrivalBurn>, now = Date.now(),
+): Promise<Kept> {
+  const quote: ArrivalQuote = { id, canBurn: true, reason: null, pair: null, claimId: group.claimId, expiresAt: group.expiresAt, summary: null };
+  return take(account, { id, atoms, domain, at: now, quote, group }, ask,
+    async (calls) => checkGroupBurn(calls, groupTerms({ id, atoms, domain, group }), Date.now()));
+}
+
+const groupTerms = (kept: { id: string; atoms: string; domain?: number; group: KeptGroup }) => ({
+  id: kept.id, sourceDomain: kept.domain ?? SOURCE.domain, amountAtoms: kept.atoms,
+  receiver: kept.group.receiver, claimId: kept.group.claimId, expiresAt: kept.group.expiresAt,
+});
+
+async function take(
+  account: string, start: Pick<Kept, "id" | "atoms" | "domain" | "at" | "quote" | "group">,
+  ask: () => Promise<ArrivalBurn>, check: (calls: ArrivalBurn) => Promise<string[]>,
+): Promise<Kept> {
+  const { id } = start;
   await locked(account, () => {
     if (readKept(account) !== null) throw new Stopped("BUSY");
-    keep(account, { v: 1, id, atoms, phase: "asking", at: now, quote, calls: null, from: null, approveHash: null, approved: false, burnHash: null });
+    keep(account, { v: 1, ...start, phase: "asking", calls: null, from: null, approveHash: null, approved: false, burnHash: null });
   });
   let calls: ArrivalBurn;
   try {
-    calls = await api("arrivalBurn", { params: { id }, body: {}, key });
+    calls = await ask();
   } catch (failure) {
     // Refused or lost, the calls never came here. (Another tab may have dropped it first.)
     await drop(account, id).catch(() => {});
     throw failure;
   }
-  const problems = await checkPersonalBurn(calls, quote, { amountAtoms: atoms, account }, Date.now());
+  const problems = await check(calls);
   if (problems.length) {
     await drop(account, id).catch(() => {});
     throw new Stopped("DIFFERS", problems);
@@ -181,22 +224,24 @@ export async function showByHand(account: string, id: string): Promise<void> {
 
 /** Everything a signature depends on, read again now. */
 async function ready(wallet: Eip1193, account: string, kept: Kept, from: string) {
-  const terms: PersonalTerms = { amountAtoms: kept.atoms, account };
+  const chain = chainOf(kept);
+  const terms: PersonalTerms = { amountAtoms: kept.atoms, account, sourceDomain: chain.domain };
   if (!kept.calls) throw new Stopped("GONE");
-  const problems = await checkPersonalBurn(kept.calls, kept.quote, terms, Date.now());
+  const problems = kept.group ? checkGroupBurn(kept.calls, groupTerms({ ...kept, group: kept.group }), Date.now())
+    : await checkPersonalBurn(kept.calls, kept.quote, terms, Date.now());
   if (problems.length) throw new Stopped("DIFFERS", problems);
   let onChain: boolean, now: string | null, funds;
   try {
-    onChain = await onArc(wallet);
+    onChain = await walletOn(wallet, chain);
     now = await currentAccount(wallet);
-    funds = onChain && now === from ? await readFunds(wallet, from) : null;
+    funds = onChain && now === from ? await readFunds(wallet, from, chain) : null;
   } catch {
     throw new Stopped("UNREADABLE");
   }
   if (!onChain) throw new Stopped("WRONG_CHAIN");
   if (now !== from || !funds) throw new Stopped("WRONG_ACCOUNT");
   const units = BigInt(kept.atoms) / 10n;
-  const short = shortOf(funds, units);
+  const short = shortOf(funds, units, chain);
   if (short) throw new Stopped(short === "usdc" ? "SHORT_USDC" : "SHORT_GAS");
   return { calls: kept.calls, funds, units };
 }
@@ -298,7 +343,7 @@ export const hashNotTaken = (error: unknown): boolean => error instanceof ApiFai
 /** The wallet's own receipt says the burn failed, so nothing left the wallet and it may be sent again. */
 export async function failedOnChain(wallet: Eip1193, account: string, id: string): Promise<boolean> {
   const kept = expect(account, id, "sent");
-  if (!kept.burnHash || !kept.calls || !(await onArc(wallet)) || (await receiptOf(wallet, kept.burnHash)) !== "reverted") return false;
+  if (!kept.burnHash || !kept.calls || !(await walletOn(wallet, chainOf(kept))) || (await receiptOf(wallet, kept.burnHash)) !== "reverted") return false;
   await locked(account, () => keep(account, { ...expect(account, id, "sent"), phase: "calls", burnHash: null }));
   return true;
 }

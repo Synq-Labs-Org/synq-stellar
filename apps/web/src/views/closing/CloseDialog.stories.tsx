@@ -40,6 +40,9 @@ export const Default: Story = {};
 export const Checking: Story = { parameters: { world: { replies: [never(CHECK)] } } };
 export const LedgerUnread: Story = { parameters: { world: { replies: [refused(CHECK, "READ_UNAVAILABLE", 503)] } } };
 export const StillOpen: Story = { parameters: { world: world(made.EVERYTHING_OPEN) } };
+export const GoalsThatPayYou: Story = { parameters: { world: world(made.GOALS_STOP) }, play: async () => {
+  await expect(await screen.findByText(/Cabin in March pays you\. It will stop taking money/)).toBeVisible();
+} };
 export const DustLeftBehind: Story = { parameters: { world: world(made.LEFTOVER) } };
 export const Ready: Story = { play: tick };
 export const PasskeyTooNew: Story = { args: { passkeyTooNew: true }, play: tick };

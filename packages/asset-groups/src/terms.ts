@@ -6,7 +6,7 @@ import {
   type AssetLimitTerms, type AssetMandateParams, type AssetPriceTerms, type DecodedAssetParams,
 } from "@sync-stellar/mandate";
 import type { AssetTermsDto, ProposeAssetTermsRequest } from "@sync-stellar/schemas";
-import { assetOfIndex, assetsOf, ASSET_INDEX, type AssetGroup } from "./types.ts";
+import { assetOfIndex, assetsOf, ASSET_INDEX, type AssetGroup, type GroupAsset } from "./types.ts";
 
 const UNIT = 10_000_000n;
 /** The recommended terms of docs/ASSET_VAULT.md 5.3, with the priced deposit off. */
@@ -34,7 +34,7 @@ export interface ProposalContext {
 export function buildParams(request: ProposeAssetTermsRequest, ctx: ProposalContext): { params: AssetMandateParams; termsHash: string; text: string } {
   const { group } = ctx;
   const allowed = assetsOf(group.mode);
-  const limitsOf = (asset: "USDC" | "XLM"): AssetLimitTerms => {
+  const limitsOf = (asset: GroupAsset): AssetLimitTerms => {
     const l = request.limits[asset];
     if (!l) return ZERO;
     if (!allowed.includes(asset)) throw new Refusal("ASSET_MISMATCH", { field: "asset" });
@@ -62,6 +62,9 @@ export function buildParams(request: ProposeAssetTermsRequest, ctx: ProposalCont
   if (request.expensePayee === group.addresses.mandate || pools.some((p) => p.pool === group.addresses.mandate)) {
     throw new Refusal("REQUEST_INVALID", { field: request.expensePayee === group.addresses.mandate ? "expensePayee" : "pool" });
   }
+  // The vault's first slot holds the euro in a euro group, and the dollar otherwise. All three are read, so that limits
+  // for a coin the group does not hold are refused.
+  const [usdcLimits, xlmLimits, eurcLimits] = [limitsOf("USDC"), limitsOf("XLM"), limitsOf("EURC")];
   const members = [...new Set(ctx.members)].sort(compareAddresses);
   if (members.length !== request.memberIds.length) throw new Refusal("MEMBER_DUPLICATE");
   const text = request.termsText ?? NO_TERMS_TEXT;
@@ -73,7 +76,7 @@ export function buildParams(request: ProposeAssetTermsRequest, ctx: ProposalCont
   const params = createAssetMandateParams({
     version: ctx.version, groupId: group.chainGroupId, networkId: ctx.networkId, vault: group.addresses.vault,
     authority: group.addresses.authority, mode: group.mode, usdc: group.usdc, xlm: group.xlm, members,
-    assets: [limitsOf("USDC"), limitsOf("XLM")], pools, price: priceTerms, expensePayee: request.expensePayee ? [request.expensePayee] : [],
+    assets: [group.mode === "EURC_ONLY" ? eurcLimits : usdcLimits, xlmLimits], pools, price: priceTerms, expensePayee: request.expensePayee ? [request.expensePayee] : [],
     periodSecs: BigInt(request.periodSeconds), agent: ctx.agent, agentExpiresAt: ctx.now + BigInt(agentDays) * day,
     approvalDeadline: ctx.now + BigInt(request.approvalDays) * day, expiresAt, termsHash,
   });
@@ -101,8 +104,10 @@ export function termsDto(terms: DecodedAssetParams, extra: {
   return {
     hash: terms.hash, paramsXdr: terms.xdrHex, version: p.version, mode: p.mode,
     members: p.members.map((address) => ({ address, userId: extra.users.get(address) ?? null, approved: extra.approved.has(address) })),
-    limits: { USDC: limitsDto(p.assets[0]), XLM: limitsDto(p.assets[1]) },
-    pools: p.pools.map((r) => ({ pool: r.pool, asset: assetOfIndex(r.asset), maxExposureBps: r.maxExposureBps, wasmHash: r.wasmHash })),
+    limits: p.mode === "EURC_ONLY"
+      ? { USDC: limitsDto(ZERO), XLM: limitsDto(p.assets[1]), EURC: limitsDto(p.assets[0]) }
+      : { USDC: limitsDto(p.assets[0]), XLM: limitsDto(p.assets[1]) },
+    pools: p.pools.map((r) => ({ pool: r.pool, asset: assetOfIndex(p.mode, r.asset), maxExposureBps: r.maxExposureBps, wasmHash: r.wasmHash })),
     expensePayee: p.expensePayee[0] ?? null,
     price: price ? {
       pricedDeposit: price.pricedDeposit, haircutBps: price.haircutBps, maxDivergenceBps: price.maxDivergenceBps,

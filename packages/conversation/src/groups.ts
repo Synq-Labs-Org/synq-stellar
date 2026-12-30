@@ -29,7 +29,7 @@ export interface Member {
 export const MAX_MEMBERS = 16;
 
 const nameSchema = z.string().trim().min(1).max(80);
-const holdsSchema = z.enum(["USDC_ONLY", "XLM_ONLY", "MIXED"]);
+const holdsSchema = z.enum(["USDC_ONLY", "XLM_ONLY", "MIXED", "EURC_ONLY"]);
 export type IntendedHolds = z.infer<typeof holdsSchema>;
 
 interface GroupRow { id: string; chain_group_id: string; name: string; created_by: string; intended_holds: IntendedHolds | null }

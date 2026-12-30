@@ -1,7 +1,7 @@
 /** Circle Iris sandbox client. Its answers are hints until checked against the source transaction and the chain. */
 import { Refusal } from "@sync-stellar/domain";
 import { z } from "zod";
-import { IRIS_SANDBOX } from "./config.ts";
+import { IRIS_SANDBOX, STELLAR } from "./config.ts";
 import type { Hex } from "./hook.ts";
 
 const hex = z.string().regex(/^0x([0-9a-fA-F]{2})+$/).max(2 + 2 * 16_384);
@@ -15,10 +15,14 @@ const MessageEntry = z.object({
   decodedMessage: z.record(z.string(), z.unknown()).nullable().optional(),
   delayReason: z.string().max(200).nullable().optional(),
   destinationMintTxHash: z.string().max(130).nullable().optional(),
+  /** Circle's Forwarding Service, where the burn asked for it. */
+  forwardState: z.string().max(64).nullable().optional(),
+  forwardTxHash: z.string().max(130).nullable().optional(),
 });
 const ResponseBody = z.object({
   messages: z.array(MessageEntry).max(16),
-  sourceTxHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional(),
+  // Echoed as it was asked: without 0x for Stellar.
+  sourceTxHash: z.string().regex(/^(0x)?[0-9a-fA-F]{64}$/).optional(),
 });
 /** Rate limit: above 40 requests per second Iris answers 429 for five minutes. */
 const BLOCK_SECONDS = 300;
@@ -28,7 +32,7 @@ const DEFAULT_MAX_BYTES = 256 * 1024;
 export type Attestation =
   | { status: "pending" }
   | { status: "rate_limited"; retryAfterSeconds: number }
-  | { status: "complete"; messages: { message: Hex; attestation: Hex }[] };
+  | { status: "complete"; messages: { message: Hex; attestation: Hex; forwardTxHash?: Hex; forwardState?: string }[] };
 
 export interface AttestationSource {
   /** One request, never a loop, so a workflow activity can call it. */
@@ -85,7 +89,9 @@ export function createIrisClient(options: { fetch?: typeof fetch; host?: string;
       if (!Number.isInteger(sourceDomain) || sourceDomain < 0 || sourceDomain > 0xffffffff) throw new Refusal("CCTP_BAD_DOMAIN");
       if (!/^0x[0-9a-fA-F]{64}$/.test(sourceTx)) throw new Refusal("CCTP_BAD_TX_HASH");
       const url = new URL(`/v2/messages/${sourceDomain}`, IRIS_SANDBOX);
-      url.searchParams.set("transactionHash", sourceTx);
+      // A Stellar hash is asked for as that chain writes it, with no 0x: with it Circle finds nothing.
+      const asked = sourceDomain === STELLAR.domain ? sourceTx.slice(2) : sourceTx;
+      url.searchParams.set("transactionHash", asked);
       if (url.origin !== IRIS_SANDBOX || url.protocol !== "https:") throw new Refusal("CCTP_NOT_SANDBOX");
 
       const controller = new AbortController();
@@ -126,12 +132,17 @@ export function createIrisClient(options: { fetch?: typeof fetch; host?: string;
         }
         const parsed = ResponseBody.safeParse(body);
         if (!parsed.success) throw new Refusal("CCTP_ATTESTATION_MALFORMED");
-        if (parsed.data.sourceTxHash && parsed.data.sourceTxHash.toLowerCase() !== sourceTx.toLowerCase()) {
+        const echoed = parsed.data.sourceTxHash?.toLowerCase().replace(/^0x/, "");
+        if (echoed && echoed !== sourceTx.slice(2).toLowerCase()) {
           throw new Refusal("CCTP_ATTESTATION_MALFORMED");
         }
         const messages = parsed.data.messages.flatMap((m) =>
           m.status === "complete" && hex.safeParse(m.message).success && hex.safeParse(m.attestation).success
-            ? [{ message: m.message as Hex, attestation: m.attestation as Hex }] : []);
+            ? [{
+              message: m.message as Hex, attestation: m.attestation as Hex,
+              ...(m.forwardTxHash && /^0x[0-9a-fA-F]{64}$/.test(m.forwardTxHash) ? { forwardTxHash: m.forwardTxHash as Hex } : {}),
+              ...(m.forwardState ? { forwardState: m.forwardState } : {}),
+            }] : []);
         return messages.length ? { status: "complete", messages } : { status: "pending" };
       } finally {
         clearTimeout(timer);

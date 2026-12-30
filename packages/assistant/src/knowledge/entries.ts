@@ -88,7 +88,7 @@ export const ENTRIES: readonly Entry[] = [
   entry("send.outside-wallets", "Paying from an outside wallet", "linked wallets",
     "Where this server allows it, you can link an outside Stellar wallet and pay from it. A linked wallet can pay, but it cannot open or recover anything in Sync.", "WALLETS"),
   entry("send.other-chains", "Other chains and other coins", "arrival routes",
-    "Sync holds only XLM and USDC, on Stellar. Money from another chain can arrive only as USDC, and only while this server has a route for it switched on. When it has one, adding money in your wallet shows \"From another chain\". If you do not see that, it is off: send nothing from another chain."),
+    "Sync holds only XLM, USDC and EURC, on Stellar. Money from another chain can arrive only as USDC, and only while this server has a route for it switched on. When it has one, adding money in your wallet shows \"From another chain\". If you do not see that, it is off: send nothing from another chain."),
 
   /* ---- swaps ---- */
   entry("swap.how", "Swapping coins", "swaps",
@@ -116,7 +116,7 @@ export const ENTRIES: readonly Entry[] = [
   entry("group.former-holder", "Somebody who left the rules still holds shares", "payout of a former holder",
     `In a group for coins, while somebody outside the rules holds shares and has not signed them, the group pays no expenses. After ${days(N.formerPayoutWaitSecs)} any member named in the rules can have them paid out: their share of each coin, to their own address and nowhere else.`, "GROUP_MONEY"),
   entry("group.first-deposit", "The first deposit", "minimum deposit",
-    `The first deposit into a group for coins must be at least ${N.minFirstDepositAtoms / 10_000_000} USDC or ${N.minFirstDepositAtoms / 10_000_000} XLM.`, "ADD_MONEY"),
+    `The first deposit into a group for coins must be at least ${N.minFirstDepositAtoms / 10_000_000} USDC or ${N.minFirstDepositAtoms / 10_000_000} XLM, or ${N.minFirstDepositAtoms / 10_000_000} EURC in a euro group.`, "ADD_MONEY"),
   entry("group.one-coin", "Adding one coin to a group with both", "priced deposit",
     "In a group holding both coins you can add both together, which needs no price. While the group holds none of one coin, the Add money page also offers the other coin alone, without a price. Once it holds both, one coin alone is offered only where the server and the group's signed rules allow adding at a price. That is for testing only, and a wrong price can move value between members.", "ADD_MONEY"),
   entry("group.remove-from-chat", "Removing somebody from the chat", "member removal",

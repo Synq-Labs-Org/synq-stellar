@@ -6,12 +6,12 @@ import type { Pending, ToolInput } from "@sync-stellar/assistant/shapes";
 import type { OpenIntentList, PaymentDto, PaymentRequestDto, SwapDto, TransferReceiptDto } from "@sync-stellar/schemas";
 import {
   amount, ASSET_IDS, done, itemOf, money, read, recordLook, refuse, short, unknown, sentence, words,
-  type About, type Coin, type Ctx, type Draft,
+  type About, type FactCoin, type Ctx, type Draft,
 } from "./kit.ts";
 
-const COINS: readonly Coin[] = ["USDC", "XLM"];
-const coinOfId = (assetId: string): Coin | null => COINS.find((c) => ASSET_IDS[c] === assetId) ?? null;
-const held = (atoms: string, coin: Coin | null): string => (coin === null ? "an amount in another token" : amount(atoms, coin));
+const COINS: readonly FactCoin[] = ["USDC", "XLM", "EURC"];
+const coinOfId = (assetId: string): FactCoin | null => COINS.find((c) => ASSET_IDS[c] === assetId) ?? null;
+const held = (atoms: string, coin: FactCoin | null): string => (coin === null ? "an amount in another token" : amount(atoms, coin));
 
 export async function myMoney(ctx: Ctx, input: ToolInput<"my_money">) {
   const include = new Set(input.include);
@@ -28,6 +28,7 @@ export async function myMoney(ctx: Ctx, input: ToolInput<"my_money">) {
         if (!account) facts.push(sentence(ctx, "YOUR_BALANCE", "You have no Sync account on the network yet.", { source: "RECORDS" }));
         else {
           for (const coin of COINS) {
+            if (coin === "EURC" && (account.balances?.find((b) => b.asset === coin)?.atoms ?? "0") === "0") continue;
             // A coin that was not read is not known, never nothing.
             facts.push(money(ctx, "YOUR_BALANCE", coin, account.balances?.find((b) => b.asset === coin)?.atoms, chain));
           }

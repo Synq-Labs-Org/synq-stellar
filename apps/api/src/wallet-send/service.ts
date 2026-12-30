@@ -104,7 +104,7 @@ export function createWalletSends(deps: WalletSendDeps) {
       return "CREATE_ACCOUNT";
     }
     if (await chain.memoRequired(destination)) throw new Refusal("MEMO_REQUIRED");
-    if (asset === "USDC" && ((await chain.usdc(destination))?.room ?? -1n) < atoms) throw new Refusal("RECIPIENT_CANNOT_RECEIVE", { field: "TRUSTLINE" });
+    if (asset !== "XLM" && ((await chain.trustline(destination, asset))?.room ?? -1n) < atoms) throw new Refusal("RECIPIENT_CANNOT_RECEIVE", { field: "TRUSTLINE" });
     return "PAYMENT";
   }
 
@@ -114,7 +114,7 @@ export function createWalletSends(deps: WalletSendDeps) {
     if (!from) throw new Refusal("NOT_ENOUGH_FUNDS", { field: "XLM" });
     if (!from.keyCanPay) throw new Refusal("WALLET_UNSUPPORTED");
     if (from.spendableXlm < fee + (asset === "XLM" ? atoms : 0n)) throw new Refusal("NOT_ENOUGH_FUNDS", { field: "XLM" });
-    if (asset === "USDC" && ((await chain.usdc(source))?.spendable ?? 0n) < atoms) throw new Refusal("NOT_ENOUGH_FUNDS", { field: "USDC" });
+    if (asset !== "XLM" && ((await chain.trustline(source, asset))?.spendable ?? 0n) < atoms) throw new Refusal("NOT_ENOUGH_FUNDS", { field: asset });
     return from;
   }
 
@@ -278,9 +278,10 @@ export function createWalletSends(deps: WalletSendDeps) {
       on();
       const address = await walletOf(userId, walletId);
       const from = await chain.account(address);
-      const held = await chain.usdc(address);
+      const [held, euros] = await Promise.all([chain.trustline(address, "USDC"), chain.trustline(address, "EURC")]);
       return {
         address, xlmAtoms: String(from?.spendableXlm ?? 0n), usdcAtoms: held ? String(held.spendable) : null,
+        eurcAtoms: euros ? String(euros.spendable) : null,
         reserveStroops: String(from?.reserveStroops ?? 0n), classicFeeStroops: String(CLASSIC_FEE_STROOPS),
       };
     },

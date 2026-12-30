@@ -10,6 +10,7 @@ import { checkLeave, leaveGroup, RULES_WARNING, STILL_OPEN } from "../../lib/lea
 import { explain } from "../../lib/messages.ts";
 import { useOnline } from "../../lib/online.ts";
 import { Icon } from "../../ui/icons.tsx";
+import { GoalsStayYours } from "../goals/HeldGoals.tsx";
 import { depart } from "./departure.ts";
 import { alone, ELSEWHERE_BUSY, useOnce } from "./once.ts";
 import { Foot, Glyph, Question, Safe, Status, Warn } from "./parts.tsx";
@@ -147,6 +148,7 @@ export function LeaveGroup({ groupId, name, heir, onClose }: {
         {changed}
         {first ? <Warn>{RULES_WARNING.FIRST}</Warn> : <p>{say.MESSAGES_STAY}</p>}
         {found.rulesNameYou === "IN_FORCE" && <Warn>{RULES_WARNING.IN_FORCE}</Warn>}
+        <GoalsStayYours groupId={groupId} onOpen={onClose} />
         {heir && !first && <p className="q-note"><Icon name="up" size={18} /><span>{say.takesOver(heir)}</span></p>}
         <Safe>{say.NO_MONEY_LEAVE}</Safe>
         {first && <label className="q-tick"><input type="checkbox" checked={ticked} disabled={sending} onChange={(e) => setTicked(e.target.checked)} />{say.FIRST_TICK}</label>}

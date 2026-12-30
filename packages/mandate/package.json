@@ -1,2 +1,2 @@
 { "name": "@sync-stellar/mandate", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/domain": "workspace:*", "zod": "4.6.7" } }
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/domain": "workspace:*", "@sync-stellar/schemas": "workspace:*", "zod": "4.6.7" } }

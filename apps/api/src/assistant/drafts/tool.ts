@@ -42,7 +42,7 @@ function inForce(change: DraftRuleChange, world: GroupWorld, now: Date): string 
   if (!terms) return null;
   if (change.rule === "agentDays") return days(Math.max(0, Math.floor((Date.parse(terms.agentExpiresAt) - now.getTime()) / 86_400_000)));
   if (change.rule === "poolShareBps") return percent(terms.pools.find((p) => p.pool === change.pool && p.asset === change.coin)?.maxExposureBps ?? 0);
-  const limits = terms.limits[change.coin];
+  const limits = terms.limits[change.coin]!;
   if (change.rule === "minLiquidBps") return percent(limits.minLiquidBps);
   const atoms = { maxAction: limits.maxActionAtoms, maxPeriodSpend: limits.maxPeriodSpendAtoms, agentBudget: limits.agentBudgetAtoms }[change.rule];
   return amount(atoms, change.coin);

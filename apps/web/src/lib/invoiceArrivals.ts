@@ -10,17 +10,13 @@
  * The same readers check a member's own transfer to their own account (`checkPersonalQuote`, `checkPersonalBurn`).
  */
 import type { ArrivalBurn, ArrivalQuote } from "@sync-stellar/schemas";
+import { ARC_CHAIN, chainByDomain, type SourceChain } from "./chains.ts";
 import { assetCodeOf } from "./invoices.ts";
 import { TESTNET_PASSPHRASE } from "./network.ts";
 import { addressBytes } from "./signing.ts";
 
-/** The one source chain the server has pinned: Arc testnet. A different one is refused. */
-export const SOURCE = {
-  chainId: 5042002,
-  domain: 26,
-  usdc: "0x3600000000000000000000000000000000000000",
-  tokenMessenger: "0x8fe6b999dc680ccfdd5bf7eb0974218be2542daa",
-} as const;
+/** The chain an invoice is paid from, and a member's where they picked no other: Arc testnet. */
+export const SOURCE = ARC_CHAIN;
 /** Circle's forwarder on Stellar testnet, as the 32 bytes a burn carries. */
 const FORWARDER = "3de86ac50b47eaf2840fe23e48179551660fd1072fba6f445d4a6bd7af4ab93e";
 const STELLAR_DOMAIN = 27n;
@@ -116,25 +112,27 @@ export async function checkArrivalBurn(burn: ArrivalBurn, quote: ArrivalQuote, t
   const problems = await checkArrivalQuote(quote, terms, now);
   const units = sourceUnits(terms.amountAtoms);
   if (problems.length || units === null) return problems;
-  return callProblems(burn, quote, units, terms.reference, "this invoice");
+  return callProblems(SOURCE, burn, quote, units, terms.reference, "this invoice");
 }
 
+type Quoted = Pick<ArrivalQuote, "id" | "expiresAt"> & { summary: { recipientAddress: string } | null };
+
 /** The two calls, word by word. `units` is the amount in the source chain's six decimals. */
-function callProblems(burn: ArrivalBurn, quote: ArrivalQuote, units: bigint, claimId: string, what: string): string[] {
+function callProblems(chain: SourceChain, burn: ArrivalBurn, quote: Quoted, units: bigint, claimId: string, what: string): string[] {
   const problems: string[] = [];
   if (burn.id !== quote.id) problems.push("The calls are for another payment.");
-  if (burn.chainId !== SOURCE.chainId) problems.push("The calls are for another chain.");
+  if (burn.chainId !== chain.chainId) problems.push("The calls are for another chain.");
   if (burn.expiresAt !== quote.expiresAt) problems.push("The calls are open for another time than was shown.");
-  const approve = `0x095ea7b3${word(SOURCE.tokenMessenger)}${word(units)}`;
-  if (burn.approve.to.toLowerCase() !== SOURCE.usdc || burn.approve.data !== approve) problems.push("The approval allows something else than exactly this amount to Circle's token messenger.");
+  const approve = `0x095ea7b3${word(chain.tokenMessenger)}${word(units)}`;
+  if (burn.approve.to.toLowerCase() !== chain.usdc || burn.approve.data !== approve) problems.push("The approval allows something else than exactly this amount to Circle's token messenger.");
   // depositForBurnWithHook: eight head words, then the hook's length and bytes. The hook names the receiving contract
   // and the claim.
   const receiver = quote.summary!.recipientAddress;
   const hook = `${"0".repeat(56)}${receiver.length.toString(16).padStart(8, "0")}${hexOf(receiver)}${claimId}`;
   const data = `0x779b432d${[
-    units, STELLAR_DOMAIN, FORWARDER, SOURCE.usdc, FORWARDER, 0n, STANDARD_FINALITY, 0x100n,
+    units, STELLAR_DOMAIN, FORWARDER, chain.usdc, FORWARDER, 0n, STANDARD_FINALITY, 0x100n,
   ].map(word).join("")}${word(BigInt(hook.length / 2))}${hook.padEnd(Math.ceil(hook.length / 64) * 64, "0")}`;
-  if (burn.burn.to.toLowerCase() !== SOURCE.tokenMessenger || burn.burn.data !== data) {
+  if (burn.burn.to.toLowerCase() !== chain.tokenMessenger || burn.burn.data !== data) {
     problems.push(`The burn is not exactly this amount, to the shown receiving contract, for ${what}.`);
   }
   return problems;
@@ -145,20 +143,24 @@ function callProblems(burn: ArrivalBurn, quote: ArrivalQuote, units: bigint, cla
 /** How long a person's receiver stays payable, and the least left of it when anything is signed. */
 export const PERSONAL_SECONDS = 24 * 3600;
 export const PERSONAL_MARGIN_SECONDS = 20 * 60;
-const PAIR = "arc-testnet:stellar-testnet";
 
 export interface PersonalTerms {
   /** USDC in Stellar atoms (seven decimals), as the member typed it. */
   amountAtoms: string;
   /** The member's own passkey account: the only payee, and the only way back. */
   account: string;
+  /** The chain the member picked, by Circle's number. Arc where none was picked. */
+  sourceDomain?: number;
 }
 
 export async function checkPersonalQuote(quote: ArrivalQuote, terms: PersonalTerms, now: number): Promise<string[]> {
   const problems: string[] = [];
   const s = quote.summary;
   if (!quote.id || !quote.canBurn || !s || !quote.claimId) return ["The server gave no transfer to check."];
-  if (s.sourceChainId !== SOURCE.chainId || quote.pair?.id !== PAIR) problems.push("It is for another chain than Arc testnet.");
+  const chain = chainByDomain(terms.sourceDomain ?? SOURCE.domain);
+  if (!chain || s.sourceChainId !== chain.chainId || quote.pair?.id !== chain.pair) {
+    problems.push(`It is for another chain than ${chain?.name ?? "the one you picked"}.`);
+  }
   const units = sourceUnits(terms.amountAtoms);
   if (units === null || s.burnAmountAtoms !== terms.amountAtoms || s.minReceivedAtoms !== terms.amountAtoms || s.burnAmountCctp !== String(units)) {
     problems.push("The amount is not the one you entered.");
@@ -177,7 +179,29 @@ export async function checkPersonalBurn(burn: ArrivalBurn, quote: ArrivalQuote, 
   const problems = await checkPersonalQuote(quote, terms, now);
   const units = sourceUnits(terms.amountAtoms);
   if (problems.length || units === null) return problems;
-  return callProblems(burn, quote, units, quote.claimId!, "this transfer");
+  return callProblems(chainByDomain(terms.sourceDomain ?? SOURCE.domain)!, burn, quote, units, quote.claimId!, "this transfer");
+}
+
+// ---- A member's money from another chain into a group ----
+
+/** What the member signed with their passkey before this: the burn may carry nothing else. */
+export interface GroupBurnTerms {
+  id: string;
+  sourceDomain: number;
+  amountAtoms: string;
+  /** The deposit receiver and the intent the signature names. */
+  receiver: string;
+  claimId: string;
+  /** Unix seconds, as signed. */
+  expiresAt: number;
+}
+
+export function checkGroupBurn(burn: ArrivalBurn, t: GroupBurnTerms, now: number): string[] {
+  const chain = chainByDomain(t.sourceDomain);
+  const units = sourceUnits(t.amountAtoms);
+  if (!chain || units === null) return ["This chain or amount cannot be checked here."];
+  if (t.expiresAt * 1000 <= now + PERSONAL_MARGIN_SECONDS * 1000) return ["The time it is open for is nearly over."];
+  return callProblems(chain, burn, { id: t.id, expiresAt: t.expiresAt, summary: { recipientAddress: t.receiver } }, units, t.claimId, "this group");
 }
 
 // ---- What this tab has started, so that a reload can still follow it ----

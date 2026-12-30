@@ -14,7 +14,7 @@
  * - activationQuote, activate: own account; a grant an operator recorded, which is used once.
  */
 import { Address, buildAuthorizationEntryPreimage, hash, Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { createPipeline, outcome, readBalances, type ChainClient, type ExecutionRecord } from "@sync-stellar/chain-stellar";
+import { createPipeline, credentialsOf, outcome, readBalances, type ChainClient, type ExecutionRecord } from "@sync-stellar/chain-stellar";
 import { Refusal, STELLAR_TESTNET_EPOCH } from "@sync-stellar/domain";
 import {
   createAccountBindings, createEntryApprovals, createWalletLinks, keepEntryApproval, TESTNET_SMART_ACCOUNT, type CheckedEntry, type EntryApproval, type RelyingParty,
@@ -26,10 +26,11 @@ import {
   holdFee, settleFee, createPaymentEngine, createReceiptSource, createRouterPort, nothingCanLand, verifyDeployment,
   type IntentView, type PaymentEngine, type RequestCheck, type Terms,
 } from "@sync-stellar/payments";
-import { requireAsset, USDC, XLM } from "@sync-stellar/registry";
+import { EURC, requireAsset, USDC, XLM } from "@sync-stellar/registry";
 import { isPublicCode } from "../errors.ts";
 import type { PaymentPort } from "../ports.ts";
 import type { AuthorisePaymentRequest, CreatePaymentRequest, PaymentDto, PaymentSigningPayload } from "@sync-stellar/schemas";
+import { WALLET_ASSETS } from "@sync-stellar/schemas";
 import { FEES, LIMITS, testnetPrices, type PaymentsOptions } from "./config.ts";
 import { directory } from "./directory.ts";
 
@@ -259,9 +260,11 @@ export function createPayments(deps: PaymentsDeps) {
     return engine.create(userId, key, await termsOf(userId, input), intentId);
   }
 
-  async function holdings(address: string): Promise<{ asset: "XLM" | "USDC"; atoms: string }[] | null> {
-    const found = await Promise.all((["XLM", "USDC"] as const).map(async (asset) => {
-      const [read] = await readBalances(client, [{ token: requireAsset(ASSET_IDS[asset]).contract, holder: address }]).catch(() => []);
+  async function holdings(address: string, codes: readonly (typeof WALLET_ASSETS)[number][] = WALLET_ASSETS): Promise<{ asset: "XLM" | "USDC" | "EURC"; atoms: string }[] | null> {
+    const found = await Promise.all(codes.map(async (asset) => {
+      // EURC is not one of the assets payments move, so it is not looked up in their list.
+      const token = asset === "EURC" ? EURC.contract : requireAsset(ASSET_IDS[asset]).contract;
+      const [read] = await readBalances(client, [{ token, holder: address }]).catch(() => []);
       return read ? { asset, atoms: read.atoms.toString() } : null;
     }));
     // A classic account without a trustline has no balance to read: it is left out, not shown as zero.
@@ -273,7 +276,8 @@ export function createPayments(deps: PaymentsDeps) {
   async function affordable(view: IntentView): Promise<void> {
     const { terms, quote } = view;
     // An account that does not exist yet can hold tokens, and reads like any other.
-    const held = await holdings(terms.payer.address);
+    // A payment moves only XLM or USDC, so nothing else is asked about.
+    const held = await holdings(terms.payer.address, ["XLM", "USDC"]);
     if (!held) return;
     const need = new Map<string, bigint>([[symbolOf(terms.inputAssetId), BigInt(terms.amountAtoms)]]);
     // Before a quote exists, the least fee there is.
@@ -396,7 +400,7 @@ export function createPayments(deps: PaymentsDeps) {
 
     receive: (userId) => plain(async () => {
       const answer = (status: "READY" | "NOT_DEPLOYED" | "UNAVAILABLE", address: string | null, reason: string | null = null) =>
-        ({ status, address, reason, networkId, assets: ["XLM" as const, "USDC" as const] });
+        ({ status, address, reason, networkId, assets: [...WALLET_ASSETS] });
       try {
         if (await who.accountOf(userId) ?? await who.adopt(userId)) {
           const address = await bindings.requireVerified(userId);
@@ -524,7 +528,7 @@ export type Payments = ReturnType<typeof createPayments>;
 function walletSigned(unsignedXdr: string, signedXdr: string, passphrase: string): boolean {
   try {
     const signed = xdr.SorobanAuthorizationEntry.fromXdr(signedXdr, "base64");
-    const credentials = signed.credentials.value as xdr.SorobanAddressCredentials;
+    const credentials = credentialsOf(signed)!;
     const address = Address.fromScAddress(credentials.address).toString();
     const [only, ...more] = scValToNative(credentials.signature) as { public_key: Uint8Array; signature: Uint8Array }[];
     const key = Keypair.fromPublicKey(address);
@@ -533,7 +537,7 @@ function walletSigned(unsignedXdr: string, signedXdr: string, passphrase: string
     if (!key.verify(payload, Buffer.from(only.signature))) return false;
     // Everything but the signature is what was asked, the expiry included.
     const asked = xdr.SorobanAuthorizationEntry.fromXdr(unsignedXdr, "base64");
-    const wanted = asked.credentials.value as xdr.SorobanAddressCredentials;
+    const wanted = credentialsOf(asked)!;
     return signed.credentials.type === asked.credentials.type && String(credentials.nonce) === String(wanted.nonce)
       && credentials.signatureExpirationLedger === wanted.signatureExpirationLedger
       && address === Address.fromScAddress(wanted.address).toString()
@@ -544,7 +548,6 @@ function walletSigned(unsignedXdr: string, signedXdr: string, passphrase: string
 }
 
 function addressOf(entryXdr: string): string | null {
-  const { credentials } = xdr.SorobanAuthorizationEntry.fromXdr(entryXdr, "base64");
-  return credentials.type === "sorobanCredentialsSourceAccount" ? null
-    : Address.fromScAddress((credentials.value as xdr.SorobanAddressCredentials).address).toString();
+  const credentials = credentialsOf(xdr.SorobanAuthorizationEntry.fromXdr(entryXdr, "base64"));
+  return credentials ? Address.fromScAddress(credentials.address).toString() : null;
 }

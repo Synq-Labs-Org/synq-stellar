@@ -12,12 +12,14 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { cctpToStellar, Refusal, stellarToCctp } from "@sync-stellar/domain";
 import { encodeFunctionData, parseTransaction, recoverTransactionAddress, type TransactionSerialized } from "viem";
+import { chainOf } from "./chains.ts";
 import { ARC, STANDARD_FINALITY, STELLAR } from "./config.ts";
 import { contractBytes32, type Hex } from "./hook.ts";
 import { decodeBurnCalldata, encodeBurnCalldata, erc20Abi } from "./evm.ts";
 import { decodeMessage, messageHash, type CctpMessage } from "./message.ts";
 
-export type ArrivalKind = "PERSONAL" | "INVOICE";
+/** GROUP: into a member's share of a one-coin USDC group, through a deposit receiver. */
+export type ArrivalKind = "PERSONAL" | "INVOICE" | "GROUP";
 
 export type ArrivalRecipient =
   | { readonly type: "ACCOUNT"; readonly kind: "PERSONAL"; readonly address: string; readonly accountType: "G" | "M" }
@@ -29,6 +31,8 @@ const HEX32_ANY = /^[0-9a-fA-F]{64}$/;
 export const ARRIVAL_RECEIVER = {
   wasmName: "sync_arrival_receiver", codeHash: "09d0fb43f8586f69ad43379b8063cfd1d1ac0ca97e5bd2ae70fdb470f553c30f", wasmSize: 5878,
 } as const;
+/** Pinned code hash of the deployed contracts/deposit-receiver wasm, the one groups already use. */
+export const DEPOSIT_RECEIVER_CODE_HASH = "babfcdd4ff21b052bb7502c3538b6b69ba92881c46cb83560b299cd8212f04bf";
 const HEADER = 148;
 const BODY = 228;
 const SYSTEM_CONTRACTS = new Set<string>([
@@ -36,6 +40,7 @@ const SYSTEM_CONTRACTS = new Set<string>([
 ]);
 /** Only objects made by verifiedReceiver after a code-hash check may name a contract recipient. */
 const VERIFIED_RECEIVERS = new WeakSet<object>();
+const KINDS: readonly string[] = ["PERSONAL", "INVOICE", "GROUP"];
 
 function refuse(code: string, fields?: string): never {
   throw new Refusal(code, fields ? { fields } : {});
@@ -71,7 +76,7 @@ export function verifiedReceiver(input: {
   if (SYSTEM_CONTRACTS.has(input.address)) refuse("CCTP_RECIPIENT_CONTRACT_FORBIDDEN", "recipient");
   if (!HEX32_ANY.test(input.codeHash) || !HEX32_ANY.test(input.pinnedCodeHash)) refuse("CCTP_RECEIVER_CODE_MISMATCH", "receiver");
   if (input.codeHash.toLowerCase() !== input.pinnedCodeHash.toLowerCase()) refuse("CCTP_RECEIVER_CODE_MISMATCH", "receiver");
-  if (input.kind !== "PERSONAL" && input.kind !== "INVOICE") refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
+  if (!KINDS.includes(input.kind)) refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
   const recipient = Object.freeze({
     type: "RECEIVER_CONTRACT" as const, kind: input.kind, address: input.address, codeHash: input.codeHash.toLowerCase(),
   });
@@ -88,7 +93,7 @@ export function verifiedArrivalReceiver(input: {
   return verifiedReceiver({ ...input, pinnedCodeHash: ARRIVAL_RECEIVER.codeHash });
 }
 
-export function assertControlledRecipient(recipient: ArrivalRecipient): void {  if (recipient.kind !== "PERSONAL" && recipient.kind !== "INVOICE") refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
+export function assertControlledRecipient(recipient: ArrivalRecipient): void {  if (!KINDS.includes(recipient.kind)) refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
   if (recipient.type === "ACCOUNT") {
     if (recipient.kind !== "PERSONAL") refuse("CCTP_INVOICE_REQUIRES_RECEIVER", "recipient");
     const ok = recipient.accountType === "G" ? StrKey.isValidEd25519PublicKey(recipient.address)
@@ -174,6 +179,8 @@ export function decodeArrivalHook(hook: string): DecodedArrivalHook {
 /** What a burn for a person or an invoice is expected to carry. Amounts are Stellar 7-decimal atoms. */
 export interface ArrivalExpectation {
   readonly kind: ArrivalKind;
+  /** The source chain's domain; Arc where it is not said. */
+  readonly sourceDomain?: number;
   readonly recipient: ArrivalRecipient;
   readonly claimId: string | null;
   readonly amountAtoms: bigint;
@@ -185,6 +192,7 @@ export interface ArrivalExpectation {
 
 export interface ArrivalBurnRequest {
   readonly kind: ArrivalKind;
+  readonly sourceDomain?: number;
   readonly recipient: ArrivalRecipient;
   readonly claimId: string;
   readonly amountAtoms: bigint;
@@ -202,10 +210,10 @@ interface NormalizedArrival {
 }
 
 function validateArrival(e: ArrivalExpectation): NormalizedArrival {
-  if (e.kind !== "PERSONAL" && e.kind !== "INVOICE") refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
+  if (!KINDS.includes(e.kind)) refuse("CCTP_BAD_RECIPIENT_KIND", "kind");
   assertControlledRecipient(e.recipient);
   if (e.recipient.kind !== e.kind) refuse("CCTP_RECIPIENT_KIND_MISMATCH", "kind");
-  if (e.kind === "INVOICE" && e.claimId === null) refuse("CCTP_BAD_CLAIM_ID", "claimId");
+  if (e.kind !== "PERSONAL" && e.claimId === null) refuse("CCTP_BAD_CLAIM_ID", "claimId");
   if (e.claimId !== null && !HEX32.test(e.claimId)) refuse("CCTP_BAD_CLAIM_ID", "claimId");
   if (e.amountAtoms === 0n) refuse("ZERO_AMOUNT", "amountAtoms");
   if (e.maxFeeAtoms < 0n || e.feeCapAtoms < 0n) refuse("CCTP_FEE_OVER_CAP", "maxFeeAtoms");
@@ -234,6 +242,7 @@ export function arrivalExpectation(request: ArrivalBurnRequest): ArrivalExpectat
     kind: request.kind, recipient: request.recipient, claimId: request.claimId, amountAtoms: request.amountAtoms,
     maxFeeAtoms: request.maxFeeAtoms, feeCapAtoms, minReceivedAtoms,
     ...(request.sender === undefined ? {} : { sender: request.sender }),
+    ...(request.sourceDomain === undefined ? {} : { sourceDomain: request.sourceDomain }),
   };
   validateArrival(base);
   return base;
@@ -246,15 +255,18 @@ export interface ArrivalCall {
   readonly data: Hex;
 }
 
-/** Builds the exact Arc burn for a person or an invoice. Gate it with assertArrivalRouteEnabled first. */
+const sourceOf = (e: { sourceDomain?: number }) => chainOf(e.sourceDomain ?? ARC.domain);
+
+/** Builds the exact source chain burn for a person or an invoice. Gate it with assertArrivalRouteEnabled first. */
 export function buildArrivalBurnCall(request: ArrivalBurnRequest): ArrivalCall {
   const expected = arrivalExpectation(request);
   const n = validateArrival(expected);
+  const source = sourceOf(expected);
   return {
-    chainId: ARC.chainId, to: ARC.tokenMessenger, value: 0n,
+    chainId: source.chainId, to: source.tokenMessenger, value: 0n,
     data: encodeBurnCalldata({
       amount: n.amountCctp, destinationDomain: STELLAR.domain,
-      mintRecipient: contractBytes32(STELLAR.forwarder), burnToken: ARC.usdc,
+      mintRecipient: contractBytes32(STELLAR.forwarder), burnToken: source.usdc,
       destinationCaller: contractBytes32(STELLAR.forwarder), maxFee: n.maxFeeCctp,
       minFinalityThreshold: STANDARD_FINALITY, hookData: arrivalHook(expected.recipient, expected.claimId),
     }),
@@ -264,9 +276,10 @@ export function buildArrivalBurnCall(request: ArrivalBurnRequest): ArrivalCall {
 export function buildArrivalApproveCall(request: ArrivalBurnRequest): ArrivalCall {
   const expected = arrivalExpectation(request);
   const n = validateArrival(expected);
+  const source = sourceOf(expected);
   return {
-    chainId: ARC.chainId, to: ARC.usdc, value: 0n,
-    data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [ARC.tokenMessenger, n.amountCctp] }),
+    chainId: source.chainId, to: source.usdc, value: 0n,
+    data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [source.tokenMessenger, n.amountCctp] }),
   };
 }
 
@@ -275,11 +288,12 @@ export function preflightArrivalBurn(call: ArrivalCall, expected: ArrivalExpecta
   const n = validateArrival(expected);
   const got = decodeBurnCalldata(call.data);
   const forwarder = contractBytes32(STELLAR.forwarder);
+  const source = sourceOf(expected);
   const wrong = Object.entries({
-    chain: call.chainId === ARC.chainId,
-    contract: call.to.toLowerCase() === ARC.tokenMessenger.toLowerCase(),
+    chain: call.chainId === source.chainId,
+    contract: call.to.toLowerCase() === source.tokenMessenger.toLowerCase(),
     value: call.value === 0n,
-    token: got.burnToken === ARC.usdc.toLowerCase(),
+    token: got.burnToken === source.usdc.toLowerCase(),
     amount: got.amount === n.amountCctp,
     domain: got.destinationDomain === STELLAR.domain,
     recipient: got.mintRecipient === forwarder,
@@ -295,8 +309,9 @@ export function preflightArrivalBurn(call: ArrivalCall, expected: ArrivalExpecta
 export function preflightArrivalApprove(call: ArrivalCall, expected: ArrivalExpectation): void {
   const n = validateArrival(expected);
   const selector = "095ea7b3";
-  const want = `0x${selector}${ARC.tokenMessenger.slice(2).toLowerCase().padStart(64, "0")}${n.amountCctp.toString(16).padStart(64, "0")}`;
-  if (call.chainId !== ARC.chainId || call.to.toLowerCase() !== ARC.usdc.toLowerCase() || call.value !== 0n || call.data.toLowerCase() !== want) {
+  const source = sourceOf(expected);
+  const want = `0x${selector}${source.tokenMessenger.slice(2).toLowerCase().padStart(64, "0")}${n.amountCctp.toString(16).padStart(64, "0")}`;
+  if (call.chainId !== source.chainId || call.to.toLowerCase() !== source.usdc.toLowerCase() || call.value !== 0n || call.data.toLowerCase() !== want) {
     throw new Refusal("CCTP_PREFLIGHT", { fields: "approve" });
   }
 }
@@ -342,8 +357,9 @@ export function describeArrivalBurn(request: ArrivalBurnRequest): ArrivalBurnDis
   const expected = arrivalExpectation(request);
   const n = validateArrival(expected);
   const recipientType = expected.recipient.type;
+  const source = sourceOf(expected);
   const lines = [
-    `Source: Arc testnet (chain ${ARC.chainId}, Circle domain ${ARC.domain}); token USDC ${ARC.usdc}`,
+    `Source: ${source.name} (chain ${source.chainId}, Circle domain ${source.domain}); token USDC ${source.usdc}`,
     `Destination: Stellar testnet (Circle domain ${STELLAR.domain}); token ${STELLAR.usdc}`,
     `Recipient: ${expected.kind} ${recipientType} ${expected.recipient.address}`,
     `Claim: ${expected.claimId}`,
@@ -354,8 +370,8 @@ export function describeArrivalBurn(request: ArrivalBurnRequest): ArrivalBurnDis
     "The source burn cannot be undone or cancelled.",
   ];
   return Object.freeze({
-    sourceChainId: ARC.chainId, sourceDomain: ARC.domain, destinationDomain: STELLAR.domain,
-    sourceTokenAddress: ARC.usdc, destinationTokenAddress: STELLAR.usdc,
+    sourceChainId: source.chainId, sourceDomain: source.domain, destinationDomain: STELLAR.domain,
+    sourceTokenAddress: source.usdc, destinationTokenAddress: STELLAR.usdc,
     recipientType, recipientAddress: expected.recipient.address, recipientKind: expected.kind, claimId: expected.claimId!,
     burnAmountAtoms: expected.amountAtoms, burnAmountCctp: n.amountCctp,
     maxFeeAtoms: expected.maxFeeAtoms, maxFeeCctp: n.maxFeeCctp, feeCapAtoms: expected.feeCapAtoms,
@@ -390,13 +406,14 @@ function mismatchFields(m: CctpMessage, expected: ArrivalExpectation, n: Normali
   const wrong: string[] = [];
   const check = (name: string, ok: boolean) => { if (!ok) wrong.push(name); };
   check("version", m.version === 1 && m.body.version === 1);
-  check("sourceDomain", m.sourceDomain === ARC.domain);
+  const source = sourceOf(expected);
+  check("sourceDomain", m.sourceDomain === source.domain);
   check("destinationDomain", m.destinationDomain === STELLAR.domain);
-  check("sender", m.sender === addressWord(ARC.tokenMessenger));
+  check("sender", m.sender === addressWord(source.tokenMessenger));
   check("recipient", m.recipient === contractBytes32(STELLAR.tokenMessengerMinter));
   check("destinationCaller", m.destinationCaller === forwarder);
   check("mintRecipient", m.body.mintRecipient === forwarder);
-  check("burnToken", m.body.burnToken === addressWord(ARC.usdc));
+  check("burnToken", m.body.burnToken === addressWord(source.usdc));
   check("amount", m.body.amount === n.amountCctp);
   check("maxFee", m.body.maxFee === n.maxFeeCctp && m.body.maxFee <= n.feeCapCctp);
   check("feeExecuted", m.body.feeExecuted <= m.body.maxFee && m.body.feeExecuted < m.body.amount);
@@ -435,13 +452,14 @@ export function arrivalSourceMismatches(m: CctpMessage, expected: ArrivalExpecta
   const wrong: string[] = [];
   const check = (name: string, ok: boolean) => { if (!ok) wrong.push(name); };
   check("version", m.version === 1 && m.body.version === 1);
-  check("sourceDomain", m.sourceDomain === ARC.domain);
+  const source = sourceOf(expected);
+  check("sourceDomain", m.sourceDomain === source.domain);
   check("destinationDomain", m.destinationDomain === STELLAR.domain);
-  check("sender", m.sender === addressWord(ARC.tokenMessenger));
+  check("sender", m.sender === addressWord(source.tokenMessenger));
   check("recipient", m.recipient === contractBytes32(STELLAR.tokenMessengerMinter));
   check("destinationCaller", m.destinationCaller === forwarder);
   check("mintRecipient", m.body.mintRecipient === forwarder);
-  check("burnToken", m.body.burnToken === addressWord(ARC.usdc));
+  check("burnToken", m.body.burnToken === addressWord(source.usdc));
   check("amount", m.body.amount === n.amountCctp);
   check("maxFee", m.body.maxFee === n.maxFeeCctp && m.body.maxFee <= n.feeCapCctp);
   check("minFinality", m.minFinalityThreshold === STANDARD_FINALITY);

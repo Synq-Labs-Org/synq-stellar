@@ -51,3 +51,29 @@ export interface ReceivingPort {
   /** Null while the member has no verified address that can receive. */
   receiving(userId: string): Promise<Receiving | null>;
 }
+
+/** One transfer of a successful transaction, as the ledger shows it. */
+export interface SeenTransfer {
+  readonly networkId: string;
+  readonly txHash: string;
+  readonly opIndex: number;
+  readonly ledger: number;
+  readonly closedAt: string;
+  readonly from: string;
+  readonly to: string;
+  readonly assetId: string;
+  readonly atoms: string;
+}
+/** The same reading of the ledger and the same guest transaction that invoice checkout uses, implemented outside. */
+export interface PayLinkChain {
+  /** By hash. Throws when it cannot read. `closed`: it can never land. */
+  lookup(txHash: string, validUntil: string): Promise<
+    { readonly state: "CONFIRMED"; readonly transfers: readonly SeenTransfer[] } | { readonly state: "FAILED" }
+    | { readonly state: "NOT_FOUND"; readonly closed: boolean }>;
+  /** One unsigned transaction moving exactly this, which cannot land after `validUntil`. Sends and signs nothing. */
+  build(terms: { networkId: string; from: string; to: string; assetId: string; atoms: string; reference: string; validUntil: string }):
+    Promise<{ xdr: string; txHash: string }>;
+  /** True only if `signedXdr` is exactly the transaction whose hash is `txHash`, with a signature. */
+  isPrepared(networkId: string, signedXdr: string, txHash: string): boolean;
+  send(signedXdr: string): Promise<void>;
+}

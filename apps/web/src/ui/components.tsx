@@ -61,6 +61,7 @@ const EARLIER: Record<string, string> = {
   deposit: "deposit", repay_debt: "repayment", request_redeem: "withdrawal request", redeem_in_kind: "in-kind withdrawal", cancel_redeem: "cancellation",
   unwind_for_exit: "consent to free cash", add_context_rule: "passkey addition", remove_context_rule: "passkey removal", propose: "proposal",
   approve: "approval of the mandate", pause: "pause", revoke_agent: "agent revocation", register_intent: "registration", cancel_intent: "cancellation",
+  give: "gift to the goal", give_from_vault: "yes from the vault", take_back: "take back", create: "new goal", cancel: "cancellation",
 };
 
 /**

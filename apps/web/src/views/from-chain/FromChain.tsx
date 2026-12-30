@@ -1,48 +1,52 @@
 /**
- * Adding USDC from another chain to your own account, one step at a time: how much, connect a wallet, approve, send,
- * on its way, arrived. The page reads everything before a wallet is asked to sign, sends the burn once, and says "not
+ * Adding USDC from another chain to your own account, one step at a time: which chain, how much, connect a wallet,
+ * approve, send, on its way, arrived. A transfer that joins a group (GroupFromChain.tsx) is carried on here too. The page reads everything before a wallet is asked to sign, sends the burn once, and says "not
  * known" rather than "failed" when a wallet gives no answer. Money has arrived only when the ledger says so.
  */
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { ArrivalQuote, ArrivalSourceOffer } from "@sync-stellar/schemas";
 import { grouped } from "../../lib/amount.ts";
 import { api } from "../../lib/api.ts";
 import {
-  connectAccount, discoverWallets, isCall, onArc, readFunds, shortOf, switchToArc, walletRefused, type Eip1193, type FoundWallet, type Funds,
+  connectAccount, discoverWallets, isCall, onChain, readFunds, shortOf, switchTo, walletRefused, type Eip1193, type FoundWallet, type Funds,
 } from "../../lib/evmWallet.ts";
+import { ARC_CHAIN, chainByDomain, type SourceChain } from "../../lib/chains.ts";
 import {
   amountAtoms, approve, burn, canLock, drop, failedOnChain, finish, hashNotTaken, letGo, recordHash, report, showByHand, Stopped, takeCalls, walletIsAsking, type Kept,
 } from "../../lib/fromChain.ts";
 import { useAction, useNow } from "../../lib/hooks.ts";
-import { checkPersonalQuote, PERSONAL_MARGIN_SECONDS, SOURCE } from "../../lib/invoiceArrivals.ts";
+import { checkPersonalQuote, PERSONAL_MARGIN_SECONDS } from "../../lib/invoiceArrivals.ts";
 import { dateTime } from "../../lib/network.ts";
 import { useOnline } from "../../lib/online.ts";
 import { shortAddress } from "../../lib/payments.ts";
 import { Facts, Failure, Field, Notice, Pill, TxLink } from "../../ui/components.tsx";
-import { Orb } from "../../ui/Orb.tsx";
 import { WhoSees } from "../who-sees/WhoSees.tsx";
 import { ENDED, type Arrival, type FromChainState } from "./useFromChain.ts";
-import { REASONS, STOPPED } from "./words.ts";
+import { Amount, ChainList, fullName, inOrder, shortName, Steps, usuallyFirst, Waiting, type Stage } from "./parts.tsx";
+import { REASONS, STOPPED, stoppedWords } from "./words.ts";
 import "../../styles/business.css";
 import "../../styles/from-chain.css";
+
+/** What the sender pays beside the amount. */
+const gasWords = (chain: SourceChain): string => `${shortName(chain.domain)} gas, in ${chain.gas.symbol}`;
 
 /** Calls shown to be copied in this visit. After a reload they are not shown again: they may have been sent. */
 const shownByHand = new Set<string>();
 const TX = /^0x[0-9a-fA-F]{64}$/;
-/** Longer than this on its way is said to be late. */
-const LATE_MINUTES = 20;
+/** On its way this much longer than usual, and then some minutes, is said to be late. */
+const late = (since: number, minutes: number | null, now: number): boolean => now - since > ((minutes ?? 20) * 1.5 + 5) * 60_000;
 
 interface Connected {
   provider: Eip1193;
   name: string;
   from: string;
-  /** Null while not read. */
-  onArc: boolean | null;
+  /** Whether it is on the chain asked for. Null while not read. */
+  onIt: boolean | null;
   funds: Funds | null;
 }
 
 /** The wallet the member picked, and what it says now. It is read again whenever the wallet says it changed. */
-function useWallet() {
+function useWallet(chain: SourceChain) {
   const [wallets, setWallets] = useState<FoundWallet[]>([]);
   const [at, setAt] = useState<Connected | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -50,13 +54,13 @@ function useWallet() {
   useEffect(() => discoverWallets(setWallets), []);
 
   const look = useCallback(async (provider: Eip1193, name: string, from: string) => {
-    let chain: boolean | null = null, funds: Funds | null = null;
+    let onIt: boolean | null = null, funds: Funds | null = null;
     try {
-      chain = await onArc(provider);
-      if (chain) funds = await readFunds(provider, from);
+      onIt = await onChain(provider, chain);
+      if (onIt) funds = await readFunds(provider, from, chain);
     } catch { /* shown as not known */ }
-    setAt({ provider, name, from, onArc: chain, funds });
-  }, []);
+    setAt({ provider, name, from, onIt, funds });
+  }, [chain]);
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -69,16 +73,21 @@ function useWallet() {
   useEffect(() => {
     if (!at) return;
     const { provider, name } = at;
-    const chain = () => void look(provider, name, at.from);
+    const changedChain = () => void look(provider, name, at.from);
     const account = (value: unknown) => {
       const next = Array.isArray(value) && typeof value[0] === "string" ? value[0].toLowerCase() : null;
       if (next) void look(provider, name, next);
       else setAt(null);
     };
-    provider.on?.("chainChanged", chain);
+    provider.on?.("chainChanged", changedChain);
     provider.on?.("accountsChanged", account);
-    return () => { provider.removeListener?.("chainChanged", chain); provider.removeListener?.("accountsChanged", account); };
+    return () => { provider.removeListener?.("chainChanged", changedChain); provider.removeListener?.("accountsChanged", account); };
   }, [at?.provider, at?.from, look]);
+
+  // Another chain picked: what was read was read for the one before.
+  useEffect(() => {
+    if (at) void look(at.provider, at.name, at.from);
+  }, [chain]);
 
   return {
     wallets, at, said, busy,
@@ -87,7 +96,8 @@ function useWallet() {
       if (!from) throw new Error("NO_ACCOUNT");
       await look(wallet.provider, wallet.name, from);
     }),
-    switchChain: () => run(async () => { if (at) { await switchToArc(at.provider); await look(at.provider, at.name, at.from); } }),
+    chain,
+    switchChain: () => run(async () => { if (at) { await switchTo(at.provider, chain); await look(at.provider, at.name, at.from); } }),
     again: () => run(async () => { if (at) await look(at.provider, at.name, at.from); }),
   };
 }
@@ -103,25 +113,26 @@ function Step({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
-/** The money in its glass body. The glass turns only while the money is moving. */
-function Amount({ atoms, moving = false }: { atoms: string | null; moving?: boolean }) {
-  const said = atoms === null ? "Not known" : grouped(atoms);
-  return (
-    <div className="chain-orb">
-      <Orb look="silver" size={168} spin={moving} live={moving} />
-      <p style={{ "--digits": Math.max(5, said.length) } as CSSProperties}><strong>{said}</strong> <span>USDC</span></p>
-    </div>
-  );
-}
+/** A chain offered that this build pins, with the same coin. Anything else is turned away before anything is asked. */
+const known = (s: ArrivalSourceOffer): boolean => {
+  const chain = chainByDomain(s.sourceDomain);
+  return !!chain && chain.chainId === s.chainId && chain.usdc === s.sourceToken.toLowerCase();
+};
+const chainKept = (domain: number | undefined): SourceChain => chainByDomain(domain ?? ARC_CHAIN.domain) ?? ARC_CHAIN;
 
 /** `confirmed`: the address the member receives at is this same account. Nothing new is started until it is. */
-export function FromChain({ account, confirmed, state }: { account: string | null; confirmed: boolean; state: FromChainState }) {
-  const wallet = useWallet();
+export function FromChain({ account, confirmed, state, onClose }: { account: string | null; confirmed: boolean; state: FromChainState; onClose?: () => void }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const [going, setGoing] = useState<number | null>(null);
   const online = useOnline();
   const now = useNow(1000);
-  // Held here, so that what stopped a step is still said when the step's screen has given way to the next.
-  const step = useStep();
   const { current, sources } = state;
+  const offered = inOrder(sources.filter(known), (s) => s.sourceDomain);
+  const source = offered.find((s) => s.sourceDomain === going) ?? (offered.length === 1 ? offered[0]! : null);
+  // Held here, so that the wallet stays connected and what stopped a step is still said when one screen gives way to the next.
+  const chain = chainKept(current.kind === "kept" ? current.kept.domain : current.kind === "elsewhere" ? current.server.sourceDomain : source?.sourceDomain);
+  const wallet = useWallet(chain);
+  const step = useStep();
 
   if (!account) return <p>Your account could not be read, so nothing can be added to it from here just now.</p>;
   if (!canLock()) return <Notice tone="warn">{STOPPED.NO_LOCKS}</Notice>;
@@ -134,25 +145,33 @@ export function FromChain({ account, confirmed, state }: { account: string | nul
         <Pill onClick={state.reload}>Try again</Pill>
         <details className="chain-more">
           <summary>A note on this browser is damaged</summary>
-          <p>If your wallet shows no transfer to Circle on Arc testnet, you can clear it.</p>
+          <p>If your wallet shows no transfer to Circle, you can clear it.</p>
           <button type="button" onClick={() => void letGo(account, null, null).then(state.reload, () => {})}>Clear the note</button>
         </details>
       </Step>
     );
   }
   if (current.kind === "kept") {
-    return <>{offline}<Underway key={current.kept.id} account={account} kept={current.kept} server={current.server} state={state} wallet={wallet} step={step} online={online} now={now} /></>;
+    return <>{offline}<Underway key={current.kept.id} account={account} kept={current.kept} server={current.server} state={state} wallet={wallet} step={step} online={online} now={now} onClose={onClose} /></>;
   }
-  if (current.kind === "elsewhere") return <>{offline}<Elsewhere account={account} server={current.server} state={state} online={online} now={now} /></>;
+  if (current.kind === "elsewhere") return <>{offline}<Elsewhere account={account} server={current.server} state={state} wallet={wallet} online={online} now={now} onClose={onClose} /></>;
   if (state.loading) return <p className="muted" role="status">Reading…</p>;
-  const source = sources[0];
-  if (!source) return <><p>Adding from another chain is not available just now.</p><Failure error={state.failed} what="Your transfers" /></>;
-  // This page can check calls for one coin on one chain. Anything else is turned away before anything is asked.
-  if (source.chainId !== SOURCE.chainId || source.sourceDomain !== SOURCE.domain || source.sourceToken.toLowerCase() !== SOURCE.usdc) {
-    return <Notice tone="error"><strong>Do not send anything.</strong> The server offers a chain this page cannot check.</Notice>;
-  }
+  if (!sources.length) return <><p>Adding from another chain is not available just now.</p><Failure error={state.failed} what="Your transfers" /></>;
+  if (!offered.length) return <Notice tone="error"><strong>Do not send anything.</strong> The server offers a chain this page cannot check.</Notice>;
   if (!confirmed) return <p>Your account's address is not confirmed just now, so nothing new can be added to it from here.</p>;
-  return <>{offline}<Start account={account} source={source} wallet={wallet} step={step} online={online} now={now} state={state} /></>;
+
+  if (!source) {
+    const choice = offered.find((s) => s.sourceDomain === picked) ?? offered[0]!;
+    return (
+      <>{offline}<ChainList title="From which chain?" action="Continue" picked={choice.sourceDomain}
+        chains={offered.map((s) => ({ domain: s.sourceDomain, says: usuallyFirst(s.minutes * 60) }))}
+        onPick={setPicked} onGo={() => setGoing(choice.sourceDomain)} /></>
+    );
+  }
+  return (
+    <>{offline}<Start key={source.sourceDomain} account={account} source={source} wallet={wallet} step={step} online={online} now={now} state={state}
+      onOther={offered.length > 1 ? () => { step.clear(); setGoing(null); } : undefined} /></>
+  );
 }
 
 function Wallets({ wallet, disabled }: { wallet: Wallet; disabled: boolean }) {
@@ -173,7 +192,8 @@ function Connected({ wallet, atoms, disabled, ready }: { wallet: Wallet; atoms: 
   const at = wallet.at;
   if (!at) return null;
   const units = BigInt(atoms) / 10n;
-  const short = at.funds ? shortOf(at.funds, units) : null;
+  const chain = wallet.chain;
+  const short = at.funds ? shortOf(at.funds, units, chain) : null;
   return (
     <>
       <Facts items={[
@@ -181,30 +201,30 @@ function Connected({ wallet, atoms, disabled, ready }: { wallet: Wallet; atoms: 
         ["USDC there", at.funds ? grouped(String(at.funds.units * 10n)) : "Not known"],
       ]} />
       {wallet.said && <Notice tone="warn">{wallet.said}</Notice>}
-      {at.onArc === false ? (
+      {at.onIt === false ? (
         <>
-          <Notice tone="warn">{STOPPED.WRONG_CHAIN}</Notice>
-          <Pill kind="pri" disabled={disabled || wallet.busy} onClick={() => void wallet.switchChain()}>Switch to Arc testnet</Pill>
+          <Notice tone="warn">{stoppedWords("WRONG_CHAIN", chain)}</Notice>
+          <Pill kind="pri" disabled={disabled || wallet.busy} onClick={() => void wallet.switchChain()}>Switch to {fullName(chain.domain)}</Pill>
         </>
       ) : !at.funds ? (
         <>
           <p className="muted">Your wallet could not be read.</p>
-          <Pill disabled={wallet.busy} onClick={() => void wallet.again()}>Read it again</Pill>
+          <Pill disabled={wallet.busy} onClick={() => void wallet.again()}>Check again</Pill>
         </>
       ) : short ? (
         <>
-          <Notice tone="warn">{short === "usdc" ? STOPPED.SHORT_USDC : STOPPED.SHORT_GAS}</Notice>
-          <Pill disabled={wallet.busy} onClick={() => void wallet.again()}>Read it again</Pill>
+          <Notice tone="warn">{stoppedWords(short === "usdc" ? "SHORT_USDC" : "SHORT_GAS", chain)}</Notice>
+          <Pill disabled={wallet.busy} onClick={() => void wallet.again()}>Check again</Pill>
         </>
       ) : ready}
     </>
   );
 }
 
-function Stop({ stopped }: { stopped: Stopped }) {
+function Stop({ stopped, chain }: { stopped: Stopped; chain: SourceChain }) {
   return (
     <Notice tone={stopped.why === "DIFFERS" ? "error" : "warn"}>
-      {stopped.why === "DIFFERS" ? <><strong>Do not send anything.</strong> What the server prepared does not match.<ul>{stopped.problems.map((p) => <li key={p}>{p}</li>)}</ul></> : STOPPED[stopped.why]}
+      {stopped.why === "DIFFERS" ? <><strong>Do not send anything.</strong> What the server prepared does not match.<ul>{stopped.problems.map((p) => <li key={p}>{p}</li>)}</ul></> : stoppedWords(stopped.why, chain)}
     </Notice>
   );
 }
@@ -228,9 +248,10 @@ function useStep() {
 }
 
 /** How much, then connect a wallet. Nothing is asked of the server's chain side until the wallet is ready. */
-function Start({ account, source, wallet, step, online, now, state }: {
-  account: string; source: ArrivalSourceOffer; wallet: Wallet; step: Running; online: boolean; now: number; state: FromChainState;
+function Start({ account, source, wallet, step, online, now, state, onOther }: {
+  account: string; source: ArrivalSourceOffer; wallet: Wallet; step: Running; online: boolean; now: number; state: FromChainState; onOther: (() => void) | undefined;
 }) {
+  const chain = wallet.chain;
   const [text, setText] = useState("");
   const [quote, setQuote] = useState<{ made: ArrivalQuote; atoms: string; problems: string[] } | null>(null);
   const ask = useAction();
@@ -243,7 +264,8 @@ function Start({ account, source, wallet, step, online, now, state }: {
       const made = await api("quoteArrival", {
         body: { kind: "PERSONAL", sourceDomain: source.sourceDomain, sourceToken: source.sourceToken, amountAtoms: atoms, maxFeeAtoms: "0" }, key,
       });
-      setQuote({ made, atoms, problems: made.canBurn ? await checkPersonalQuote(made, { amountAtoms: atoms, account }, Date.now()) : [] });
+      const terms = { amountAtoms: atoms, account, sourceDomain: chain.domain };
+      setQuote({ made, atoms, problems: made.canBurn ? await checkPersonalQuote(made, terms, Date.now()) : [] });
     });
   };
 
@@ -252,7 +274,7 @@ function Start({ account, source, wallet, step, online, now, state }: {
       <Step title="How much?">
         <form className="send-form chain-form" onSubmit={submit} noValidate>
           <div className="amount-hero">
-            <Field label="USDC" hint={`From ${source.sourceName}`}>{(id) => (
+            <Field label="USDC" hint={`USDC on ${shortName(chain.domain)}`}>{(id) => (
               <input id={id} value={text} inputMode="decimal" autoComplete="off" placeholder="0" aria-invalid={text !== "" && !atoms}
                 onChange={(e) => { setText(e.target.value.replace(",", ".")); setQuote(null); step.clear(); }} />
             )}</Field>
@@ -260,9 +282,10 @@ function Start({ account, source, wallet, step, online, now, state }: {
           {text !== "" && !atoms && <p className="bad">Use a number above 0 with at most 6 decimals.</p>}
           {quote && <Notice tone="warn">{REASONS[quote.made.reason ?? ""] ?? "This amount cannot be added from there just now."}</Notice>}
           <Failure error={ask.error} what="Adding from another chain" />
-          {step.stopped && <Stop stopped={step.stopped} />}
+          {step.stopped && <Stop stopped={step.stopped} chain={chain} />}
           <Failure error={step.error} what="Adding from another chain" />
           <Pill kind="pri" type="submit" disabled={!atoms || ask.busy || !online}>{ask.busy ? "Checking…" : "Continue"}</Pill>
+          {onOther && <button type="button" className="link" onClick={onOther}>Change the chain</button>}
         </form>
       </Step>
     );
@@ -271,30 +294,30 @@ function Start({ account, source, wallet, step, online, now, state }: {
   if (quote.problems.length) {
     return (
       <Step title="Do not send anything">
-        <Stop stopped={new Stopped("DIFFERS", quote.problems)} />
+        <Stop stopped={new Stopped("DIFFERS", quote.problems)} chain={chain} />
         <button type="button" onClick={() => setQuote(null)}>Back</button>
       </Step>
     );
   }
 
-  const usual = `About ${source.minutes} min once sent`;
   const expired = quote.made.expiresAt! * 1000 <= now + PERSONAL_MARGIN_SECONDS * 1000;
   const facts = (
     <Facts items={[
-      ["To", <>your account <code>{shortAddress(account)}</code></>],
-      ["From", source.sourceName],
+      ["From", fullName(chain.domain)],
+      ["To", "Your account"],
       ["Fee to bridge", "None"],
-      ["Takes", usual],
+      ["You also pay", gasWords(chain)],
+      ["Takes", usuallyFirst(source.minutes * 60)],
     ]} />
   );
   const byHand = () => void step.run(["hand", quote.made.id], async (key) => {
-    const kept = await takeCalls(account, quote.made, quote.atoms, key);
+    const kept = await takeCalls(account, quote.made, quote.atoms, key, Date.now(), chain.domain);
     shownByHand.add(kept.id);
     await showByHand(account, kept.id);
   });
   const start = () => void step.run(["approve", quote.made.id], async (key) => {
     const { provider, from } = wallet.at!;
-    const kept = await takeCalls(account, quote.made, quote.atoms, key);
+    const kept = await takeCalls(account, quote.made, quote.atoms, key, Date.now(), chain.domain);
     await approve(provider, account, kept.id, from);
     state.reload();
   });
@@ -305,14 +328,14 @@ function Start({ account, source, wallet, step, online, now, state }: {
       <WhoSees about={{ kind: "cross", into: "you" }} />
       {expired ? <Notice tone="warn">Time ran out. Nothing was sent.</Notice> : <>
         <Wallets wallet={wallet} disabled={!online} />
-        <Connected wallet={wallet} atoms={quote.atoms} disabled={!online} ready={
-          <Pill kind="pri" disabled={step.busy || !online} onClick={start}>{step.busy ? "Confirm in your wallet…" : `Approve ${grouped(quote.atoms)} USDC`}</Pill>
-        } />
-        {step.stopped && <Stop stopped={step.stopped} />}
+        {step.stopped && <Stop stopped={step.stopped} chain={chain} />}
         <Failure error={step.error} what="Adding from another chain" />
+        <Connected wallet={wallet} atoms={quote.atoms} disabled={!online} ready={step.busy
+          ? <Waiting says="Confirm in your wallet." button="Waiting for your wallet" />
+          : <Pill kind="pri" disabled={!online} onClick={start}>Approve {grouped(quote.atoms)} USDC</Pill>} />
         <details className="chain-more">
           <summary>Use another wallet</summary>
-          <p>You copy two calls into your own wallet on Arc testnet and send each once. The calls are shown only once.</p>
+          <p>You copy two calls into your own wallet on {fullName(chain.domain)} and send each once. The calls are shown only once.</p>
           <button type="button" disabled={step.busy || !online} onClick={byHand}>Show the two calls</button>
         </details>
       </>}
@@ -322,9 +345,12 @@ function Start({ account, source, wallet, step, online, now, state }: {
 }
 
 /** A transfer this browser holds: approve, send, and everything after. */
-function Underway({ account, kept, server, state, wallet, step, online, now }: {
-  account: string; kept: Kept; server: Arrival | null; state: FromChainState; wallet: Wallet; step: Running; online: boolean; now: number;
+function Underway({ account, kept, server, state, wallet, step, online, now, onClose }: {
+  account: string; kept: Kept; server: Arrival | null; state: FromChainState; wallet: Wallet; step: Running; online: boolean; now: number; onClose: (() => void) | undefined;
 }) {
+  const chain = wallet.chain;
+  const into = kept.group?.name ?? null;
+  const minutes = state.sources.find((s) => s.sourceDomain === chain.domain)?.minutes ?? null;
   const expiresAt = kept.quote.expiresAt;
   const over = expiresAt !== null && now >= expiresAt * 1000;
   const tooLate = expiresAt !== null && now >= (expiresAt - PERSONAL_MARGIN_SECONDS) * 1000;
@@ -332,7 +358,7 @@ function Underway({ account, kept, server, state, wallet, step, online, now }: {
   const cancel = () => { step.clear(); void drop(account, kept.id).then(state.reload, () => {}); };
 
   // The wallet's own receipt saying it failed is the one thing that lets a sent burn be sent again.
-  const provider = wallet.at?.onArc ? wallet.at.provider : null;
+  const provider = wallet.at?.onIt ? wallet.at.provider : null;
   const [failedBurn, setFailedBurn] = useState(false);
   const looking = kept.phase === "sent" && (!server || ["AWAITING_SOURCE", "BRIDGING", "SOURCE_REJECTED"].includes(server.state));
   useEffect(() => {
@@ -341,11 +367,11 @@ function Underway({ account, kept, server, state, wallet, step, online, now }: {
   }, [looking, provider, account, kept.id, server]);
 
   if (server && ENDED.has(server.state) || server?.state === "RECOVERY_NEEDED") {
-    return <Ended server={server} atoms={kept.atoms} onDone={done} />;
+    return <Ended server={server} atoms={kept.atoms} into={into} chain={chain} onDone={done} onClose={onClose} />;
   }
   // While a hash is only named, not proven, another may be given: a wallet can speed a transaction up or replace it.
   if (server && (["AWAITING_ATTESTATION", "DESTINATION_PENDING"].includes(server.state) || (server.state === "BRIDGING" && kept.phase !== "sent"))) {
-    return <OnItsWay atoms={server.amountAtoms} since={kept.at} minutes={state.sources[0]?.minutes ?? null} now={now} hash={kept.burnHash ?? server.sources.at(-1)?.txHash ?? null} />;
+    return <OnItsWay atoms={server.amountAtoms} into={into} chain={chain} since={kept.at} minutes={minutes} now={now} hash={kept.burnHash ?? server.sources.at(-1)?.txHash ?? null} onCheck={state.reload} onClose={onClose} />;
   }
 
   if (kept.phase === "asking") {
@@ -369,27 +395,36 @@ function Underway({ account, kept, server, state, wallet, step, online, now }: {
       await report(kept.id, hash);
       state.reload();
     });
+    const asking = step.busy;
+    const stages: Stage[] = [
+      { label: "Passkey: join the vault", state: "done" },
+      { label: `Your wallet: send ${grouped(kept.atoms)}`, state: "now" },
+      { label: "On its way", state: "todo", note: minutes === null ? null : usuallyFirst(minutes * 60) },
+      { label: `Added to ${into}`, state: "todo" },
+    ];
     return (
-      <Step title={tooLate ? "Time ran out" : approved ? "Send" : "Approve"}>
-        <Amount atoms={kept.atoms} />
-        {failedBurn && <Notice tone="warn">It failed on Arc testnet. No money left your wallet.</Notice>}
+      <Step title={tooLate ? "Time ran out" : into ? `Into ${into}` : approved ? "Send" : "Approve"}>
+        {into ? <Steps stages={stages} /> : <Amount atoms={kept.atoms} />}
+        {!into && <Facts items={[["From", fullName(chain.domain)], ["To", "Your account"], ["Fee to bridge", "None"], ["You also pay", gasWords(chain)], ...(minutes === null ? [] : [["Takes", usuallyFirst(minutes * 60)] as const])]} />}
+        {failedBurn && <Notice tone="warn">It failed on {fullName(chain.domain)}. No money left your wallet.</Notice>}
         {tooLate ? <p>Nothing was sent. Start again.</p> : <>
           <p className="muted">{approved ? "Approved. No money has left your wallet yet." : "Approving lets Circle take exactly this amount. It moves no money."}</p>
           {kept.approved && at && at.from !== kept.from && <Notice tone="warn">{STOPPED.WRONG_ACCOUNT} Switch back to <code>{shortAddress(kept.from!)}</code>, or approve from this one.</Notice>}
           {!approved && <WhoSees about={{ kind: "cross", into: "you" }} />}
           <Wallets wallet={wallet} disabled={!online} />
-          <Connected wallet={wallet} atoms={kept.atoms} disabled={!online} ready={approved
-            ? <Pill kind="pri" disabled={step.busy || !online} onClick={send}>{step.busy ? "Confirm in your wallet…" : `Send ${grouped(kept.atoms)} USDC`}</Pill>
-            : <Pill kind="pri" disabled={step.busy || !online} onClick={act("approve", (p, from) => approve(p, account, kept.id, from))}>{step.busy ? "Approving…" : `Approve ${grouped(kept.atoms)} USDC`}</Pill>} />
+          {step.stopped && <Stop stopped={step.stopped} chain={chain} />}
+          <Failure error={step.error} what="Adding from another chain" />
+          <Connected wallet={wallet} atoms={kept.atoms} disabled={!online} ready={asking
+            ? <Waiting says="Confirm in your wallet. It may ask twice." button="Waiting for your wallet" />
+            : approved ? <Pill kind="pri" disabled={!online} onClick={send}>Send {grouped(kept.atoms)} USDC</Pill>
+              : <Pill kind="pri" disabled={!online} onClick={act("approve", (p, from) => approve(p, account, kept.id, from))}>Approve {grouped(kept.atoms)} USDC</Pill>} />
         </>}
-        {step.stopped && <Stop stopped={step.stopped} />}
-        <Failure error={step.error} what="Adding from another chain" />
         <button type="button" className="link" disabled={step.busy} onClick={cancel}>{tooLate ? "Start again" : "Cancel, nothing was sent"}</button>
       </Step>
     );
   }
 
-  const hashForm = <HashForm account={account} id={kept.id} calls={kept.calls} wallet={wallet} online={online} onTold={state.reload} />;
+  const hashForm = <HashForm account={account} id={kept.id} calls={kept.calls} chain={chain} wallet={wallet} online={online} onTold={state.reload} />;
   const release = <Release account={account} id={kept.id} expiresAt={expiresAt} over={over} onDone={state.reload} />;
 
   if (kept.phase === "manual") {
@@ -399,7 +434,7 @@ function Underway({ account, kept, server, state, wallet, step, online, now }: {
       <Step title={shown ? "Send from your wallet" : "We don't know if it was sent"}>
         <Amount atoms={kept.atoms} />
         {shown ? <>
-          <Notice tone="warn"><strong>Send each once, on Arc testnet (chain {calls.chainId}).</strong> First the approval, then the burn. Sending the burn twice sends the money twice.</Notice>
+          <Notice tone="warn"><strong>Send each once, on {fullName(chain.domain)} (chain {calls.chainId}).</strong> First the approval, then the burn. Sending the burn twice sends the money twice.</Notice>
           {([["1. Approval, to", calls.approve.to], ["1. Approval, data", calls.approve.data], ["2. Burn, to", calls.burn.to], ["2. Burn, data", calls.burn.data]] as const).map(([label, value]) => (
             <Field key={label} label={label}>{(id) => <textarea id={id} className="arrival-call" readOnly rows={value.length > 100 ? 4 : 2} value={value} onFocus={(e) => e.target.select()} />}</Field>
           ))}
@@ -424,7 +459,7 @@ function Underway({ account, kept, server, state, wallet, step, online, now }: {
     return (
       <Step title="We don't know if it was sent">
         <Amount atoms={kept.atoms} />
-        <p>If your wallet is still asking, answer it there. Otherwise open your wallet's activity on Arc testnet.</p>
+        <p>If your wallet is still asking, answer it there. Otherwise open your wallet's activity on {fullName(chain.domain)}.</p>
         <p>If you see the transaction, give its hash here. Do not send again.</p>
         <Wallets wallet={wallet} disabled={!online} />
         {hashForm}
@@ -446,7 +481,7 @@ function Underway({ account, kept, server, state, wallet, step, online, now }: {
     );
   }
   return (
-    <OnItsWay atoms={kept.atoms} since={kept.at} minutes={state.sources[0]?.minutes ?? null} now={now} hash={kept.burnHash}>
+    <OnItsWay atoms={kept.atoms} into={into} chain={chain} since={kept.at} minutes={minutes} now={now} hash={kept.burnHash} onCheck={state.reload} onClose={onClose}>
       <details className="chain-more">
         <summary>Sped up or replaced it?</summary>
         <div className="chain-step">
@@ -459,62 +494,115 @@ function Underway({ account, kept, server, state, wallet, step, online, now }: {
   );
 }
 
-function OnItsWay({ atoms, since, minutes, now, hash, children }: {
-  atoms: string; since: number; minutes: number | null; now: number; hash: string | null; children?: ReactNode;
+function OnItsWay({ atoms, into, chain, since, minutes, now, hash, onCheck, onClose, children }: {
+  atoms: string; into: string | null; chain: SourceChain; since: number; minutes: number | null; now: number; hash: string | null;
+  onCheck: () => void; onClose: (() => void) | undefined; children?: ReactNode;
 }) {
-  const late = now - since > LATE_MINUTES * 60_000;
+  const over = late(since, minutes, now);
+  const note = over ? "Taking longer than usual" : minutes === null ? null : usuallyFirst(minutes * 60);
+  const wait: Stage["state"] = over ? "late" : "now";
+  const stages: Stage[] = into ? [
+    { label: "Passkey: join the vault", state: "done" },
+    { label: `Your wallet: send ${grouped(atoms)}`, state: "done" },
+    { label: "On its way", state: wait, note },
+    { label: `Added to ${into}`, state: "todo" },
+  ] : [
+    { label: "Approved in your wallet", state: "done" },
+    { label: `Sent from ${shortName(chain.domain)}`, state: "done" },
+    { label: "Circle confirms", state: wait, note },
+    { label: "In your account", state: "todo" },
+  ];
   return (
-    <Step title={late ? "Taking longer than usual" : "On its way"}>
-      <Amount atoms={atoms} moving />
-      <p className="muted">{late ? "It is still being followed. Nothing to do, and do not send again." : minutes === null ? "You can close this." : `Usually about ${minutes} min. You can close this.`}</p>
+    <Step title={over ? "Taking longer" : into ? `Into ${into}` : `${grouped(atoms)} USDC on its way`}>
+      <Steps stages={stages} />
+      {over ? <>
+        <Notice tone="warn">The money isn't lost. Don't send it again.</Notice>
+        <Pill onClick={onCheck}>Check again</Pill>
+      </> : <>
+        <p className="chain-note">You can close this.</p>
+        {onClose && <Pill onClick={onClose}>Done</Pill>}
+      </>}
       {hash && <p className="muted small">Sent: <code className="address">{hash}</code></p>}
       {children}
     </Step>
   );
 }
 
-function Ended({ server, atoms, onDone }: { server: Arrival; atoms: string; onDone: () => void }) {
+function Ended({ server, atoms, into, chain, onDone, onClose }: {
+  server: Arrival; atoms: string; into: string | null; chain: SourceChain; onDone: () => void; onClose: (() => void) | undefined;
+}) {
+  const group = into !== null || server.kind === "GROUP";
+  const name = into ?? "the group";
+  const sent = (amount: string): Stage[] => group
+    ? [{ label: "Passkey: join the vault", state: "done" }, { label: `Your wallet: send ${grouped(amount)}`, state: "done" }]
+    : [{ label: "Approved in your wallet", state: "done" }, { label: `Sent from ${shortName(chain.domain)}`, state: "done" }];
+  const receipt = server.creditTxHash && <p><TxLink hash={server.creditTxHash} label="Receipt on the ledger" /></p>;
   if (server.state === "CREDITED" || server.state === "PAID_WITHOUT_CREDIT") {
+    const amount = server.creditedAtoms;
     return (
-      <Step title="Arrived">
-        <Amount atoms={server.creditedAtoms} />
+      <Step title={group ? `Added to ${name}` : amount === null ? "Arrived" : `${grouped(amount)} USDC arrived`}>
+        <Steps stages={[...sent(atoms), ...(group
+          ? [{ label: "On its way", state: "done" }, { label: `Added to ${name}`, state: "done" }] as Stage[]
+          : [{ label: "Circle confirms", state: "done" }, { label: "In your account", state: "done" }] as Stage[])]} />
         {server.state === "PAID_WITHOUT_CREDIT" && <p>It reached your account, but could not be matched to this transfer.</p>}
-        {server.creditTxHash && <p><TxLink hash={server.creditTxHash} label="Receipt on the ledger" /></p>}
+        {receipt}
         <Pill kind="pri" onClick={onDone}>Done</Pill>
       </Step>
     );
   }
   const back = server.state === "RECOVERED";
+  const returned = back ? server.recoveries.reduce((sum, r) => sum + BigInt(r.atoms), 0n).toString() : atoms;
+  const links = server.recoveries.map((r) => <p key={r.txHash}><TxLink hash={r.txHash} label="Receipt on the ledger" /></p>);
+  if (group) {
+    return (
+      <Step title={`Into ${name}`}>
+        <Steps stages={[...sent(atoms), { label: "Arrived", state: "done" }, back
+          ? { label: "It couldn't join", state: "stopped", note: `${grouped(returned)} USDC is in your own account` }
+          : { label: "It couldn't join", state: "late", note: "Coming back to your own account" }]} />
+        {!back && <p className="chain-note">{server.outlook ?? "It goes back to your own account. Do not send it again."}</p>}
+        {links}
+        {back ? <>
+          <Pill kind="pri" onClick={onDone}>Add it again</Pill>
+          <Pill onClick={() => { onDone(); onClose?.(); }}>Keep it in my account</Pill>
+        </> : <Pill onClick={onDone}>Put this away</Pill>}
+      </Step>
+    );
+  }
   return (
     <Step title={back ? "Came back" : "Coming back"}>
-      <Amount atoms={back ? server.recoveries.reduce((sum, r) => sum + BigInt(r.atoms), 0n).toString() : atoms} moving={!back} />
+      <Amount atoms={returned} moving={!back} />
       <p>{server.outlook ?? (back ? "The money went back to your account." : "It could not be delivered as planned. It goes back to your account.")}</p>
-      {server.recoveries.map((r) => <p key={r.txHash}><TxLink hash={r.txHash} label="Receipt on the ledger" /></p>)}
+      {links}
       <Pill kind={back ? "pri" : "sur"} onClick={onDone}>{back ? "Done" : "Put this away"}</Pill>
     </Step>
   );
 }
 
-function Elsewhere({ account, server, state, online, now }: { account: string; server: Arrival; state: FromChainState; online: boolean; now: number }) {
-  const wallet = useWallet();
+function Elsewhere({ account, server, state, wallet, online, now, onClose }: {
+  account: string; server: Arrival; state: FromChainState; wallet: Wallet; online: boolean; now: number; onClose: (() => void) | undefined;
+}) {
+  const chain = wallet.chain;
   const over = server.expiresAt !== null && now >= server.expiresAt * 1000;
-  if (server.state === "RECOVERY_NEEDED") return <Ended server={server} atoms={server.amountAtoms} onDone={() => void finish(account, server.id).then(state.reload, () => {})} />;
+  if (server.state === "RECOVERY_NEEDED") {
+    return <Ended server={server} atoms={server.amountAtoms} into={null} chain={chain} onClose={onClose} onDone={() => void finish(account, server.id).then(state.reload, () => {})} />;
+  }
   if (["BRIDGING", "AWAITING_ATTESTATION", "DESTINATION_PENDING"].includes(server.state)) {
-    return <OnItsWay atoms={server.amountAtoms} since={Date.parse(server.createdAt)} minutes={state.sources[0]?.minutes ?? null} now={now} hash={server.sources.at(-1)?.txHash ?? null} />;
+    const minutes = state.sources.find((s) => s.sourceDomain === chain.domain)?.minutes ?? null;
+    return <OnItsWay atoms={server.amountAtoms} into={server.kind === "GROUP" ? "the group" : null} chain={chain} since={Date.parse(server.createdAt)} minutes={minutes} now={now} hash={server.sources.at(-1)?.txHash ?? null} onCheck={state.reload} onClose={onClose} />;
   }
   return (
     <Step title={server.state === "SOURCE_REJECTED" ? "That transaction was not accepted" : "We don't know if it was sent"}>
       <Amount atoms={server.amountAtoms} />
-      <p>A transfer was started on another device or tab. Finish it there, or give the burn's hash here. Do not send it again.</p>
-      <HashForm account={account} id={server.id} calls={null} wallet={wallet} online={online} onTold={state.reload} />
+      <p>A transfer from {fullName(chain.domain)} was started on another device or tab. Finish it there, or give the burn's hash here. Do not send it again.</p>
+      <HashForm account={account} id={server.id} calls={null} chain={chain} wallet={wallet} online={online} onTold={state.reload} />
       <Release account={account} id={server.id} expiresAt={server.expiresAt} over={over} onDone={state.reload} />
     </Step>
   );
 }
 
 /** The burn's hash, typed. Where a wallet is connected it must be this very call before it is passed on. */
-function HashForm({ account, id, calls, wallet, online, onTold }: {
-  account: string; id: string; calls: Kept["calls"]; wallet: Wallet; online: boolean; onTold: () => void;
+function HashForm({ account, id, calls, chain, wallet, online, onTold }: {
+  account: string; id: string; calls: Kept["calls"]; chain: SourceChain; wallet: Wallet; online: boolean; onTold: () => void;
 }) {
   const [text, setText] = useState("");
   const [no, setNo] = useState<string | null>(null);
@@ -526,8 +614,8 @@ function HashForm({ account, id, calls, wallet, online, onTold }: {
     setNo(null);
     void action.run(["hash", id, hash], async () => {
       if (calls && wallet.at) {
-        if (!wallet.at.onArc) {
-          setNo("Switch your wallet to Arc testnet, so that it can check the hash.");
+        if (!wallet.at.onIt) {
+          setNo(`Switch your wallet to ${fullName(chain.domain)}, so that it can check the hash.`);
           return;
         }
         const is = await isCall(wallet.at.provider, hash, calls.burn).catch(() => "unknown" as const);
@@ -551,7 +639,7 @@ function HashForm({ account, id, calls, wallet, online, onTold }: {
   };
   return (
     <form className="send-form chain-hash" onSubmit={submit} noValidate>
-      {calls && wallet.at?.onArc === false && <button type="button" disabled={wallet.busy || !online} onClick={() => void wallet.switchChain()}>Switch to Arc testnet</button>}
+      {calls && wallet.at?.onIt === false && <button type="button" disabled={wallet.busy || !online} onClick={() => void wallet.switchChain()}>Switch to {fullName(chain.domain)}</button>}
       <Field label="Burn transaction hash" hint={calls && !wallet.at ? "Copy it whole. Connect your wallet and it is checked first." : "Starts with 0x. Copy it whole."}>{(input) => <input id={input} value={text} autoComplete="off" spellCheck={false} onChange={(e) => setText(e.target.value)} />}</Field>
       {no && <Notice tone="warn">{no}</Notice>}
       {hashNotTaken(action.error) ? <Notice tone="warn">That hash was not taken. It may belong to another transfer, or too many are being looked for. Try again later.</Notice> : <Failure error={action.error} what="The hash" />}

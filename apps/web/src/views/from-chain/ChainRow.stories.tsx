@@ -27,3 +27,4 @@ export const AmountNotRead: Story = { args: { arrival: { ...arrival, creditedAto
 export const OnItsWay: Story = { args: { arrival: { ...arrival, state: "AWAITING_ATTESTATION", creditTxHash: null, creditedAtoms: null }, open: true } };
 export const ComingBack: Story = { args: { arrival: { ...arrival, state: "RECOVERY_NEEDED", creditTxHash: null, creditedAtoms: null } } };
 export const CameBack: Story = { args: { arrival: { ...arrival, state: "RECOVERED", creditTxHash: null, creditedAtoms: null, recoveries: [{ txHash: "4".repeat(64), atoms: "250000000" }] }, open: true } };
+export const AddedToAGroup: Story = { args: { arrival: { ...arrival, kind: "GROUP" }, open: true } };

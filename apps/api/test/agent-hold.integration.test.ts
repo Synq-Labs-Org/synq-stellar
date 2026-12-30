@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAssetAgent, type AssetPlanner } from "../../../packages/asset-agent/src/index.ts";
 import { createPool } from "../../../packages/ledger/src/index.ts";
 import { temporaryDatabase } from "../../../packages/ledger/test/db.ts";
-import { AssetChain, UNIT } from "../../../tests/adversarial/asset-agent/fake-chain.ts";
+import { AssetChain, passes, UNIT } from "../../../tests/adversarial/asset-agent/fake-chain.ts";
 import { operate } from "../src/agent-hold/operator.ts";
 import { lift, outstanding } from "../src/agent-hold/review.ts";
 
@@ -21,6 +21,7 @@ async function world() {
   const group = await chain.register(db.pool);
   const planner = (amount: bigint): AssetPlanner => ({ label: "fixed", propose: async () => ({ action: "SUPPLY", asset: "USDC", pool: chain.pools[0]!, amount: String(amount) }) });
   const lend = (amount = 10n * UNIT) => createAssetAgent({
+    review: passes,
     pool: db.pool, client: chain.client(), enabled: true, agent: chain.agent, source: chain.source, maxFeeStroops: 10_000_000n,
     planner: planner(amount), retryAfterSeconds: 0, poll: { attempts: 2, intervalMs: 1 },
   }).tick(group);

@@ -16,7 +16,7 @@ import { TESTNET_NETWORK_ID, TESTNET_PASSPHRASE } from "../network.ts";
 import { decodeEntry } from "../signing.ts";
 import type { Core } from "./core.ts";
 import { codeOf, fail } from "./errors.ts";
-import { fund, hexOf, oneTimeAddress, openAddress, returnHome, seedOf, SIGNATURE_LEDGERS } from "./one-time.ts";
+import { fund, hexOf, oneTimeAddress, openAddress, returnHome, seedOf, signatureLedgers } from "./one-time.ts";
 import type { ActionRecord, LeaveChoice, LeaveOptions } from "./types.ts";
 
 /** How far past what was asked a queued withdrawal's deadline may read. */
@@ -71,7 +71,7 @@ async function signCall(core: Core, record: ActionRecord, call: PrivateCall, act
   const entry = decodeEntry(call.entry);
   if (entry.address !== address || actionProblems(action, core.now()).length || callProblems(entry.root, action.fn, expectedCall(action, contracts, address)).length) return fail("SIGN_REFUSED");
   // The server's entry comes unsigned and without an end; how long the signature lasts is chosen here.
-  const until = await core.deps.chain.ledger() + SIGNATURE_LEDGERS;
+  const until = await core.deps.chain.ledger() + await signatureLedgers(core.deps.chain);
   const signed = await authorizeEntry(xdr.SorobanAuthorizationEntry.fromXdr(call.entry, "base64"), Keypair.fromRawEd25519Seed(seedOf(core, record)), until, TESTNET_PASSPHRASE);
   return signed.toXdr("base64");
 }
@@ -413,7 +413,7 @@ export async function prepareMemberCall(core: Core, record: ActionRecord, ask: M
 /** Checked again at the moment of signing, then kept before anything is sent. */
 export async function signMemberCall(core: Core, record: ActionRecord, ask: MemberAsk, prepared: PrivateCall): Promise<void> {
   await checkMemberCall(core, record, ask, prepared);
-  const until = await core.deps.chain.ledger() + SIGNATURE_LEDGERS;
+  const until = await core.deps.chain.ledger() + await signatureLedgers(core.deps.chain);
   const signed = await authorizeEntry(xdr.SorobanAuthorizationEntry.fromXdr(prepared.entry, "base64"), Keypair.fromRawEd25519Seed(seedOf(core, record)), until, TESTNET_PASSPHRASE);
   await core.record(record, { step: "SENDING", send: { what: "member", body: { operationId: prepared.operationId, entry: signed.toXdr("base64") } } });
 }

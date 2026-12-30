@@ -15,10 +15,11 @@ const PREFIX = "sync.rules-typed:";
 const PROPOSALS = ["Propose new rules", "Propose the first rules"];
 
 const coinDraft = z.strictObject({ maxAction: z.string(), period: z.string(), budget: z.string(), keep: z.string(), expenseOp: z.string(), expensePeriod: z.string() });
-const coin = z.enum(["USDC", "XLM"]);
+const coin = z.enum(["USDC", "XLM", "EURC"]);
 const text = z.string();
 const draftSchema: z.ZodType<Draft> = z.strictObject({
-  coins: z.strictObject({ USDC: coinDraft, XLM: coinDraft }),
+  // A form kept from before there was a euro holds nothing for it.
+  coins: z.strictObject({ USDC: coinDraft, XLM: coinDraft, EURC: coinDraft.default({ maxAction: "0", period: "0", budget: "0", keep: "0", expenseOp: "0", expensePeriod: "0" }) }),
   pools: z.array(z.strictObject({ pool: text, coin, most: text })),
   payee: text, days: text, agentDays: text, terms: text,
   price: z.strictObject({
@@ -32,7 +33,7 @@ const typedSchema = z.strictObject({
   at: z.string(),
   draft: draftSchema,
   /** What an options card said about it, so that its warning is not lost with the page. */
-  option: z.strictObject({ coin, name: text, worst: text, morePower: z.boolean(), hash: text.nullable() }).optional(),
+  option: z.strictObject({ coin: z.enum(["USDC", "XLM"]), name: text, worst: text, morePower: z.boolean(), hash: text.nullable() }).optional(),
 });
 export interface Typed { rules: string; at: string; draft: Draft; option?: OptionMeta | undefined }
 

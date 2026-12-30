@@ -8,7 +8,7 @@ import { api, ApiFailure } from "../lib/api.ts";
 import { useAction, useResource } from "../lib/hooks.ts";
 import { dateTime, TESTNET_PASSPHRASE } from "../lib/network.ts";
 import { useOnline } from "../lib/online.ts";
-import { money, shortAddress, type AssetCode } from "../lib/payments.ts";
+import { money, shortAddress, type HeldAsset } from "../lib/payments.ts";
 import { plain } from "../lib/plain.ts";
 import { startPayment } from "../lib/startPayment.ts";
 import type { PeopleLive } from "../lib/usePeople.ts";
@@ -114,7 +114,7 @@ function PayFrom({ people, linked }: { people: PeopleLive; linked: LinkedWalletD
   const [contact, setContact] = useState("");
   const [address, setAddress] = useState("");
   const [groupId, setGroupId] = useState("");
-  const [asset, setAsset] = useState<AssetCode>("USDC");
+  const [asset, setAsset] = useState<HeldAsset>("USDC");
   const [amount, setAmount] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const action = useAction();
@@ -126,7 +126,9 @@ function PayFrom({ people, linked }: { people: PeopleLive; linked: LinkedWalletD
   const [sending, setSending] = useState(openSend);
   const [create, setCreate] = useState(false);
   const deposit = into === "deposit";
-  const token: AssetCode = deposit ? "USDC" : asset;
+  // EURC is offered only for a wallet that holds it, and only as the wallet's own send: group deposits here are USDC.
+  const euros = spendable.data?.eurcAtoms ?? null;
+  const token: HeldAsset = deposit ? "USDC" : asset === "EURC" && euros === null ? "USDC" : asset;
 
   /** The address is on no account yet: paying it opens one, which is the member's to choose. */
   const missing = action.error instanceof ApiFailure && action.error.code === "DESTINATION_MISSING" && action.error.field !== "USDC" || create;
@@ -170,8 +172,9 @@ function PayFrom({ people, linked }: { people: PeopleLive; linked: LinkedWalletD
       });
       return;
     }
-    // A wallet pays the fee in the token it sends.
-    const common = { source: { type: "WALLET" as const, walletId: wallet.id }, amountAtoms: value.atoms, feeMode: token, maxFeeAtoms: (amountOf(FEE_LIMIT[token]) as { atoms: string }).atoms };
+    // A wallet pays the fee in the token it sends. Only a group deposit gets here, and those are never in EURC.
+    if (token === "EURC") return;
+    const common = { source: { type: "WALLET" as const, walletId: wallet.id }, amountAtoms: value.atoms, feeMode: token, maxFeeAtoms: (amountOf(FEE_LIMIT[token as "USDC" | "XLM"]) as { atoms: string }).atoms };
     await action.run([wallet.id, chosen, token, value.atoms], (key) => startPayment(
       { kind: "GROUP_DEPOSIT", ...common, groupId: chosen.groupId, asset: "USDC" },
       { kind: "GROUP_DEPOSIT", wallet: wallet.address, asset: token, atoms: value.atoms, feeMode: token, maxFeeAtoms: common.maxFeeAtoms, ...chosen },
@@ -194,6 +197,7 @@ function PayFrom({ people, linked }: { people: PeopleLive; linked: LinkedWalletD
           <p className="muted">
             Can send now: {money({ asset: "XLM", atoms: spendable.data.xlmAtoms })}
             {spendable.data.usdcAtoms === null ? " (this wallet holds no USDC)" : ` and ${money({ asset: "USDC", atoms: spendable.data.usdcAtoms })}`}.
+            {euros !== null && ` It can also send ${money({ asset: "EURC", atoms: euros })}.`}{" "}
             The network keeps {money({ asset: "XLM", atoms: spendable.data.reserveStroops })} in reserve, and a fee comes out of what is left.
           </p>
         )}
@@ -227,8 +231,8 @@ function PayFrom({ people, linked }: { people: PeopleLive; linked: LinkedWalletD
             <p className="muted">The shares are credited to you. You cannot pay into another member's deposit from here; paying them directly makes the money theirs, and it cannot be taken back.</p>
           </>
         )}
-        {deposit ? <p className="muted">Group deposits are in USDC.</p> : <AssetChoice legend="Asset" name="from-asset" value={asset} onChange={setAsset} />}
-        <div className="amount-hero"><AmountField label="Amount" hint={deposit ? `In ${token}. The fee is in ${token} too, at most ${FEE_LIMIT[token]}.` : `In ${token}. Your wallet also pays the network's fee in XLM.`} value={amount} onChange={(v) => { setAmount(v); setProblem(null); }} /></div>
+        {deposit ? <p className="muted">Group deposits are in USDC.</p> : <AssetChoice<HeldAsset> legend="Asset" name="from-asset" value={token} onChange={setAsset} codes={euros === null ? ["XLM", "USDC"] : ["XLM", "USDC", "EURC"]} />}
+        <div className="amount-hero"><AmountField label="Amount" hint={deposit ? `In ${token}. The fee is in ${token} too, at most ${FEE_LIMIT[token as "USDC" | "XLM"]}.` : `In ${token}. Your wallet also pays the network's fee in XLM.`} value={amount} onChange={(v) => { setAmount(v); setProblem(null); }} /></div>
         {problem && <p className="bad" role="alert">{problem}</p>}
         <Failure error={action.error} what="The payment" />
         {missing && (

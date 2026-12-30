@@ -11,6 +11,8 @@ export interface Pins { router: string; factory: string; feeRecipient: string }
 export const TOKENS = {
   XLM: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   USDC: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  /** The reviewed euro coin; a test holds it to the server's list. */
+  EURC: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ",
 } as const;
 
 /** sha256 of the reviewed older group contracts; must match GROUP_WASM_PINS in packages/ledger/src/groups.ts. */
@@ -41,3 +43,4 @@ export function setPaymentPins(next: Pins | null): void {
 }
 /** The classic asset behind the USDC token contract above: who issues it on testnet. */
 export const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+export const EURC_ISSUER = "GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO";

@@ -7,9 +7,10 @@
  */
 import { createHash } from "node:crypto";
 import { scValToNative, type xdr } from "@stellar/stellar-sdk";
-import { instanceOf, readEntries, valueOf, type Observed, type ReadPort } from "./entries.ts";
-import { addr, balance, bytes32, code, instance, persistent, u32, u64, variant, type Target } from "./keys.ts";
+import { codeTargets, instanceOf, readEntries, valueOf, type Observed, type ReadPort } from "./entries.ts";
+import { addr, balance, bytes32, instance, persistent, u32, u64, variant, type Target } from "./keys.ts";
 import { scanVault, type Hints, type Problem } from "./scan.ts";
+import { DEFAULT_EURC_SAC } from "./upkeep-config.ts";
 
 /** Needed by an exit, or holds a member's money. */
 export const EXIT = 1;
@@ -85,10 +86,8 @@ function reader(server: ReadPort) {
 
 /** Code entries of every instance read, then the verdict on what is missing or unreadable. */
 async function finish(r: ReturnType<typeof reader>, problems: Problem[]): Promise<MoneyEntries> {
-  await r.read([...r.seen.values()].flatMap((e) => {
-    const info = e.role === "instance" ? instanceOf(e) : null;
-    return info?.wasmHash ? [code(info.wasmHash, e.label.replace(/ instance$/, ""), { required: true, priority: e.priority ?? EXIT })] : [];
-  }));
+  await r.read(await codeTargets([...r.seen.values()].filter((e) => e.role === "instance"), r.read, (t) => r.seen.get(t.id),
+    (e) => ({ required: true, priority: e.priority ?? EXIT })));
   const entries = [...r.seen.values()];
   for (const e of entries) {
     if (e.state === "absent" && e.required) problems.push({ code: "MISSING", detail: e.label });
@@ -107,6 +106,8 @@ export async function assetVaultEntries(server: ReadPort, vault: string, hints: 
     { mandate: string; authority: string; usdc: string; xlm: string } | undefined;
   if (!cfg) return { latestLedger: r.latest(), entries: [], problems: [{ code: "MISSING", detail: "vault instance and its wiring" }] };
   const { mandate, authority, usdc, xlm } = cfg;
+  // A euro group's vault was built with EURC in the slot its wiring calls `usdc`.
+  const coin = usdc === DEFAULT_EURC_SAC ? "EURC" : "USDC";
   const exit = { priority: EXIT };
   const manage = { priority: MANAGE };
   const held = (name: string) => persistent(vault, variant(name), `vault ${name}`, "accounting", exit);
@@ -116,8 +117,8 @@ export async function assetVaultEntries(server: ReadPort, vault: string, hints: 
   const pools = held("Pools");
   await r.read([
     instance(mandate, "mandate", { required: true, ...exit }), instance(authority, "authority", { required: true, ...manage }),
-    instance(usdc, "USDC", { required: true, shared: true, ...exit }), instance(xlm, "XLM", { required: true, shared: true, ...exit }),
-    balance(usdc, vault, "vault USDC balance", exit), balance(xlm, vault, "vault XLM balance", exit),
+    instance(usdc, coin, { required: true, shared: true, ...exit }), instance(xlm, "XLM", { required: true, shared: true, ...exit }),
+    balance(usdc, vault, `vault ${coin} balance`, exit), balance(xlm, vault, "vault XLM balance", exit),
     held("Book"), pools, holders, held("Priced"),
     ...[USDC, XLM].map((a) => persistent(vault, variant("ExpenseWindow", u32(a)), `vault expense window ${a}`, "accounting", manage)),
     active, terms("Proposal"), terms("ProposalSeq"), terms("LastVersion"),

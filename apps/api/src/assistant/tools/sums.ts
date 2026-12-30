@@ -6,13 +6,13 @@ import {
   assetIdSchema, coinOf, COIN_DECIMALS, locate, type ToolInput,
 } from "@sync-stellar/assistant/shapes";
 import { formatAtoms, I128_MAX, parseDecimal } from "@sync-stellar/domain";
-import { amount, days, done, money, refuse, Stop, words, type Coin, type Ctx } from "./kit.ts";
+import { amount, days, done, money, refuse, Stop, words, type FactCoin, type Ctx } from "./kit.ts";
 
 type Sum = ToolInput<"work_out">["sum"];
 type Operand = Extract<Sum, { do: "SPLIT" }>["total"];
 
 /** A number in units of 1e-7, and its coin where a figure has one. */
-interface Figure { readonly atoms: bigint; readonly coin: Coin | null }
+interface Figure { readonly atoms: bigint; readonly coin: FactCoin | null }
 
 const out = (): never => { throw new Stop("OUT_OF_RANGE"); };
 
@@ -61,7 +61,7 @@ function hundredths(ctx: Ctx, operand: Operand): bigint {
   return /^[0-9]{1,4}(\.[0-9]{1,2})?$/.test(text) ? parseDecimal(text, 2) : out();
 }
 
-const shown = (atoms: bigint, coin: Coin | null): string => (coin === null ? formatAtoms(atoms, COIN_DECIMALS) : amount(atoms, coin));
+const shown = (atoms: bigint, coin: FactCoin | null): string => (coin === null ? formatAtoms(atoms, COIN_DECIMALS) : amount(atoms, coin));
 const MOST_WAYS = 1_000n;
 const ABOUT = { source: "CALCULATION" } as const;
 

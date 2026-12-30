@@ -7,18 +7,22 @@
 import { createHash } from "node:crypto";
 import { Address, StrKey, xdr } from "@stellar/stellar-sdk";
 import { I128_MAX, Refusal } from "@sync-stellar/domain";
+import { REVIEWED_COINS } from "@sync-stellar/schemas/coins";
 import { compareAddresses } from "./address.ts";
 import {
   U32_MAX, U64_MAX, decodeAddress, decodeBool, decodeBytes32, decodeI128, decodeStruct, decodeU32, decodeU64,
   decodeVec, parseExactScVal, sortedKeys, type ScValNode,
 } from "./xdr-decode.ts";
 
-export type AssetMode = "USDC_ONLY" | "XLM_ONLY" | "MIXED";
+/** EURC_ONLY is the contract's one-coin mode (code 0, the same as USDC_ONLY) with the reviewed EURC contract in the `usdc` field. */
+export type AssetMode = "USDC_ONLY" | "XLM_ONLY" | "MIXED" | "EURC_ONLY";
 export type AssetIndex = 0 | 1;
 export const ASSET_USDC: AssetIndex = 0;
 export const ASSET_XLM: AssetIndex = 1;
-export const ASSET_MODE_CODE = { USDC_ONLY: 0, XLM_ONLY: 1, MIXED: 2 } as const;
+export const ASSET_MODE_CODE = { USDC_ONLY: 0, XLM_ONLY: 1, MIXED: 2, EURC_ONLY: 0 } as const;
 export const MODE_OF_CODE: Readonly<Record<number, AssetMode>> = { 0: "USDC_ONLY", 1: "XLM_ONLY", 2: "MIXED" };
+/** The one coin that turns contract mode 0 into a euro group. */
+const EURC_CONTRACT = REVIEWED_COINS.EURC.contract;
 
 export const MAX_ASSET_MEMBERS = 16;
 export const MAX_POOLS_PER_ASSET = 2;
@@ -267,7 +271,7 @@ function checkPriceTerms(value: unknown, field: string): AssetPriceTerms {
 }
 
 export function allowsAsset(mode: AssetMode, asset: AssetIndex): boolean {
-  return mode === "MIXED" || (mode === "USDC_ONLY" ? asset === ASSET_USDC : asset === ASSET_XLM);
+  return mode === "MIXED" || (mode === "XLM_ONLY" ? asset === ASSET_XLM : asset === ASSET_USDC);
 }
 
 /**
@@ -286,10 +290,12 @@ export function validateAssetParams(input: AssetMandateParams, context: AssetVal
   const vault = checkContract(p.vault, "vault");
   const authority = checkContract(p.authority, "authority");
   const mode = p.mode;
-  if (mode !== "USDC_ONLY" && mode !== "XLM_ONLY" && mode !== "MIXED") throw invalid("mode");
+  if (mode !== "USDC_ONLY" && mode !== "XLM_ONLY" && mode !== "MIXED" && mode !== "EURC_ONLY") throw invalid("mode");
   const usdc = checkContract(p.usdc, "usdc");
   const xlm = checkContract(p.xlm, "xlm");
   if (usdc === xlm) throw invalid("xlm", "usdc and xlm must differ");
+  // The euro is in the first slot of a euro group and nowhere else: a two-coin vault's price would treat it as a dollar.
+  if ((usdc === EURC_CONTRACT) !== (mode === "EURC_ONLY") || xlm === EURC_CONTRACT) throw invalid("usdc", "the euro coin belongs to a euro group only");
 
   if (!Array.isArray(p.members)) throw invalid("members");
   const members = p.members.map((m, i) => checkAddress(m, `members[${i}]`));
@@ -600,7 +606,8 @@ export function decodeAssetParams(xdrHex: string): DecodedAssetParams {
   const schema = decodeU32(req(top, "schema", "params"), code, "schema");
   if (schema !== 1) throw new Refusal(code, { field: "schema" });
   const modeCode = decodeU32(req(top, "mode", "params"), code, "mode");
-  const mode = MODE_OF_CODE[modeCode];
+  const first = decodeAddress(req(top, "usdc", "params"), code, "usdc");
+  const mode: AssetMode | undefined = modeCode === 0 && first === EURC_CONTRACT ? "EURC_ONLY" : MODE_OF_CODE[modeCode];
   if (mode === undefined) throw new Refusal(code, { field: "mode" });
   const members = decodeVec(req(top, "members", "params"), code, "members").map((item, i) => decodeAddress(item, code, `members[${i}]`));
   const assetsNodes = decodeVec(req(top, "assets", "params"), code, "assets");
@@ -621,7 +628,7 @@ export function decodeAssetParams(xdrHex: string): DecodedAssetParams {
     vault: decodeAddress(req(top, "vault", "params"), code, "vault"),
     authority: decodeAddress(req(top, "authority", "params"), code, "authority"),
     mode,
-    usdc: decodeAddress(req(top, "usdc", "params"), code, "usdc"),
+    usdc: first,
     xlm: decodeAddress(req(top, "xlm", "params"), code, "xlm"),
     members,
     assets,

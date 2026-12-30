@@ -15,7 +15,7 @@ export const TITLE = {
 } as const;
 
 export const LINE = {
-  never: "Try everyone’s way out.", empty: "No money in the group yet.", checking: "Trying each way out.",
+  never: "Try everyone’s way out.", empty: "No money in the group yet.", since: "Money came in after the last check.", checking: "Trying each way out.",
   offline: "Reconnect to check.", unread: "The check couldn’t be read.", some: "Some weren’t checked.",
   notStarted: "It couldn’t be started. Try again in a moment.", noAnswer: "No answer came back. It may have started.",
   onlyThey: "Only they can see why.",

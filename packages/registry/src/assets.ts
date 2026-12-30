@@ -1,26 +1,32 @@
 /**
- * The assets money may be in: native XLM and Circle's testnet USDC. A version is never edited once released; a change
+ * The assets payments may be in: native XLM and Circle's testnet USDC. A version is never edited once released; a change
  * is a new version. An asset is found by its ID, contract or code and issuer, never by its ticker.
  *
- * USDC issuer as published by Circle: https://developers.circle.com/stablecoins/usdc-contract-addresses. The contracts
- * are the Stellar Asset Contracts derived from the asset and the network passphrase, which `checkAssetRegistry` reads back.
+ * The contracts are the Stellar Asset Contracts derived from the asset and the network passphrase, which
+ * `checkAssetRegistry` reads back.
  */
 import { Asset } from "@stellar/stellar-sdk";
 import { readContract, readContractIdentity, type ChainClient } from "@sync-stellar/chain-stellar";
 import { defineAsset, Refusal, STELLAR_TESTNET_EPOCH, testnetDescriptor, TESTNET_PASSPHRASE, type AssetRef } from "@sync-stellar/domain";
+import { REVIEWED_COINS, type ReviewedCoin } from "@sync-stellar/schemas/coins";
 
 const NETWORK_ID = testnetDescriptor("https://localhost").networkId;
 export const ASSET_REGISTRY_VERSION = 1;
 
-const CIRCLE_TESTNET_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+const base = { network: "STELLAR", networkId: NETWORK_ID, epoch: STELLAR_TESTNET_EPOCH } as const;
 
-const base = { network: "STELLAR", networkId: NETWORK_ID, epoch: STELLAR_TESTNET_EPOCH, decimals: 7 } as const;
-
-export const XLM = defineAsset({ ...base, symbol: "XLM", kind: "NATIVE", contract: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" });
-export const USDC = defineAsset({
-  ...base, symbol: "USDC", kind: "STELLAR_ISSUED", issuer: CIRCLE_TESTNET_ISSUER, contract: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+/** An asset as the reviewed list has it (`@sync-stellar/schemas/coins`), which is the only place a coin is written. */
+const reviewed = (c: ReviewedCoin): AssetRef => defineAsset({
+  ...base, symbol: c.code, decimals: c.decimals, contract: c.contract,
+  ...(c.issuer === null ? { kind: "NATIVE" as const } : { kind: "STELLAR_ISSUED" as const, issuer: c.issuer }),
 });
 
+export const XLM = reviewed(REVIEWED_COINS.XLM);
+export const USDC = reviewed(REVIEWED_COINS.USDC);
+/** Held by euro groups and sent from linked wallets. The payment router takes XLM and USDC only. */
+export const EURC = reviewed(REVIEWED_COINS.EURC);
+
+/** What payments, requests and invoices move. */
 export const ASSETS: readonly AssetRef[] = Object.freeze([XLM, USDC]);
 
 const only = (found: AssetRef | undefined): AssetRef => {

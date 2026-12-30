@@ -26,7 +26,7 @@ export async function pruneExpired(pool: Pool, keep: typeof DEFAULT_RETENTION_DA
       DELETE FROM member_events e USING cut WHERE e.user_id = cut.user_id AND e.seq <= cut.seq`, [days(keep.memberEvents)]);
     await db.query(`DELETE FROM operations o WHERE o.created_at < now() - $1::interval
       AND NOT EXISTS (SELECT 1 FROM executions e WHERE e.action_key = 'sponsor:' || o.user_id || ':' || o.id
-        AND (e.state NOT IN ('CONFIRMED','RECONCILED','REJECTED','FAILED') OR (o.group_id IS NULL AND o.synced_at IS NULL)))`, [days(keep.operations)]);
+        AND (e.state NOT IN ('CONFIRMED','RECONCILED','REJECTED','FAILED') OR (o.group_id IS NULL AND o.kind <> 'WAKE_PAYMENT' AND o.synced_at IS NULL)))`, [days(keep.operations)]);
     // Also removes the display names of registrations that were never finished.
     await db.query(`DELETE FROM challenges c WHERE c.expires_at < now() - $1::interval
       AND NOT EXISTS (SELECT 1 FROM operations o WHERE o.id = c.id)`, [days(keep.challenges)]);

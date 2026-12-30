@@ -3,6 +3,7 @@
  * account is asked whether a passkey has lost its rule; if one has, the member's sessions end and nothing is done. Ways
  * out never ask: the chain itself refuses the removed passkey there, and no read may stand between a member and theirs.
  */
+import type { DeparturesPort } from "./departures/port.ts";
 import type { ChainClient } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
 import { listCredentials, syncAccount } from "@sync-stellar/identity";
@@ -14,6 +15,7 @@ import type { PaymentPort, RecurringPort, RequestPort, SponsorPort, WalletPort }
 import type { PrivatePort } from "./private/port.ts";
 import type { SwapsPort } from "./swaps/port.ts";
 import type { WalletSendPort } from "./wallet-send/port.ts";
+import type { AccountSendPort } from "./account-send/port.ts";
 
 const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
@@ -104,6 +106,26 @@ export function passkeyChecks(pool: Pool, client: ChainClient, webauthnVerifier:
       },
     }),
 
+    // Money going to somebody, like any payment from the account. Leaving a group never comes through here.
+    accountSends: (port: AccountSendPort): AccountSendPort => ({
+      ...port,
+      async create(caller, key, input) {
+        await current(caller.userId);
+        return port.create(caller, key, input);
+      },
+      async submit(caller, id, signature) {
+        await current(caller.userId);
+        return port.submit(caller, id, signature);
+      },
+    }),
+    departures: (port: DeparturesPort): DeparturesPort => ({
+      ...port,
+      async sign(userId, sessionId, id, input) {
+        await current(userId);
+        return port.sign(userId, sessionId, id, input);
+      },
+    }),
+
     walletSends: (port: WalletSendPort): WalletSendPort => ({
       ...port,
       async create(userId, key, input) {
@@ -144,6 +166,8 @@ export function passkeyChecks(pool: Pool, client: ChainClient, webauthnVerifier:
         return port.burn(userId, id);
       },
     }),
+
+    payee: (userId: string): Promise<void> => current(userId).then(() => {}),
 
     requests: (port: RequestPort): RequestPort => ({
       ...port,

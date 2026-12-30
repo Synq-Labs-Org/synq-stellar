@@ -8,8 +8,8 @@ import { hear } from "@sync-stellar/assistant/words";
 import { byHandAsked, readAction, readRules, shownWords, type RuleField, type RuleSaid, type RulesContext } from "@sync-stellar/assistant/words/drafting";
 import { formatAtoms, Refusal } from "@sync-stellar/domain";
 import type { Lookups } from "@sync-stellar/assistant/shapes";
-import { assistantDraftSchema, uuidSchema, type AssistantDraft, type DraftRuleField, type GroupAsset } from "@sync-stellar/schemas";
-import { must, read } from "../tools/kit.ts";
+import { assistantDraftSchema, uuidSchema, type AssistantDraft, type DraftRuleField } from "@sync-stellar/schemas";
+import { must, read, type Coin } from "../tools/kit.ts";
 import { AMOUNT_EMPTY, COIN_EMPTY, GONE_SENTENCES, PERSON_EMPTY, RULE_EMPTY } from "./sentences.ts";
 import type { DraftRow, DraftSource, DraftStore, ReadMessage } from "./store.ts";
 import { groupWorld, mayBeNamed, memberNames, type Ctx } from "./world.ts";
@@ -69,7 +69,7 @@ async function rules(ctx: Ctx, store: DraftStore, row: DraftRow, userId: string,
   const changes: NonNullable<RuleField["change"]>[] = [];
   const keys = [...new Set(sources.map((s) => key(s.rule, s.coin || null)))];
   for (const wanted of keys) {
-    const [rule, coin] = wanted.split("|") as [RuleField["rule"], GroupAsset | ""];
+    const [rule, coin] = wanted.split("|") as [RuleField["rule"], Coin | ""];
     const before = then.find((f) => key(f.rule, f.coin) === wanted);
     const after = latest.get(wanted);
     const lost = sources.some((s) => key(s.rule, s.coin || null) === wanted && missing(s));
@@ -95,7 +95,8 @@ async function rules(ctx: Ctx, store: DraftStore, row: DraftRow, userId: string,
 /** Equal marks, as they stand now. Anything else fills nothing. */
 async function fromMarks(ctx: Ctx, row: DraftRow, userId: string): Promise<AssistantDraft> {
   const groupId = row.groupId!;
-  const coin = row.marksCoin!;
+  // Marks are only ever taken on the two coins drafting is offered for.
+  const coin = row.marksCoin as "USDC" | "XLM";
   const world = await groupWorld(ctx, userId, groupId);
   if ((world.terms?.hash ?? null) !== row.rulesHash) return gone(row, "RULES_CHANGED");
   if (!ctx.deps.marks) throw notFound();

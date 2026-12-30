@@ -475,14 +475,26 @@ describe("once closed", () => {
     await q("INSERT INTO businesses (id, name, created_by, client_key, receiving_kind, receiving_address, receiving_binding, receiving_by) VALUES ($1,'Shop',$2,$3,'CONTRACT_C',$4,1,$2)",
       [business, ann.id, randomUUID(), ann.account]);
     await q("INSERT INTO business_roles (business_id, user_id, role) VALUES ($1,$2,'OWNER')", [business, ann.id]);
+    // A bill of theirs: somebody outside Sync, still to pay by link, and a member whose request was taken back.
+    const [bill, theirs, outside] = [randomUUID(), randomUUID(), randomUUID()];
+    await q(`INSERT INTO payment_requests (id, requester, payer, network_id, asset_id, atoms, note, reference, client_key, ttl_seconds, expires_at, state)
+             VALUES ($1,$2,$3,$4,$5,1,'Dinner for Noor',$6,$7,3600, now() + interval '1 day','open')`,
+      [theirs, ann.id, bo.id, NETWORK, XLM.id, sha256(randomUUID()), randomUUID()]);
+    await q("UPDATE payment_requests SET state = 'cancelled', ending = 'REQUESTER_CANCELLED' WHERE id = $1", [theirs]);
+    await q(`INSERT INTO bill_splits (id, creator, chat_id, after_seq, network_id, private, asset_id, total, own_atoms, title, client_key, fingerprint)
+             VALUES ($1,$2,$3,0,$4,false,$5,2,0,'Dinner for Noor',$6,$7)`, [bill, ann.id, chat, NETWORK, XLM.id, randomUUID(), sha256(randomUUID())]);
+    await q("INSERT INTO bill_parts (id, split_id, position, label, atoms) VALUES ($1,$2,0,'Noor',1)", [outside, bill]);
+    await q("INSERT INTO bill_parts (id, split_id, position, debtor, atoms, request_id) VALUES ($1,$2,1,$3,1,$4)", [randomUUID(), bill, bo.id, theirs]);
+    await q("INSERT INTO bill_links (id, part_id, token_hash, terms, expires_at) VALUES ($1,$2,$3,'words', now() + interval '1 day')",
+      [randomUUID(), outside, sha256(randomUUID())]);
     await asked(ann, erase);
     expect(await week(ann)).toEqual([]);
     expect(await stateOf(ann)).toBe("CLOSED");
-    return { ann, bo, cy, groupId, chat, username, business };
+    return { ann, bo, cy, groupId, chat, username, business, bill, theirs };
   }
 
   it("has dealt with every row, erasing messages when that was chosen", async () => {
-    const { ann, bo, cy, groupId, chat, username, business } = await lived(true);
+    const { ann, bo, cy, groupId, chat, username, business, bill, theirs } = await lived(true);
     const none = async (sql: string) => expect([sql, await count(sql, [ann.id])]).toEqual([sql, 0]);
     await none("SELECT 1 FROM sessions WHERE user_id = $1 AND revoked_at IS NULL");
     await none("SELECT 1 FROM credentials WHERE user_id = $1 AND revoked_at IS NULL");
@@ -507,6 +519,11 @@ describe("once closed", () => {
     expect(await count("SELECT 1 FROM credential_events WHERE user_id = $1", [ann.id])).toBeGreaterThan(0);
     expect(await count("SELECT 1 FROM businesses WHERE id = $1", [business])).toBe(1);
     expect(await user(ann)).toMatchObject({ display_name: "Closed account", username: null, closed_at: expect.any(Date) });
+    // A bill is a money record, kept as a request's note is: its title and a typed name stay, and no link asks on.
+    expect(await q("SELECT s.title, p.label FROM bill_splits s JOIN bill_parts p ON p.split_id = s.id WHERE s.id = $1 AND p.label IS NOT NULL", [bill]))
+      .toEqual([{ title: "Dinner for Noor", label: "Noor" }]);
+    expect(await q("SELECT note FROM payment_requests WHERE id = $1", [theirs])).toEqual([{ note: "Dinner for Noor" }]);
+    expect(await count("SELECT 1 FROM bill_links l JOIN bill_parts p ON p.id = l.part_id WHERE p.split_id = $1 AND l.revoked_at IS NULL", [bill])).toBe(0);
     // What Bo sees: the line that said who left, and the direct chat.
     const lines = (await call(app, bo, "GET", `/v1/groups/${groupId}/messages`)).json().events.map((e: { payload: { text: string } }) => e.payload.text);
     expect(lines).toEqual(["Message removed", "Closed account left."]);
@@ -547,21 +564,22 @@ describe("once closed", () => {
  */
 const NAMES_A_MEMBER: Record<string, "cleared" | "kept"> = {
   "private_pay_ins.user_id": "cleared", "private_receiving_keys.user_id": "cleared", "private_retired_keys.user_id": "cleared",
-  "account_closures.user_id": "kept", "activation_grants.granted_by": "kept", "activation_grants.user_id": "kept",
+  "account_closures.user_id": "kept", "account_sends.person_id": "kept", "account_sends.user_id": "kept", "bill_parts.debtor": "kept", "bill_splits.creator": "kept", "activation_grants.granted_by": "kept", "activation_grants.user_id": "kept",
   "agent_runs.requested_by": "kept", "ai_calls.asker": "kept", "ai_consents.user_id": "cleared",
   "ai_drafts.owner": "cleared", "ai_drafts.person": "kept", "ai_marks.user_id": "cleared", "ai_switches.changed_by": "kept",
   "ai_turns.asker": "cleared", "ai_turns.wrong_by": "kept", "ai_wishes.confirmed_by": "cleared",
   "ai_wishes.owner_user_id": "cleared", "asset_groups.created_by": "kept", "asset_withdrawals.user_id": "kept",
-  "blocks.blocked": "kept", "blocks.blocker": "cleared", "bridge_arrivals.user_id": "kept",
+  "blocks.blocked": "kept", "blocks.blocker": "cleared", "bridge_arrivals.user_id": "kept", "bridge_group_deposits.user_id": "kept",
   "business_audit.actor": "kept", "business_roles.user_id": "cleared", "businesses.created_by": "kept",
   "businesses.receiving_by": "cleared", "challenges.user_id": "cleared", "completed_entry_approvals.user_id": "kept",
   "contact_declines.decliner": "cleared", "contact_declines.sender": "cleared", "contact_requests.recipient": "cleared",
   "contact_requests.sender": "cleared", "contacts.a": "cleared", "contacts.b": "cleared",
-  "credential_events.user_id": "kept", "credentials.user_id": "cleared", "deposit_intents.user_id": "kept",
+  "credential_events.user_id": "kept", "credentials.user_id": "cleared", "departures.user_id": "kept", "deposit_intents.user_id": "kept",
   "direct_cards.only_user": "kept", "direct_chats.a": "kept", "direct_chats.b": "kept",
-  "direct_messages.sender": "cleared", "email_challenges.user_id": "cleared", "exit_check_results.user_id": "cleared", "group_invitations.invitee": "cleared",
+  "direct_messages.sender": "cleared", "email_challenges.user_id": "cleared", "exit_check_results.user_id": "cleared", "goal_operations.user_id": "kept", "goals.creator_id": "kept", "goals.payee_user": "kept", "group_invitations.invitee": "cleared",
   "group_invitations.inviter": "cleared", "groups.created_by": "kept", "invite_link_uses.user_id": "kept",
   "invite_links.owner": "cleared", "invites.created_by": "kept", "invites.used_by": "kept",
+  "alert_preferences.user_id": "cleared", "wake_sends.user_id": "cleared", "alerts.actor_id": "kept", "alerts.user_id": "cleared", "push_subscriptions.user_id": "cleared",
   "invoice_access_log.actor": "kept", "invoice_attempts.payer": "kept", "invoice_payments.payer": "kept",
   "invoice_payments.resolved_by": "kept", "invoices.issued_by": "kept", "landed_approvals.user_id": "kept",
   "login_method_events.user_id": "kept", "login_methods.user_id": "cleared", "member_events.user_id": "cleared",

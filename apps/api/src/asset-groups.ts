@@ -5,13 +5,13 @@
  */
 import type { ChainClient, EnvelopeSigner, ExecutionStore } from "@sync-stellar/chain-stellar";
 import {
-  assetCalls, contractError, createAssetGroups, operationIdFor, PINNED_ORACLE, PRICE_ERRORS, findGroup,
+  assetCalls, contractError, createAssetGroups, operationIdFor, PINNED_ORACLE, PRICE_ERRORS, findGroup, splitDraft,
   type AssetGroupConfig, type AssetGroups, type CodeHashes, type OracleConfig, type Prepared,
 } from "@sync-stellar/asset-groups";
 import { Refusal } from "@sync-stellar/domain";
 import { setAside, signingContext, type Approval, type Approvals, type SigningChoice } from "@sync-stellar/identity";
 import { withTransaction, type Pool } from "@sync-stellar/ledger";
-import { ASSET_REGISTRY_VERSION, USDC, XLM } from "@sync-stellar/registry";
+import { ASSET_REGISTRY_VERSION, EURC, USDC, XLM } from "@sync-stellar/registry";
 import {
   type Activation, type AssetOperation, type AssetOperationKind, type RouteBody, type RouteName, type RouteParams,
   type RouteQuery, type RouteResponse, releasedAssetGroups,
@@ -33,6 +33,8 @@ export interface AssetGroupsOptions {
   readonly oracle?: OracleConfig | null;
   /** The pools rules may name, where a test gives its own. No environment value sets it. */
   readonly reviewedPools?: AssetGroupConfig["reviewedPools"];
+  /** The least a vault takes first, where a test or a test-network proof gives its own. No environment value sets it. */
+  readonly minFirstDeposit?: AssetGroupConfig["minFirstDeposit"];
 }
 
 const HEX = /^[0-9a-f]{64}$/;
@@ -113,9 +115,9 @@ export function composeAssetGroups(deps: AssetGroupsDeps): { assetGroups: AssetG
   });
   const config: AssetGroupConfig = {
     enabled: options.enabled, pins: options.pins, agent: deps.agent, pricedDeployment: options.pricedDeployment ?? false,
-    tokens: { usdc: USDC.contract, xlm: XLM.contract, registryVersion: ASSET_REGISTRY_VERSION },
+    tokens: { usdc: USDC.contract, xlm: XLM.contract, eurc: EURC.contract, registryVersion: ASSET_REGISTRY_VERSION },
     oracle: options.oracle === undefined ? PINNED_ORACLE : options.oracle,
-    minFirstDeposit: { usdc: 10_000_000n, xlm: 10_000_000n },
+    minFirstDeposit: options.minFirstDeposit ?? { usdc: 10_000_000n, xlm: 10_000_000n, eurc: 10_000_000n },
     pools: async () => (await deps.market().pools()).map((p) => ({ pool: p.pool, wasmHash: p.wasmHash })),
     ...(options.reviewedPools ? { reviewedPools: options.reviewedPools } : {}),
   };
@@ -226,7 +228,7 @@ export function composeAssetGroups(deps: AssetGroupsDeps): { assetGroups: AssetG
 
 export type AssetRouteName = Extract<RouteName,
   "assetHeld" | "walletGroupMoves" | "assetGroup" | "createAssetGroup" | "assetTerms" | "proposeAssetTerms" | "approveAssetTerms" | "activateAssetTerms" | "assetBalances"
-  | "assetHolders" | "assetReviewedPools" | "assetPoolFacts" | "assetDepositPreview" | "assetDeposit" | "assetExitPreview" | "assetExit" | "assetWithdrawals" | "assetWithdraw"
+  | "assetHolders" | "assetReviewedPools" | "assetSplitDraft" | "assetPoolFacts" | "assetDepositPreview" | "assetDeposit" | "assetExitPreview" | "assetExit" | "assetWithdrawals" | "assetWithdraw"
   | "assetUnwind" | "assetCancel" | "assetPayOut" | "assetPause" | "assetRevokeAgent" | "assetDiscardTerms" | "deployGroup"
   | "setPrivateMember" | "preparePrivateCall" | "relayPrivateCall">;
 interface Context<N extends RouteName> {
@@ -288,6 +290,15 @@ export function assetGroupHandlers(port: AssetGroupsPort, group: GroupPort, sess
     assetBalances: (ctx) => named(() => service().balances(...who(ctx))),
     assetHolders: (ctx) => named(() => service().holders(...who(ctx))),
     assetReviewedPools: (ctx) => named(() => service().reviewedPools(...who(ctx))),
+    // The rules everybody would sign to move to two pools. A read: nothing is proposed by asking.
+    assetSplitDraft: (ctx) => named(async () => {
+      const { active } = await service().terms(...who(ctx));
+      if (!active) throw new Refusal("MANDATE_NOT_OPEN");
+      const draft = splitDraft(active, await service().reviewedPools(...who(ctx)), Date.now());
+      if (draft === "NOTHING") throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "second_pool" });
+      if (draft === "TOO_LITTLE_ROOM") throw new Refusal("CAPABILITY_UNAVAILABLE", { field: "pool_limit" });
+      return draft;
+    }),
     assetPoolFacts: (ctx) => named(() => service().poolFacts(...who(ctx), ctx.query.sharesAtoms ? BigInt(ctx.query.sharesAtoms) : null)),
     assetDepositPreview: (ctx) => named(() => service().depositPreview(...who(ctx), ctx.query)),
     assetDeposit: (ctx) => prepare(ctx.choice, ...who(ctx), (s) => s.deposit(...who(ctx), keyed(ctx), ctx.body)),

@@ -36,6 +36,10 @@ const CONTRACT: Record<string, string> = {
 export function assetRefusal(error: unknown): string | null {
   if (!(error instanceof ApiFailure)) return null;
   const is = (r: { code: string; field: string }): boolean => error.code === r.code && error.field === r.field;
+  if (is(ASSET_REFUSALS.bothWhileLent)) return "Some of this group's money is lent out, so both coins can't be added together just now. Nothing was sent.";
+  if (is(ASSET_REFUSALS.bothUnread)) return "What this group has lent out couldn't be read, so both coins aren't added just now. Nothing was sent. Try again.";
+  // The network was tried out before anything was sent and said no.
+  if (error.code === "REQUEST_INVALID" && error.field === "SIMULATION_FAILED") return "The network would not take this request, so nothing was sent. Go back and try again.";
   if (is(ASSET_REFUSALS.off)) return "New deposits are switched off for these groups. Leaving still works.";
   if (is(ASSET_REFUSALS.price)) return "No price can be read right now, so nothing that needs a price is done.";
   if (is(ASSET_REFUSALS.wrongAsset)) return "This group does not take that coin.";

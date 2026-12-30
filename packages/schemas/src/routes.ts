@@ -3,17 +3,23 @@ import { z } from "zod";
 import { eventPageSchema, eventSchema, seqSchema, type ErrorCode } from "./common.ts";
 import * as dto from "./dto.ts";
 import { assetGroupRoutes } from "./asset-groups.ts";
+import { goalRoutes } from "./goals.ts";
 import * as wallets from "./wallets.ts";
 import * as payments from "./payments.ts";
 import * as swaps from "./swaps.ts";
+import * as accountSends from "./account-sends.ts";
 import * as requests from "./requests.ts";
 import * as people from "./people.ts";
 import * as recurring from "./recurring.ts";
 import { arrivalRoutes } from "./arrivals.ts";
+import { departureRoutes } from "./departures.ts";
 import { signInRoutes } from "./sign-in.ts";
 import { closingRoutes } from "./closing.ts";
 import { exitCheckRoutes } from "./exit-check.ts";
+import { alertRoutes } from "./alerts.ts";
+import { wakeRoutes } from "./wake.ts";
 import { privateRoutes } from "./private.ts";
+import { splitRoutes } from "./splits.ts";
 
 export interface RouteDef {
   readonly method: "GET" | "POST" | "DELETE";
@@ -94,6 +100,7 @@ const invoices = {
 
 export const routes = {
   ...invoices,
+  ...splitRoutes,
   authChallenge: { method: "POST", path: "/v1/auth/challenge", summary: "Single-use WebAuthn challenge", auth: "none", body: dto.challengeRequestSchema, response: dto.challengeResponseSchema, replay: false },
   authVerify: { method: "POST", path: "/v1/auth/verify", summary: "Verify a ceremony and set the session cookie", auth: "none", body: dto.verifyRequestSchema, response: dto.sessionResponseSchema, replay: false },
   authSession: { method: "GET", path: "/v1/auth/session", summary: "Current session", auth: "session", response: dto.sessionResponseSchema },
@@ -166,6 +173,7 @@ export const routes = {
   pause: { ...group, method: "POST", path: "/v1/groups/:id/pause", summary: "Prepare a pause", body: dto.emptySchema, response: dto.preparedOperationSchema },
   revokeAgent: { ...group, method: "POST", path: "/v1/groups/:id/agent/revoke", summary: "Prepare an agent revocation", body: dto.emptySchema, response: dto.preparedOperationSchema },
   acknowledgeEarlier: { method: "POST", path: "/v1/approvals/acknowledgement", summary: "Confirm having seen that an earlier approval took effect; allows a new one to be prepared and approves nothing", auth: "session", body: dto.acknowledgeEarlierRequestSchema, response: dto.okSchema },
+  operationExecution: { ...resource, method: "GET", path: "/v1/operations/:id/execution", summary: "What became of your own signed operation, for when its answer was lost", response: dto.executionSchema },
   execution: { ...resource, method: "GET", path: "/v1/executions/:id", summary: "Execution state and effect", response: dto.executionSchema },
 
   recurringBuys: { ...group, method: "GET", path: "/v1/groups/:id/recurring-buys", summary: "Recurring buys, their purchases and what may be proposed", response: recurring.recurringListSchema },
@@ -223,6 +231,9 @@ export const routes = {
   submitPayment: { bounded: true, ...mine, method: "POST", path: "/v1/payment-intents/:id/submit", summary: "Send once; asking again only finds out what happened", body: dto.emptySchema, response: payments.paymentSchema },
   cancelPayment: { bounded: true, ...mine, method: "POST", path: "/v1/payment-intents/:id/cancel", summary: "Cancel before it is signed", body: dto.emptySchema, response: payments.paymentSchema },
   createPaymentRequest: { bounded: true, ...userParams, method: "POST", path: "/v1/people/contacts/:userId/payment-requests", summary: "Ask a contact for money; the idempotency key identifies the request", body: requests.newPaymentRequestBodySchema, response: requests.paymentRequestSchema },
+  createAccountSend: { bounded: true, method: "POST", path: "/v1/account-sends", summary: "Prepare a transfer of a coin from the member's own account, for their passkey", auth: "session", body: accountSends.createAccountSendRequestSchema, response: accountSends.accountSendSchema },
+  accountSend: { bounded: true, ...mine, method: "GET", path: "/v1/account-sends/:id", summary: "One such transfer; a sent one is looked up by its hash", auth: "session", response: accountSends.accountSendSchema },
+  submitAccountSend: { bounded: true, ...mine, method: "POST", path: "/v1/account-sends/:id/signature", summary: "The passkey signature of a prepared transfer, which is then sent once", auth: "session", body: dto.submitSignatureRequestSchema, response: accountSends.accountSendSchema },
   createWalletSend: { bounded: true, method: "POST", path: "/v1/wallet-sends", summary: "Build a payment a linked wallet makes and pays for itself; the idempotency key identifies it", auth: "session", body: payments.createWalletSendRequestSchema, response: payments.walletSendSchema },
   walletSend: { bounded: true, ...mine, method: "GET", path: "/v1/wallet-sends/:id", summary: "One wallet payment; a sent one is looked up by its hash", auth: "session", response: payments.walletSendSchema },
   submitWalletSend: { bounded: true, ...mine, method: "POST", path: "/v1/wallet-sends/:id/signature", summary: "The wallet's signature over exactly the built transaction, which is then sent once", auth: "session", body: payments.submitWalletSendRequestSchema, response: payments.walletSendSchema },
@@ -244,8 +255,12 @@ export const routes = {
   activationQuote: { bounded: true, method: "GET", path: "/v1/me/activation", summary: "Whether the actor's account exists and who would pay to create it", auth: "session", response: payments.activationQuoteSchema },
   activateAccount: { bounded: true, method: "POST", path: "/v1/me/activation", summary: "Create the account under a recorded grant; repeat until it is done", auth: "session", body: dto.emptySchema, response: payments.accountActivationSchema },
   ...arrivalRoutes,
+  ...departureRoutes,
   ...assetGroupRoutes,
+  ...goalRoutes,
   ...exitCheckRoutes,
+  ...alertRoutes,
+  ...wakeRoutes,
   ...privateRoutes,
 
   swapAvailability: { bounded: true, method: "GET", path: "/v1/swap-availability", summary: "Whether XLM and USDC can be swapped, and why not", auth: "session", response: swaps.swapAvailabilitySchema },

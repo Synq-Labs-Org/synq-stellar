@@ -6,7 +6,7 @@ import type { AssetGroupDto, AssetOperation, AssetOperationKind, AssetTermsDto, 
 import { TESTNET_NETWORK_ID } from "./network.ts";
 import { TOKENS } from "./pins.ts";
 import { signDigest, signPrepared } from "./signing.ts";
-import { coinAmount, COINS, coinsOf, type Coin, type Pair } from "./asset-groups.ts";
+import { coinAmount, COINS, coinsOf, slotOf, type Coin, type Pair } from "./asset-groups.ts";
 import { actionNeedsNode, checkAction, Refused, type Action, type GroupContracts, type Leg } from "./asset-groups-check.ts";
 import { rememberedGroupContracts, rememberGroupContracts } from "./asset-groups-known.ts";
 import { checkApproval, checkProposal, readTerms, verifyRulesAgent, type ShownTerms } from "./asset-groups-terms.ts";
@@ -44,7 +44,7 @@ export function contractsOf(group: AssetGroupDto, adding = false): GroupContract
   for (const coin of adding ? coinsOf(group.mode) : []) {
     if (group.assets.find((a) => a.asset === coin)?.contract !== TOKENS[coin]) throw new Refused([`The group names another contract for ${coin} than this app knows.`]);
   }
-  return { vault: vault.address, mandate: mandate.address, vaultCode: vault.wasmHash, mandateCode: mandate.wasmHash, authority: authority?.address ?? "", ...(authority ? { authorityCode: authority.wasmHash } : {}) };
+  return { ...(group.mode === "EURC_ONLY" ? { euro: true } : {}), vault: vault.address, mandate: mandate.address, vaultCode: vault.wasmHash, mandateCode: mandate.wasmHash, authority: authority?.address ?? "", ...(authority ? { authorityCode: authority.wasmHash } : {}) };
 }
 
 export interface Ready {
@@ -66,7 +66,7 @@ function consentProblems(o: AssetOperation, intent: Intent): string[] {
   const found: string[] = [];
   const must = (ok: boolean, problem: string): void => { if (!ok) found.push(problem); };
   if (intent.kind === "DEPOSIT_ONE") {
-    must(pairOf(c.amounts) === (intent.coin === "USDC" ? `${intent.amount},0` : `0,${intent.amount}`), "The amount differs from what you entered.");
+    must(pairOf(c.amounts) === (slotOf(intent.coin) === 0 ? `${intent.amount},0` : `0,${intent.amount}`), "The amount differs from what you entered.");
     must(c.minSharesAtoms === String(intent.minShares), "The lowest number of shares differs from what is shown.");
     must(c.rulesHash === intent.rulesHash, "The group's rules differ from those shown.");
     must(c.allowPriced === intent.allowPriced, "The use of a price differs from your choice.");

@@ -79,6 +79,15 @@ describe("signing", () => {
     expect(() => checkSigned(signed, prepared, SEEN)).not.toThrow();
   });
 
+  it.each([[2500, 240], [5000, 120], [6000, 100]])("signs for five minutes at %i ms a ledger, and the relayer accepts up to ten", async (ledgerMs, ledgers) => {
+    const seen = { ...SEEN, ledgerMs };
+    const signed = await signCall(prepared, me, recordedFor(prepared), seen);
+    const life = () => checkSigned(signed, prepared, seen);
+    expect(life).not.toThrow();
+    // The same entry read by a relayer that counts a slower network is judged too long only past ten minutes.
+    expect(() => checkSigned(signed, prepared, { ...seen, latestLedger: seen.latestLedger - ledgers - 1 })).toThrow();
+  });
+
   it.each([
     ["a changed argument", [recorded(ADDRESS, { ...call, args: [...call.args.slice(0, 3), i128(60_000_000n), ...call.args.slice(4)] })]],
     ["another contract", [recorded(ADDRESS, { ...call, contract: contract(8) })]],

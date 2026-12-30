@@ -2,13 +2,16 @@
 import { Refusal } from "@sync-stellar/domain";
 import type {
   ArrivalBurn, ArrivalOffer, ArrivalQuote, ArrivalQuoteRequest, ArrivalStatus, GuestArrivalQuoteRequest, GuestArrivalRequest, GuestArrivalSourceRequest,
-  GuestLatestArrival, LatestArrival, MyArrivals,
+  GroupArrival, GroupArrivalRequest, GuestLatestArrival, LatestArrival, MyArrivals,
 } from "@sync-stellar/schemas";
+import type { SigningChoice } from "@sync-stellar/identity";
 
 export interface ArrivalsPort {
   /** `key` is the request's idempotency key: the same one finds the same arrival again. */
   quote(userId: string, input: ArrivalQuoteRequest, key: string): Promise<ArrivalQuote>;
   burn(userId: string, id: string): Promise<ArrivalBurn>;
+  /** Into a one-coin group: the receiver is made and the member's own call is prepared. */
+  intoGroup(userId: string, groupId: string, input: GroupArrivalRequest, key: string, choice?: SigningChoice): Promise<GroupArrival>;
   source(userId: string, id: string, txHash: string): Promise<void>;
   /** Null when missing or not the actor's. */
   status(userId: string, id: string): Promise<ArrivalStatus | null>;
@@ -29,18 +32,19 @@ const unavailable = async (): Promise<never> => {
   throw new Refusal("CAPABILITY_UNAVAILABLE", { capability: "bridge.arrivals" });
 };
 export const unavailableArrivals: ArrivalsPort = {
-  quote: unavailable, burn: unavailable, source: unavailable, status: unavailable,
+  quote: unavailable, burn: unavailable, intoGroup: unavailable, source: unavailable, status: unavailable,
   guestQuote: unavailable, guestBurn: unavailable, guestSource: unavailable, guestStatus: unavailable,
   offer: async () => null, mine: unavailable, latest: unavailable, guestLatest: unavailable,
 };
 
 /** The route handlers, spread into the server's handler table. */
 export function arrivalHandlers(arrivals: ArrivalsPort) {
-  interface Ctx<B> { session: { user: { id: string } }; params: unknown; body: B; key: string }
+  interface Ctx<B> { session: { user: { id: string } }; choice?: SigningChoice; params: unknown; body: B; key: string }
   const id = (ctx: { params: unknown }) => (ctx.params as { id: string }).id;
   return {
     quoteArrival: (ctx: Ctx<unknown>) => arrivals.quote(ctx.session.user.id, ctx.body as ArrivalQuoteRequest, ctx.key),
     arrivalBurn: (ctx: Ctx<unknown>) => arrivals.burn(ctx.session.user.id, id(ctx)),
+    groupArrival: (ctx: Ctx<unknown>) => arrivals.intoGroup(ctx.session.user.id, id(ctx), ctx.body as GroupArrivalRequest, ctx.key, ctx.choice),
     async arrivalSource(ctx: Ctx<unknown>) {
       await arrivals.source(ctx.session.user.id, id(ctx), (ctx.body as { txHash: string }).txHash);
       return { ok: true as const };

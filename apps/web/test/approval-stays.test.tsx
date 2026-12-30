@@ -7,10 +7,10 @@ import { ApprovalSheet } from "../src/views/asset-groups/ApprovalSheet.tsx";
 import { MEMBER } from "./asset-groups-fixtures.ts";
 import { GROUP } from "./helpers.ts";
 import {
-  click, emptyVec, enabled, exitConsent, exitTree, group, on, operation, passkey, posted, sent, transaction, useScreens,
+  click, emptyVec, enabled, exitConsent, exitTree, group, ledger, on, operation, passkey, posted, sent, transaction, useScreens,
 } from "./asset-groups-screens-kit.tsx";
 import { MemberNames } from "../src/ui/Isolated.tsx";
-import { clearOperations } from "../src/lib/operations.ts";
+import { clearOperations, track } from "../src/lib/operations.ts";
 import { json } from "./helpers.ts";
 
 vi.mock("../../../packages/ledger/src/index.ts", () => ({}));
@@ -188,5 +188,32 @@ describe("closing while the passkey is being asked for", () => {
     cleanup();
     render(<ClosedUnsigned />);
     expect(screen.queryByText(line)).toBeNull();
+  });
+});
+
+describe("a send whose answer was lost", () => {
+  const lost = () => {
+    clearOperations();
+    track({ operationId: sent.operationId, groupId: GROUP, kind: "DEPOSIT", subject: "Add money", executionId: null, transaction: null, at: "2026-12-30T10:00:00.000Z" });
+  };
+
+  it("says there is no answer while the server has no record of it", async () => {
+    lost();
+    on("GET", /\/v1\/operations\/[^/]+\/execution$/, () => json({ error: { code: "RESOURCE_NOT_FOUND", requestId: "r1" } }, 404));
+    render(<SignedHere groupId={GROUP} />);
+    await act(async () => {});
+    expect(screen.getByText(/No answer yet about whether it was sent/)).toBeTruthy();
+  });
+
+  it("says it is confirmed once the server holds that very operation as confirmed, and sends nothing", async () => {
+    lost();
+    ledger.finality = "CONFIRMED";
+    const record = { executionId: sent.executionId, groupId: GROUP, kind: "DEPOSIT", transaction: transaction(), denialCode: null, effect: null, updatedAt: "2026-12-30T10:00:01.000Z" };
+    on("GET", /\/v1\/operations\/[^/]+\/execution$/, () => json(record));
+    on("GET", /\/v1\/executions\//, () => json(record));
+    render(<SignedHere groupId={GROUP} />);
+    await waitFor(() => expect(screen.queryByText(/No answer yet/)).toBeNull());
+    expect(screen.getByText("Confirmed")).toBeTruthy();
+    expect(posted(/signature$/)).toEqual([]);
   });
 });

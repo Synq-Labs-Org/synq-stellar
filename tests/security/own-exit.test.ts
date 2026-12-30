@@ -15,12 +15,14 @@ import { SoftwareAuthenticator } from "../../packages/identity/test/software-aut
 import { Account, Address, Asset, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, StrKey, Transaction, xdr } from "../../packages/identity/test/sdk.ts";
 import { GROUP_WASM_PINS } from "../../packages/ledger/src/groups.ts";
 import { TESTNET_ASSET_GROUPS } from "../../packages/schemas/src/testnet.ts";
+import { REVIEWED_COINS } from "../../packages/schemas/src/coins.ts";
 import { fileRecord, freeOutput, NO_MINIMUM_FLAG, prepareExit, submitExit, type PreparedExit, type PrepareInput } from "../../scripts/try/exit-own-fee-payer.ts";
 
 const ORIGIN = "http://localhost:8000";
 const contractId = (name: string) => StrKey.encodeContract(createHash("sha256").update(name).digest());
 const VAULT = contractId("vault");
 const NATIVE = Asset.native().contractId(TESTNET_PASSPHRASE);
+const EURC = REVIEWED_COINS.EURC.contract!;
 const UNIT = 10_000_000n;
 
 const sym = (s: string) => xdr.ScVal.scvSymbol(s);
@@ -28,7 +30,19 @@ const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
 const struct = (fields: Record<string, xdr.ScVal>) =>
   xdr.ScVal.scvMap(Object.keys(fields).sort().map((k) => new xdr.ScMapEntry({ key: sym(k), val: fields[k]! })));
 
+const sleeper = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+  contract: Address.fromString(VAULT).toScAddress(), key: xdr.ScVal.scvU32(1), durability: xdr.ContractDataDurability.persistent }));
+
+/** The entry a recording simulation asks for: the address named first, with nothing under the call. */
+const entryFor = (call: xdr.InvokeContractArgs) => new xdr.SorobanAuthorizationEntry({
+  credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(new xdr.SorobanAddressCredentials({
+    address: Address.fromString(String(scValToNative(call.args[0]!))).toScAddress(), nonce: 7n, signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid(),
+  })),
+  rootInvocation: new xdr.SorobanAuthorizedInvocation({ function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(call), subInvocations: [] }),
+});
+
 class Node {
+  euros = 5n * UNIT;
   code = TESTNET_ASSET_GROUPS.vaultWasmHash;
   ledger = 1000;
   time = Math.floor(Date.now() / 1000);
@@ -36,6 +50,9 @@ class Node {
   rate: [bigint, bigint] = [2n, 3n];
   payer = 100n * UNIT;
   send: "ACCEPT" | "LOSE_RESPONSE" | "DROP" = "ACCEPT";
+  /** An archived entry of the vault: LISTED is restored by the call itself, PREAMBLE needs a restore first. */
+  asleep: "NO" | "LISTED" | "PREAMBLE" = "NO";
+  readonly operations: string[] = [];
   readonly holders = new Map<string, { shares: bigint; locked: bigint }>();
   readonly requests = new Map<string, { member: string; shares: bigint; deadline: bigint }>();
   readonly rules = new Map<string, { id: number; name: string; keyData: Buffer }[]>();
@@ -78,8 +95,8 @@ class Node {
   /** As the account does: the entry must be for this call, unexpired, and signed by a passkey that holds the rule it names. */
   private authorized(entry: xdr.SorobanAuthorizationEntry, call: xdr.InvokeContractArgs): boolean {
     const credentials = entry.credentials;
-    if (credentials.type !== "sorobanCredentialsAddress") return false;
-    const { signatureExpirationLedger, signature, address } = credentials.address;
+    if (credentials.type !== "sorobanCredentialsAddressV2") return false;
+    const { signatureExpirationLedger, signature, address } = credentials.addressV2;
     const asked = entry.rootInvocation.function;
     if (signatureExpirationLedger < this.ledger || asked.type !== "sorobanAuthorizedFunctionTypeContractFn") return false;
     if (asked.contractFn.toXdr("base64") !== call.toXdr("base64")) return false;
@@ -108,16 +125,24 @@ class Node {
       getAccount: async (id: string) => new Account(id, String(this.included.size + 1)),
       getLatestLedger: async () => ({ id: "FIXTURE", sequence: this.ledger, closeTime: String(this.time) }),
       getLedgerEntries: async (key: xdr.LedgerKey) => {
+        // The network's limits are not this fixture's: a restore is then one batch.
+        if (key.type === "configSetting") throw new Error("FIXTURE: no settings");
         const asked = Address.fromScAddress((key as Extract<xdr.LedgerKey, { type: "contractData" }>).contractData.contract).toString();
         if (asked !== VAULT) throw new Error(`FIXTURE: the ledger entry of ${asked} was read`);
         const instance = { executable: { type: "contractExecutableWasm", wasmHash: { toXdr: () => Buffer.from(this.code, "hex") } }, storage: null };
-        return { latestLedger: this.ledger, entries: [{ val: { type: "contractData", contractData: { val: { type: "scvContractInstance", instance } } } }] };
+        return { latestLedger: this.ledger, entries: [{ val: { toXdr: () => Buffer.alloc(100), type: "contractData", contractData: { val: { type: "scvContractInstance", instance } } } }] };
       },
       simulateTransaction: async (tx: Transaction, _r: unknown, mode?: string) => {
+        if (tx.operations[0]!.type === "restoreFootprint") return reply(xdr.ScVal.scvVoid());
         const operation = tx.operations[0] as unknown as { func: Extract<xdr.HostFunction, { type: "hostFunctionTypeInvokeContract" }>; auth?: xdr.SorobanAuthorizationEntry[] };
         const call = operation.func.invokeContract;
         const contract = Address.fromScAddress(call.contractAddress).toString();
         const fn = call.functionName.toString();
+        if (contract === EURC && fn === "balance") return reply(i128(this.euros));
+        if (contract === EURC && fn === "transfer") {
+          if (mode === "enforce") return operation.auth?.[0] && this.authorized(operation.auth[0], call) ? reply(xdr.ScVal.scvVoid(), operation.auth) : failed("HostError: Error(Auth, InvalidAction)");
+          return reply(xdr.ScVal.scvVoid(), mode === "record" ? [entryFor(call)] : []);
+        }
         if (contract === NATIVE) return this.payer < 0n ? failed("FIXTURE account entry is missing") : reply(i128(this.payer));
         const rules = this.rules.get(contract);
         if (fn === "get_context_rules_count") return reply(xdr.ScVal.scvU32(rules?.length ?? 0));
@@ -133,21 +158,20 @@ class Node {
         if (contract !== VAULT) throw new Error(`FIXTURE: ${contract} was asked for ${fn}`);
         const value = this.vault(fn, call.args);
         if (typeof value === "number") return failed(`HostError: Error(Contract, #${value})`);
-        if (mode === "enforce") return operation.auth?.[0] && this.authorized(operation.auth[0], call) ? reply(value, operation.auth) : failed("HostError: Error(Auth, InvalidAction)");
+        if (mode === "enforce") {
+          if (!operation.auth?.[0] || !this.authorized(operation.auth[0], call)) return failed("HostError: Error(Auth, InvalidAction)");
+          return this.asleep === "PREAMBLE" ? { ...reply(value, operation.auth), restorePreamble: { minResourceFee: "1", transactionData: new SorobanDataBuilder().setReadWrite([sleeper]) } } : reply(value, operation.auth);
+        }
         if (mode !== "record") return reply(value);
-        const member = String(scValToNative(call.args[0]!));
-        return reply(value, [new xdr.SorobanAuthorizationEntry({
-          credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
-            address: Address.fromString(member).toScAddress(), nonce: 7n, signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid(),
-          })),
-          rootInvocation: new xdr.SorobanAuthorizedInvocation({ function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(call), subInvocations: [] }),
-        })]);
+        return reply(value, [entryFor(call)]);
       },
       sendTransaction: async (tx: Transaction) => {
         const hash = Buffer.from(tx.hash()).toString("hex");
         this.sent.push(hash);
         if (this.send === "DROP") throw new Error("FIXTURE connection reset");
         this.included.set(hash, tx);
+        this.operations.push(tx.operations[0]!.type);
+        if (tx.operations[0]!.type === "restoreFootprint") this.asleep = "NO";
         if (this.send === "LOSE_RESPONSE") throw new Error("FIXTURE response lost");
         return { status: "PENDING", hash };
       },
@@ -190,6 +214,31 @@ const folder = mkdtempSync(join(tmpdir(), "own-exit-"));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 let files = 0;
 const file = () => join(folder, `exit-${files++}.json`);
+
+describe("sending euros from the account without Sync", () => {
+  const to = Keypair.random().publicKey();
+
+  it("is exactly one transfer of the reviewed euro contract, signed by the account's passkey and sent once", async () => {
+    const p = await prepare("send_eurc", [to, "all"], { vault: "" });
+    expect(p).toMatchObject({ kind: "EURC", fn: "transfer", contract: EURC });
+    expect(argsOf(p)).toEqual([ada.account, to, 5n * UNIT]);
+    expect(p.shown.join("\n")).toContain("5.0000000 EURC");
+    expect(await submit(p)).toMatchObject({ status: "SUCCESS" });
+    expect(node.sent).toHaveLength(1);
+  });
+
+  it("refuses more than is held, another passkey and a file edited to another destination or contract", async () => {
+    await expect(prepare("send_eurc", [to, String(6n * UNIT)], { vault: "" })).rejects.toThrow("the account holds");
+    await expect(prepare("send_eurc", [ada.account, "1"], { vault: "" })).rejects.toThrow("the account itself");
+    const p = await prepare("send_eurc", [to, "1"], { vault: "" });
+    await expect(submit(p, bea.sign({ ...p, credentialId: [...(bea.device as unknown as { keys: Map<string, unknown> }).keys.keys()][0]! }))).rejects.toThrow("not a signature");
+    const elsewhere = [p.args[0]!, Address.fromString(bea.account).toScVal().toXdr("base64"), p.args[2]!];
+    await expect(submit({ ...p, args: elsewhere })).rejects.toThrow("does not match");
+    await expect(submit({ ...p, contract: NATIVE })).rejects.toThrow("does not match");
+    await expect(submit({ ...p, kind: "COIN" })).rejects.toThrow("does not match");
+    expect(node.sent).toHaveLength(0);
+  });
+});
 
 describe("which vault it is", () => {
   it("is read from the code on the ledger, and other code is refused before anything is prepared", async () => {
@@ -386,5 +435,20 @@ describe("an answer that is lost", () => {
     expect(node.sent).toHaveLength(1);
     freeOutput(path);
     expect(record.read()).toBeNull();
+  });
+});
+
+describe("an archived entry", () => {
+  it("is restored first by the fee payer when the call cannot restore it, with the one signature already given", async () => {
+    const prepared = await prepare("redeem_in_kind", ["all"]);
+    node.asleep = "PREAMBLE";
+    await expect(submit(prepared)).resolves.toMatchObject({ status: "SUCCESS" });
+    expect(node.operations).toEqual(["restoreFootprint", "invokeHostFunction"]);
+  });
+
+  it("does not stop the call being prepared", async () => {
+    node.asleep = "PREAMBLE";
+    await expect(prepare("redeem_in_kind", ["all"])).resolves.toMatchObject({ fn: "redeem_in_kind" });
+    expect(node.sent).toEqual([]);
   });
 });

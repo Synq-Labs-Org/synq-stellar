@@ -1,5 +1,5 @@
 import { Account, Contract, Operation, rpc, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { Refusal } from "@sync-stellar/domain";
+import { ledgersFor, Refusal } from "@sync-stellar/domain";
 import { movesOf } from "./amounts.ts";
 import type { ChainClient, RpcPort } from "./client.ts";
 import { together } from "./frugal.ts";
@@ -8,6 +8,8 @@ import {
   assertDeployedCode, checkAuth, estimateRequest, fromWire, isBudgetRefusal, prepare as prepareFromEstimate, unsignedAuth, type Estimator,
 } from "./estimate.ts";
 import { widenSimulation } from "./footprint.ts";
+import { ledgerMs } from "./ledger-time.ts";
+import { archivedKeys, stillArchived, withRestore, restoreBatches, restoreFirst, restoresEntries, restoreTransaction } from "./restore.ts";
 import { assertExactAuth, credentialsOf, decodeAuth, stableJson, toWire, type ExpectedAuth, type Invocation, type WireAuth } from "./invocation.ts";
 import type { AuthSigner, EnvelopeSigner } from "./signer.ts";
 import type { ExecutionRecord, ExecutionState, ExecutionStore, Reservation } from "./states.ts";
@@ -26,6 +28,18 @@ export interface ActionRequest {
   /** Entries already signed by their owners (sponsored flow). */
   readonly presignedAuth?: readonly string[];
   readonly maxFeeStroops: bigint;
+  /**
+   * For a way out: it may cost more, but is never refused because entries were archived. The ceiling is raised by this much
+   * for a transaction that restores them, and a restore that needs a transaction of its own is sent, each up to this fee.
+   */
+  readonly restoreFeeStroops?: bigint;
+  /** Our fee payer pays no restore for this call: one that needs it is refused RESTORE_NEEDED, with the keys kept. */
+  readonly memberRestores?: boolean;
+  /**
+   * The call pays for restoring these keys (base64), which it takes along: `paidStroops` is what it pays us, and the
+   * envelope never bids more. Where none of them is archived any more it is refused, so that nobody pays twice.
+   */
+  readonly wake?: { readonly keys: readonly string[]; readonly paidStroops: bigint };
   readonly ttlSeconds?: number;
 }
 
@@ -64,12 +78,27 @@ const ORDER: Partial<Record<ExecutionState, number>> = { PROPOSED: 0, VALIDATED:
 const BASE_FEE = "1000";
 const RESIMULATIONS = 2;
 const LEDGER_POLLS = 15;
+/** Kept beyond a signature's wanted life, for ledgers that close late. */
+const SIGNATURE_MARGIN_SECONDS = 60;
 /** The longest wait between two looks for something the next ledger will bring. */
 const LOOK_MS = 500;
 /** Seconds of the time bound that must be left once an estimate is in. */
 const SEND_MARGIN = 10;
 
 type Simulation = rpc.Api.SimulateTransactionSuccessResponse;
+
+/** A restore of its own has to come first. Nothing of the call has been sent. */
+class NeedsRestore extends Error {
+  readonly keys: xdr.LedgerKey[];
+  constructor(keys: xdr.LedgerKey[]) {
+    super("RESTORE_REQUIRED");
+    this.keys = keys;
+  }
+}
+
+/** The fee ceiling for this transaction. */
+const ceiling = (tx: Transaction, request: ActionRequest) =>
+  request.wake ? request.wake.paidStroops : request.maxFeeStroops + (restoresEntries(tx) ? request.restoreFeeStroops ?? 0n : 0n);
 
 /**
  * No estimate this time. Nothing was sent and the row is left as it was, so the same request may run again, as after an
@@ -108,7 +137,7 @@ export function createPipeline(deps: PipelineDeps) {
   const hit = (point: Checkpoint) => deps.checkpoint?.(point);
   /**
    * How long to wait between two looks, and how many looks make up the same total patience as `count` looks `intervalMs`
-   * apart. A ledger closes about every five seconds; a long wait between looks is time the person spends for nothing.
+   * apart. A ledger closes every few seconds; a long wait between looks is time the person spends for nothing.
    */
   const looks = (count: number, intervalMs: number) => {
     const wait = Math.min(intervalMs, LOOK_MS);
@@ -168,7 +197,7 @@ export function createPipeline(deps: PipelineDeps) {
   }
 
   /** Nothing has been sent in these states, so preparing again from scratch is safe. */
-  async function prepare(start: ExecutionRecord, request: ActionRequest, expected: WireAuth[], supplied?: Supplied): Promise<ExecutionRecord> {
+  async function prepare(start: ExecutionRecord, request: ActionRequest, expected: WireAuth[], supplied?: Supplied, restored = false): Promise<ExecutionRecord> {
     for (const other of await store.listUnresolved(request.source)) {
       // Bytes persisted but never sent still hold this sequence number. A request's are closed, never sent by another
       // one; a worker's are sent (or closed as expired) first.
@@ -234,7 +263,7 @@ export function createPipeline(deps: PipelineDeps) {
           recorded = unsignedAuth(expected, request.source);
         }
         hit("before_sign");
-        const validUntilLedger = (simulation?.latestLedger ?? latest.sequence) + Math.ceil(ttl / 5) + 12;
+        const validUntilLedger = (simulation?.latestLedger ?? latest.sequence) + ledgersFor(ttl + SIGNATURE_MARGIN_SECONDS, await ledgerMs(client));
         auth = [];
         for (const entry of recorded) auth.push(await signEntry(entry, request.source, validUntilLedger));
         // Signature verification costs resources, so measure again with the signed entries.
@@ -249,7 +278,7 @@ export function createPipeline(deps: PipelineDeps) {
       let unsigned: Transaction;
       let simulatedLedger: number;
       if (simulation) {
-        unsigned = await assemble(server, build(auth), simulation, request.maxFeeStroops);
+        unsigned = await assemble(server, build(auth), simulation, request);
         simulatedLedger = simulation.latestLedger;
       } else {
         const local = await estimatorFor(server, request);
@@ -269,9 +298,18 @@ export function createPipeline(deps: PipelineDeps) {
         unsigned = built.tx;
         simulatedLedger = built.estimate.ledger;
       }
+      if (request.wake) {
+        const asleep = await stillArchived(server, request.wake.keys.map((k) => xdr.LedgerKey.fromXdr(k, "base64")));
+        if (!asleep.length) return reject("NOTHING_TO_WAKE");
+        unsigned = await withRestore(server, unsigned, request.source, passphrase, asleep);
+      } else if (request.memberRestores && restoresEntries(unsigned)) {
+        const data = unsigned.toEnvelope();
+        const keys = data.type === "envelopeTypeTx" && data.v1.tx.ext.type === "sorobanData" ? archivedKeys(data.v1.tx.ext.sorobanData) : [];
+        return reject("RESTORE_NEEDED", { keys: keys.map((k) => k.toXdr("base64")) });
+      }
       assertEnvelope(unsigned, request, auth);
       const fee = BigInt(unsigned.fee);
-      if (fee > request.maxFeeStroops) return reject("FEE_CAP_EXCEEDED", { feeStroops: fee.toString() });
+      if (fee > ceiling(unsigned, request)) return reject("FEE_CAP_EXCEEDED", { feeStroops: fee.toString() });
 
       record = await store.transition(record.id, record.version, "SIMULATED", {
         effect: { simulatedLedger, maxFeeStroops: fee.toString() },
@@ -284,6 +322,18 @@ export function createPipeline(deps: PipelineDeps) {
         txHash: Buffer.from(unsigned.hash()).toString("hex"), signedXdr: unsigned.toXdr(), validUntil: maxTime,
       });
     } catch (error) {
+      if (error instanceof NeedsRestore) {
+        if (request.memberRestores) return reject("RESTORE_NEEDED", { keys: error.keys.map((k) => k.toXdr("base64")) });
+        // Only for a way out, and only once: a second time would mean the restore did not do what it says.
+        if (request.restoreFeeStroops === undefined || restored) return reject("RESTORE_REQUIRED");
+        try {
+          await restore(record, request, error.keys);
+        } catch (failed) {
+          if (failed instanceof Refusal) return reject(failed.code, failed.detail);
+          throw failed;
+        }
+        return prepare(await store.get(record.id), request, expected, supplied, true);
+      }
       // A Refusal is a decision; anything else (provider or database fault) leaves the row resumable.
       if (error instanceof Refusal && UNAVAILABLE.includes(error.code)) throw new EstimateUnavailable(error.code, error.detail);
       if (error instanceof Refusal && error.code !== "STALE_EXECUTION" && error.code !== "ILLEGAL_TRANSITION") return reject(error.code, error.detail);
@@ -294,12 +344,51 @@ export function createPipeline(deps: PipelineDeps) {
   }
 
   /**
+   * Restores archived entries in transactions of their own, under this action's lane. Each is stored before it is sent and
+   * followed by its hash like any other. One whose outcome is not known leaves the action resumable: asked again, the
+   * simulation shows what is still archived, and the lane is not used again until the earlier restore cannot land.
+   */
+  async function restore(record: ExecutionRecord, request: ActionRequest, keys: xdr.LedgerKey[]): Promise<void> {
+    const server = await client.rpc();
+    for (const batch of await restoreBatches(server, keys)) {
+      let row: ExecutionRecord | undefined;
+      for (let attempt = 0; attempt < 8 && row?.state !== "PROPOSED"; attempt++) {
+        row = await store.open({
+          actionKey: `restore:${record.id}:${attempt}`, kind: "RESTORE",
+          expected: { source: request.source, restore: batch.map((k) => k.toXdr("base64")) },
+        });
+      }
+      if (row?.state !== "PROPOSED") throw new EstimateUnavailable("RESTORE_NOT_DONE");
+      const [account, latest] = await together([server.getAccount(request.source), server.getLatestLedger()]);
+      const now = Number(latest.closeTime);
+      const maxTime = now + 60;
+      const tx = await restoreTransaction(server, {
+        source: request.source, sequence: account.sequenceNumber(), passphrase, keys: batch,
+        maxFee: request.restoreFeeStroops!, timebounds: { minTime: minTimeOf(row, now), maxTime },
+      });
+      const fee = BigInt(tx.fee);
+      row = await store.transition(row.id, row.version, "VALIDATED");
+      row = await store.transition(row.id, row.version, "RESERVED");
+      row = await store.transition(row.id, row.version, "SIMULATED", {
+        effect: { maxFeeStroops: fee.toString() }, ...(deps.reservation ? { reservation: deps.reservation(fee) } : {}),
+      });
+      const signature = await deps.envelopeSigner.signEnvelope(tx.toXdr(), passphrase);
+      tx.addSignature(deps.envelopeSigner.publicKey, Buffer.from(signature).toString("base64"));
+      row = await store.transition(row.id, row.version, "SIGNED_PERSISTED", {
+        txHash: Buffer.from(tx.hash()).toString("hex"), signedXdr: tx.toXdr(), validUntil: maxTime,
+      });
+      const sent = await submit(row);
+      if (sent.state !== "CONFIRMED" && sent.state !== "RECONCILED") throw new EstimateUnavailable("RESTORE_NOT_DONE");
+    }
+  }
+
+  /**
    * The envelope for a simulation, declaring also what a pinned pool writes only once time has moved. A widening the fee
    * ceiling has no room for is left off: it never turns a request that fits into one that is refused.
    */
-  async function assemble(server: RpcPort, tx: Transaction, simulation: Simulation, maxFee: bigint): Promise<Transaction> {
+  async function assemble(server: RpcPort, tx: Transaction, simulation: Simulation, request: ActionRequest): Promise<Transaction> {
     const wider = rpc.assembleTransaction(tx, await widenSimulation(server, simulation)).build();
-    return BigInt(wider.fee) <= maxFee ? wider : rpc.assembleTransaction(tx, simulation).build();
+    return BigInt(wider.fee) <= ceiling(wider, request) ? wider : rpc.assembleTransaction(tx, simulation).build();
   }
 
   async function simulate(server: RpcPort, tx: Transaction, mode: "record" | "enforce"): Promise<Simulation | null> {
@@ -308,7 +397,8 @@ export function createPipeline(deps: PipelineDeps) {
       if (isBudgetRefusal(result.error)) return null;
       throw new Refusal("SIMULATION_FAILED", { error: safeDiagnostic(result.error) });
     }
-    if (rpc.Api.isSimulationRestore(result)) throw new Refusal("RESTORE_REQUIRED");
+    const first = await restoreFirst(server, result);
+    if (first.length) throw new NeedsRestore(first);
     return result;
   }
 
@@ -467,13 +557,13 @@ export function createPipeline(deps: PipelineDeps) {
       let simulation = await simulate(server, built, mode);
       if (simulation) simulation = await afterLastWrite(server, built, mode, simulation);
       if (!simulation) return null;
-      const tx = await assemble(server, built, simulation, request.maxFeeStroops);
+      const tx = await assemble(server, built, simulation, request);
       assertEnvelope(tx, request, auth);
       // With nothing new declared to write it would fail the same way, for another fee.
       const before = new Set(writes(old));
       if (!writes(tx).some((key) => !before.has(key))) return null;
       const fee = BigInt(tx.fee);
-      if (fee > request.maxFeeStroops) return null;
+      if (fee > ceiling(tx, request)) return null;
       const signature = await deps.envelopeSigner.signEnvelope(tx.toXdr(), passphrase);
       tx.addSignature(deps.envelopeSigner.publicKey, Buffer.from(signature).toString("base64"));
       const spent = receiptEffect(record, failed);
@@ -564,7 +654,8 @@ export function createPipeline(deps: PipelineDeps) {
 
   /** `receipt` is the successful answer just received for this record's hash, which spares asking for it again. */
   async function reconcile(record: ExecutionRecord, receipt?: rpc.Api.GetSuccessfulTransactionResponse): Promise<ExecutionRecord> {
-    if (!deps.verifyEffect) return record;
+    // A restore has no effect of its own to judge: the action it was made for simulates again.
+    if (!deps.verifyEffect || record.kind === "RESTORE") return record;
     const verdict = await deps.verifyEffect(record, receipt);
     // Not this pipeline's to judge: it stays confirmed until the one whose action it is reads its effects.
     if (!verdict) return record;

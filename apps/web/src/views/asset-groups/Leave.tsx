@@ -2,11 +2,12 @@
  * Taking money out, now or when the cash is free, in a side sheet. You are paid your share of each coin. Nothing here
  * asks for a balance or a fee, and no missing price, switched-off flag or unreadable figure takes the way out away.
  */
+import { FROZEN } from "./EuroAdd.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { AssetBalances, AssetHolders } from "@sync-stellar/schemas";
 import { ApiFailure } from "../../lib/api.ts";
 import { useNow, useResource } from "../../lib/hooks.ts";
-import { amountProblem, coinsOf, shareCount, typedAtoms, type Coin, type Mode, type Pair } from "../../lib/asset-groups.ts";
+import { amountProblem, coinAt, coinsOf, slotOf, shareCount, typedAtoms, type Coin, type Mode, type Pair } from "../../lib/asset-groups.ts";
 import { assetApi } from "../../lib/asset-groups-api.ts";
 import type { Leg } from "../../lib/asset-groups-check.ts";
 import type { Where } from "../../lib/asset-groups-operation.ts";
@@ -67,7 +68,7 @@ export function Leave({ where, balances, holders, onClose, poolState }: {
   const [days, setDays] = useState("7");
   const [anyway, setAnyway] = useState(() => sessionStorage.getItem(failedKey(groupId)) === "1");
   const [more, setMore] = useState(anyway);
-  const [lowest, setLowest] = useState<Record<Coin, string>>({ USDC: "", XLM: "" });
+  const [lowest, setLowest] = useState<Record<Coin, string>>({ USDC: "", XLM: "", EURC: "" });
   const [giveUp, setGiveUp] = useState(anyway);
   const [given, setGiven] = useState<string[]>([]);
   const [review, setReview] = useState<Chosen | null>(null);
@@ -122,7 +123,7 @@ export function Leave({ where, balances, holders, onClose, poolState }: {
     const reserved = BigInt(held.reservedExitAtoms);
     const have = cashNow > reserved ? cashNow - reserved : 0n;
     const rounding = BigInt(balances?.positions.filter((p) => p.asset === coin).length ?? 0);
-    return claim[coin === "USDC" ? 0 : 1] + rounding <= have;
+    return claim[slotOf(coin)] + rounding <= have;
   };
   const verdict = (leg: PoolLeg): PoolStanding => {
     if (poolState) return poolState(leg);
@@ -157,22 +158,22 @@ export function Leave({ where, balances, holders, onClose, poolState }: {
     return parts.some((p) => p === null) ? null : parts.reduce((sum, p) => sum + BigInt(p!), (cashNow * shares) / BigInt(fresh.totalShares));
   };
   const before = payout(claim, balances, shares, forfeit);
-  const about: [bigint | null, bigint | null] = (["USDC", "XLM"] as const).map((coin, at) =>
+  const about: [bigint | null, bigint | null] = ([coinAt(where.group.mode as Mode, 0), "XLM"] as const).map((coin, at) =>
     (forfeit.some((l) => l.coin === coin) ? rest(coin) ?? before[at]! : claim ? claim[at]! : rest(coin))) as [bigint | null, bigint | null];
   const minimum = (coin: Coin): bigint | null => {
-    const at = coin === "USDC" ? 0 : 1;
+    const at = slotOf(coin);
     if (lowest[coin].trim()) return typedAtoms(lowest[coin]) ?? (amountProblem(lowest[coin]) === "Enter more than nothing." ? 0n : null);
     // Of what would be paid with the given-up parts left out: otherwise the contract would refuse for too little.
     return about[at] === null ? 0n : (about[at] * 99n) / 100n;
   };
-  const min: (bigint | null)[] = [minimum("USDC"), minimum("XLM")];
+  const min: (bigint | null)[] = [minimum(coinAt(where.group.mode as Mode, 0)), minimum("XLM")];
   const both = forfeit.some((l) => l.kind === "Free" && forfeit.some((o) => o.kind === "Reserved" && o.coin === l.coin));
   const tooMany = forfeit.length > MOST_GIVEN;
   const seconds = Math.round(Number(days) * 86_400);
   // A click while the figures are still being read would otherwise accept any amount without saying so.
-  const waiting = !!shares && preview.loading && !preview.data && !preview.error && !lowest.USDC.trim() && !lowest.XLM.trim();
+  const waiting = !!shares && preview.loading && !preview.data && !preview.error && Object.values(lowest).every((v) => !v.trim());
   const ready = !waiting && shares !== null && min.every((m) => m !== null) && !both && !tooMany && (how === "NOW" || (seconds >= 600 && seconds <= 30 * 86_400));
-  const unbounded = shares !== null && !waiting && coins.some((c) => about[c === "USDC" ? 0 : 1] === null && !lowest[c].trim());
+  const unbounded = shares !== null && !waiting && coins.some((c) => about[slotOf(c)] === null && !lowest[c].trim());
 
   if (review) {
     // A pool that changed since it was ticked: what was reviewed no longer holds, so it is not signed.
@@ -205,9 +206,9 @@ export function Leave({ where, balances, holders, onClose, poolState }: {
           : { kind: "WITHDRAW", shares: review.shares, min: review.min, deadlineSeconds: review.seconds }}
         lead={<>
           <p className="money-note money-lead-note">About</p>
-          <Coins figures={coins.map((c) => [c, review.about[c === "USDC" ? 0 : 1] ?? null])} />
+          <Coins figures={coins.map((c) => [c, review.about[slotOf(c)] ?? null])} />
           <p className="money-note money-lead-note">Never less than {bothCoins(review.min, coins)}</p>
-          {coins.some((c) => review.about[c === "USDC" ? 0 : 1] === null && review.min[c === "USDC" ? 0 : 1] === 0n)
+          {coins.some((c) => review.about[slotOf(c)] === null && review.min[slotOf(c)] === 0n)
             && <p className="money-note money-lead-note money-warn">Not every amount can be known now, so for those any amount is accepted.</p>}
         </>}
         done={review.how === "NOW" ? "It is in your wallet." : "Queued, not paid yet. It goes out when cash is free."}
@@ -237,6 +238,7 @@ export function Leave({ where, balances, holders, onClose, poolState }: {
 
   return (
     <Sheet title="Take out" onClose={onClose}>
+      {balances?.frozen && <Notice tone="warn">{FROZEN}</Notice>}
       <form className="money-form" aria-label="Take out" onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
@@ -264,7 +266,7 @@ export function Leave({ where, balances, holders, onClose, poolState }: {
         )}
         <AssetFailure error={preview.error} what="Working out what you would get" />
         <div className="money-get" role="status">
-          {about.some((a) => a !== null) || forfeit.length ? <><p>You get about</p><Coins figures={coins.map((c) => [c, about[c === "USDC" ? 0 : 1]])} /></>
+          {about.some((a) => a !== null) || forfeit.length ? <><p>You get about</p><Coins figures={coins.map((c) => [c, about[slotOf(c)]])} /></>
             : shares ? <p>What you would get cannot be shown yet. You can still take it out.</p> : <p>Choose how much.</p>}
         </div>
         <Choice label="When" quiet value={how} options={[["NOW", "Now"], ["QUEUE", "When cash is free"]]} onChange={setHow} />
@@ -285,7 +287,7 @@ export function Leave({ where, balances, holders, onClose, poolState }: {
               <div className="money-low" key={coin}>
                 <CoinMark coin={coin} size={18} />
                 <AmountInput label={`Lowest ${coin}`} value={lowest[coin]} onChange={(v) => setLowest((l) => ({ ...l, [coin]: v }))} />
-                <span className="money-note">{lowest[coin].trim() ? "" : about[coin === "USDC" ? 0 : 1] === null ? "Any" : `At least ${grouped(min[coin === "USDC" ? 0 : 1]!)} ${coin}`}</span>
+                <span className="money-note">{lowest[coin].trim() ? "" : about[slotOf(coin)] === null ? "Any" : `At least ${grouped(min[slotOf(coin)]!)} ${coin}`}</span>
               </div>
             ))}
           </div>

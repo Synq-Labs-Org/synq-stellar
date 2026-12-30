@@ -1,5 +1,5 @@
 /**
- * Groups that hold USDC, XLM or both: every request and answer, and the routes (docs/ASSET_VAULT.md). Amounts and shares
+ * Groups that hold USDC, XLM, both, or euros (EURC): every request and answer, and the routes (docs/ASSET_VAULT.md). Amounts and shares
  * are strings of atoms (both assets have 7 decimals). `:id` is the chat group. Old USDC groups keep their own routes.
  *
  * Signing: every route that answers with `assetOperationSchema` is signed like any group operation and sent to
@@ -17,9 +17,14 @@ const address = z.string().regex(/^[GC][A-Z2-7]{55}$/);
 const member = address;
 const positive = atomsSchema.refine((s) => s !== "0", "must be positive");
 
-export const ASSET_GROUP_MODES = ["USDC_ONLY", "XLM_ONLY", "MIXED"] as const;
+/**
+ * EURC_ONLY is a euro group: on the ledger it is the contract's one-coin mode (the same code as USDC_ONLY), with the
+ * EURC contract in the coin slot the contract calls `usdc`. Fields here named `usdc...` are that first slot: in a euro
+ * group they hold euros, never dollars. Euros are never part of a two-coin group.
+ */
+export const ASSET_GROUP_MODES = ["USDC_ONLY", "XLM_ONLY", "MIXED", "EURC_ONLY"] as const;
 export type AssetGroupMode = (typeof ASSET_GROUP_MODES)[number];
-export const GROUP_ASSETS = ["USDC", "XLM"] as const;
+export const GROUP_ASSETS = ["USDC", "XLM", "EURC"] as const;
 export type GroupAsset = (typeof GROUP_ASSETS)[number];
 const mode = z.enum(ASSET_GROUP_MODES);
 const asset = z.enum(GROUP_ASSETS);
@@ -37,10 +42,15 @@ export const ASSET_REFUSALS = {
   notLinked: { code: "CAPABILITY_UNAVAILABLE", field: "links" },
   priceSources: { code: "CAPABILITY_UNAVAILABLE", field: "price_sources" },
   poolCode: { code: "CAPABILITY_UNAVAILABLE", field: "pool_code" },
+  /** A coin's issuer now holds a power over it that this build did not review, such as taking it back. */
+  coinPowers: { code: "CAPABILITY_UNAVAILABLE", field: "coin_powers" },
   /** A pool that is not, or is no longer, on the list this build reviewed. */
   poolUnreviewed: { code: "CAPABILITY_UNAVAILABLE", field: "pool_unreviewed" },
   codeChanged: { code: "CAPABILITY_UNAVAILABLE", field: "code" },
   earlierUnknown: { code: "IDEMPOTENCY_OUTCOME_UNKNOWN", field: "deposit" },
+  /** Money is lent out, so both coins cannot be added together. */
+  bothWhileLent: { code: "REQUEST_INVALID", field: "BOTH_WHILE_LENT" },
+  bothUnread: { code: "READ_UNAVAILABLE", field: "BOTH_UNREADABLE" },
   otherVault: { code: "SCHEDULE_REFUSED", field: "group_has_vault" },
   /** A group made to hold these gets no vault of the earlier kind. */
   heldForCoins: { code: "SCHEDULE_REFUSED", field: "group_holds_coins" },
@@ -101,7 +111,7 @@ export const proposeAssetTermsRequestSchema = z.strictObject({
   /** The members of the new version. Leaving someone out removes them, and needs their signature while they hold shares. */
   memberIds: z.array(uuidSchema).min(1).max(16),
   /** A missing asset means the agent may do nothing with it. An asset the mode does not hold is refused. */
-  limits: z.strictObject({ USDC: limits.optional(), XLM: limits.optional() }),
+  limits: z.strictObject({ USDC: limits.optional(), XLM: limits.optional(), EURC: limits.optional() }),
   pools: z.array(z.strictObject({ pool: contract, asset, maxExposureBps: z.number().int().min(1).max(10_000) })).max(4),
   expensePayee: address.optional(),
   periodSeconds: z.number().int().min(86_400).max(31_536_000),
@@ -131,7 +141,8 @@ export const assetTermsSchema = z.object({
   version: z.number().int().positive(),
   mode,
   members: z.array(z.object({ address: member, userId: uuidSchema.nullable(), approved: z.boolean() })),
-  limits: z.object({ USDC: limits, XLM: limits }),
+  /** A euro group's limits are under EURC; its USDC and XLM entries are all zero. */
+  limits: z.object({ USDC: limits, XLM: limits, EURC: limits.optional() }),
   pools: z.array(z.object({ pool: contract, asset, maxExposureBps: z.number().int(), wasmHash: hex32Schema })),
   expensePayee: address.nullable(),
   price: assetPriceTermsSchema.nullable(),
@@ -212,6 +223,8 @@ export const assetBalancesSchema = z.object({
   /** `held` = `cash` + `inPools`. `reservedExit` is part of `cash`, set aside for queued withdrawals. */
   assets: z.array(z.object({ asset, heldAtoms: atomsSchema, cashAtoms: atomsSchema, reservedExitAtoms: atomsSchema, inPoolsAtoms: atomsSchema })),
   positions: z.array(z.object({ pool: contract, asset })),
+  /** A euro vault only: Circle has frozen the vault's EURC, so it cannot move. Left out when that was not read. */
+  frozen: z.boolean().optional(),
   /** The caller's own shares and what leaving would pay at book value, liquidity aside. */
   me: z.object({ sharesAtoms: atomsSchema, lockedSharesAtoms: atomsSchema, claim: pair }),
   /** The group's value in the base asset. A MIXED group's needs a price; without one there is no number, never zero. */
@@ -322,7 +335,7 @@ export const assetWithdrawalListSchema = z.object({ withdrawals: z.array(assetWi
 /** The kinds the old group operations share mean the same here, so the same signing code serves both. */
 export const ASSET_OPERATION_KINDS = [
   "MANDATE_PROPOSE", "MANDATE_APPROVAL", "PAUSE", "AGENT_REVOKE", "DEPOSIT", "REDEEM_IN_KIND", "REDEEM_REQUEST", "REDEEM_CANCEL",
-  "ASSET_UNWIND", "ASSET_PAY_OUT",
+  "ASSET_UNWIND", "ASSET_PAY_OUT", "REGISTER_INTENT",
 ] as const;
 /**
  * What the member signs, with everything needed to check it before signing. `signingPayload` is the passkey challenge
@@ -468,6 +481,7 @@ export const assetGroupRoutes = {
   assetDeposit: { ...inGroup, method: "POST", path: `${base}/deposits`, summary: "Prepare a deposit of one asset or both", body: assetDepositRequestSchema, response: assetOperationSchema },
 
   assetReviewedPools: { ...inGroup, method: "GET", path: `${base}/reviewed-pools`, summary: "Reviewed lending pools for each coin of the group", response: assetReviewedPoolsSchema },
+  assetSplitDraft: { ...inGroup, method: "GET", path: `${base}/split-draft`, summary: "The rules in force changed to spread each lent coin over two pools, for proposing; refused when there is nothing to split", response: proposeAssetTermsRequestSchema },
   assetPoolFacts: { ...inGroup, method: "GET", path: `${base}/pool-facts`, summary: "What each lending pool of the group can pay now, each read on its own", query: z.strictObject({ sharesAtoms: positive.optional() }), response: assetPoolFactsSchema },
   assetExitPreview: { ...inGroup, method: "GET", path: `${base}/exit-preview`, summary: "What leaving with these shares pays at book value", query: z.strictObject({ sharesAtoms: positive }), response: assetExitPreviewSchema },
   assetExit: { ...inGroup, method: "POST", path: `${base}/exits`, summary: "Prepare leaving now with both assets", body: assetExitRequestSchema, response: assetOperationSchema },

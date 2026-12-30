@@ -1,4 +1,5 @@
 /** What happened in a group, one line per thing by day, and what was signed in this tab. */
+import { useOutcome } from "./asset-groups/useApproval.ts";
 import { useEffect, useState } from "react";
 import type { ChatEvent } from "@sync-stellar/schemas";
 import { api } from "../lib/api.ts";
@@ -103,6 +104,18 @@ function together(events: readonly ChatEvent[], names: Names): Item[] {
   return items;
 }
 
+/** Signed here with no answer back: looked up by itself, and said as it is once the server has a record of it. */
+function Unanswered({ operation }: { operation: TrackedOperation }) {
+  const transaction = useOutcome(operation);
+  if (transaction) return <TransactionLine transaction={transaction} title={actionName(operation.kind)} />;
+  return (
+    <div className="row">
+      <StatusTag status="unknown" />
+      <span className="grow">{actionName(operation.kind)} <span className="muted">The server gave no answer. Do not sign it again.</span></span>
+    </div>
+  );
+}
+
 /** One line of the story. `signed` is what this tab holds about its transaction, when it was signed here. */
 function Entry({ event, names, signed, times, ask }: { event: ChatEvent; names: Names; signed: TrackedOperation | undefined; times: number; ask: boolean }) {
   const [open, setOpen] = useState(false);
@@ -173,12 +186,7 @@ export function Activity({ groupId, events, names, stream = "live" }: { groupId:
             {here.map((o) => {
               if (o.executionId && unresolved(o)) return <Execution key={o.operationId} id={o.executionId} title={actionName(o.kind)} onUpdate={o} />;
               if (o.transaction) return <TransactionLine key={o.operationId} transaction={o.transaction} title={actionName(o.kind)} />;
-              return (
-                <div className="row" key={o.operationId}>
-                  <StatusTag status="unknown" />
-                  <span className="grow">{actionName(o.kind)} <span className="muted">The server gave no answer. Do not sign it again.</span></span>
-                </div>
-              );
+              return <Unanswered key={o.operationId} operation={o} />;
             })}
           </div>
         </section>

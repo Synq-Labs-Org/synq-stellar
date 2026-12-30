@@ -9,7 +9,7 @@ function said(current: Exclude<Current, { kind: "none" }>): { amount: string | n
   if (current.kind === "unreadable") return { amount: null, words: "Not known" };
   const server = current.server;
   const amount = current.kind === "kept" ? current.kept.atoms : current.server.amountAtoms;
-  if (server && ENDED.has(server.state)) return { amount, words: server.state === "RECOVERED" ? "Came back" : "Arrived" };
+  if (server && ENDED.has(server.state)) return { amount, words: server.state === "RECOVERED" ? "Came back" : server.kind === "GROUP" ? "Added to the group" : "Arrived" };
   if (server?.state === "RECOVERY_NEEDED") return { amount, words: "Coming back" };
   if (server && ["BRIDGING", "AWAITING_ATTESTATION", "DESTINATION_PENDING"].includes(server.state)) return { amount, words: "On its way" };
   if (server?.state === "SOURCE_REJECTED") return { amount, words: "Needs a look" };

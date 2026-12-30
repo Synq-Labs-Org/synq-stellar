@@ -13,7 +13,8 @@ import { I128_MAX, Refusal } from "@sync-stellar/domain";
 export const ASSET_USDC = 0 as const;
 export const ASSET_XLM = 1 as const;
 export type AssetIndex = 0 | 1;
-export type AssetMode = "USDC_ONLY" | "XLM_ONLY" | "MIXED";
+/** EURC_ONLY: a euro group. Its coin is in the first slot, the one the terms call `usdc`. */
+export type AssetMode = "USDC_ONLY" | "XLM_ONLY" | "MIXED" | "EURC_ONLY";
 export const ASSET_ACTION = { SUPPLY: 1, WITHDRAW: 2, EXPENSE: 512 } as const;
 export type AssetActionName = keyof typeof ASSET_ACTION;
 
@@ -181,10 +182,10 @@ const isAddress = (v: unknown): v is string => typeof v === "string" && ADDRESS.
 const isStringArray = (v: unknown, check: (x: unknown) => boolean): v is string[] =>
   Array.isArray(v) && v.every(check) && new Set(v).size === v.length;
 const isContract = (v: unknown): v is string => isAddress(v) && v.startsWith("C");
-const isMode = (v: unknown): v is AssetMode => v === "USDC_ONLY" || v === "XLM_ONLY" || v === "MIXED";
+const isMode = (v: unknown): v is AssetMode => v === "USDC_ONLY" || v === "XLM_ONLY" || v === "MIXED" || v === "EURC_ONLY";
 
 export function allowsAsset(mode: AssetMode, asset: AssetIndex): boolean {
-  return mode === "MIXED" || (mode === "USDC_ONLY" ? asset === ASSET_USDC : asset === ASSET_XLM);
+  return mode === "MIXED" || (mode === "XLM_ONLY" ? asset === ASSET_XLM : asset === ASSET_USDC);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ const start = (env: Record<string, string>) => spawnSync(process.execPath, [MAIN
 describe("a wrong ARRIVAL_ROUTES stops the server", () => {
   it.each([
     ["an unknown name", { ARRIVAL_ROUTES: "arc" }, 'no route is named "arc"'],
-    ["a blocked pair", { ARRIVAL_ROUTES: "bridge.base-stellar-testnet" }, "cannot be opened"],
+    ["a blocked pair", { ARRIVAL_ROUTES: "bridge.avalanche-stellar-testnet" }, "cannot be opened"],
     ["another network", { ARRIVAL_ROUTES: FLAG, STELLAR_NETWORK_PASSPHRASE: "Public Global Stellar Network ; September 2015" }, "not Stellar testnet"],
   ])("on %s", (_name, env, said) => {
     const run = start(env);

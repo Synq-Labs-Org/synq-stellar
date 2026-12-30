@@ -5,7 +5,7 @@ import type { ExecutionRecord, ExecutionStore } from "./states.ts";
  * Actions a member's request makes under a key of its own. A member told that one failed asks again under a new key, so
  * its signed bytes must not stay sendable. Workers' actions keep one key and resume the same bytes instead.
  */
-const REQUEST_KINDS: readonly string[] = ["SPONSORED", "ACCOUNT_DEPLOY", "CONTRACT_DEPLOY", "PAYMENT"];
+const REQUEST_KINDS: readonly string[] = ["SPONSORED", "ACCOUNT_DEPLOY", "CONTRACT_DEPLOY", "PAYMENT", "RESTORE"];
 
 export const isRequestKind = (record: ExecutionRecord): boolean => REQUEST_KINDS.includes(record.kind);
 

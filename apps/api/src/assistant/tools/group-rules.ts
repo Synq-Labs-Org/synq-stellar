@@ -5,7 +5,7 @@
 import type { DraftRule, ToolInput } from "@sync-stellar/assistant/shapes";
 import type { AssetTermsDto, Mandate } from "@sync-stellar/schemas";
 import { dateWords } from "../options.ts";
-import { amount, count, done, groupOf, must, recordLook, sentence, short, unknown, type About, type Coin, type Ctx, type Draft } from "./kit.ts";
+import { amount, count, done, groupOf, must, recordLook, sentence, short, unknown, type About, type Ctx, type FactCoin, type Draft } from "./kit.ts";
 import { coinService, kindOf } from "./group-money.ts";
 
 type Label = "RULE_IN_FORCE" | "RULE_PROPOSED";
@@ -32,10 +32,11 @@ const date = (at: Date): string => (Number.isNaN(at.getTime()) ? "a date that ca
 const unix = (seconds: string): Date => new Date(Number(seconds) * 1000);
 
 function coinRules(terms: AssetTermsDto): Rule[] {
-  const coins: Coin[] = terms.mode === "USDC_ONLY" ? ["USDC"] : terms.mode === "XLM_ONLY" ? ["XLM"] : ["USDC", "XLM"];
+  const coins: FactCoin[] = terms.mode === "USDC_ONLY" ? ["USDC"] : terms.mode === "XLM_ONLY" ? ["XLM"]
+    : terms.mode === "EURC_ONLY" ? ["EURC"] : ["USDC", "XLM"];
   const rules: Rule[] = [[null, `${HOLDS}${coins.join(" and ")}. ${ENDS}${date(new Date(terms.expiresAt))}`]];
   for (const coin of coins) {
-    const l = terms.limits[coin];
+    const l = terms.limits[coin]!;
     rules.push(
       ["minLiquidBps", `at least ${pct(l.minLiquidBps)} of the ${coin} stays as cash`],
       ["maxActionAtoms", `the agent may move at most ${amount(l.maxActionAtoms, coin)} in one step`],

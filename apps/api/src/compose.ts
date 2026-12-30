@@ -15,8 +15,13 @@ import {
 import { checkRoute, createEvmReader, createIrisClient, STELLAR, type AttestationSource, type RouteStatus } from "@sync-stellar/plugin-cctp";
 import type { Manifest } from "@sync-stellar/registry";
 import { requestByInviteHash } from "@sync-stellar/conversation";
+import { TESTNET_PAYMENTS } from "@sync-stellar/schemas";
+import { FEES, testnetPrices } from "./payments/config.ts";
+import { createWake } from "./wake/index.ts";
 import { createSponsor, type Quota, type SponsorDeps, type SponsorPolicy } from "@sync-stellar/sponsor";
+import { reviewedPoolCodes } from "@sync-stellar/asset-groups";
 import { ASSET_EXIT_KINDS, assetGroupOptions, composeAssetGroups, type AssetGroupsOptions } from "./asset-groups.ts";
+import { composeGoals, goalMoney, type GoalOptions } from "./goals/index.ts";
 import type { MemberRelayer, PrivateMembers } from "./private-member.ts";
 import { accountChecks } from "./account-checks.ts";
 import { startPrivate, startRelayer, type RelayerSettings } from "./private/config.ts";
@@ -26,7 +31,9 @@ import type { PayInDeps } from "./private/payin.ts";
 import { offPrivate } from "./private/port.ts";
 import { wiringChecks } from "./wiring-checks.ts";
 import { passkeyChecks } from "./passkey-checks.ts";
+import { createAccountSends } from "./account-send/service.ts";
 import { agentPort } from "./adapters/agent.ts";
+import { composeDepartures } from "./departures/compose.ts";
 import { composeArrivals, laterInvoices, type ArrivalsComposeOptions } from "./arrivals/compose.ts";
 import type { ArrivalInvoicePort } from "./arrivals/service.ts";
 import type { Invoices } from "@sync-stellar/invoices";
@@ -111,19 +118,26 @@ export const DEFAULT_LIMITS: Record<"calls" | "safety" | "safetyShared" | "exit"
 };
 
 /** What one sponsored member call may cost and draws on. */
-export function callPolicy(fn: string, limits: typeof DEFAULT_LIMITS): SponsorLimits & Pick<SponsorPolicy, "pool" | "overflow"> {
+export function callPolicy(fn: string, limits: typeof DEFAULT_LIMITS): SponsorLimits & Pick<SponsorPolicy, "pool" | "overflow" | "memberRestores"> {
   const part = (pool: string, { perSession, perAccount, global }: SponsorLimits) => ({ pool, perSession, perAccount, global });
+  // Our fee payer restores nothing for a member: they pay for waking their own data (apps/api/src/wake). Safety calls and
+  // a new passkey go as they did before, within their usual ceiling: who pays there is for the owner to decide.
+  const mine = { memberRestores: true };
   if (SAFETY_CALLS.has(fn)) return { ...limits.safety, pool: "safety", overflow: part("safety-shared", limits.safetyShared) };
   if (EXIT_CALLS.has(fn)) {
     return {
-      ...limits.exit, pool: "exit", overflow: part("exit-shared", limits.exitShared),
+      ...limits.exit, ...mine, pool: "exit", overflow: part("exit-shared", limits.exitShared),
       ...(fn === "unwind_for_exit" || fn === "redeem_in_kind" || fn === "pay_out_former" ? { maxFeeStroops: limits.heavyExitMaxFeeStroops } : {}),
     };
   }
   // A repayment may be the step before leaving in kind, which a vault with debt refuses, and the server cannot tell it
   // from any other repayment. It is counted as ordinary, and moves to the member's exit share when that has no room.
-  if (fn === "repay_debt") return { ...limits.calls, overflow: part("exit", limits.exit) };
-  return fn === "propose" || fn === "activate" ? { ...limits.calls, maxFeeStroops: limits.proposalMaxFeeStroops } : limits.calls;
+  if (fn === "repay_debt") return { ...limits.calls, ...mine, overflow: part("exit", limits.exit) };
+  if (fn === "add_context_rule") return limits.calls;
+  if (fn === "activate") return { ...limits.calls, maxFeeStroops: limits.proposalMaxFeeStroops };
+  // Takes the member's shares out of the vault on the way, so it costs what leaving does. Still counted as ordinary.
+  if (fn === "give_from_vault") return { ...limits.calls, ...mine, maxFeeStroops: limits.heavyExitMaxFeeStroops };
+  return fn === "propose" ? { ...limits.calls, ...mine, maxFeeStroops: limits.proposalMaxFeeStroops } : { ...limits.calls, ...mine };
 }
 
 /** No room in this pool, or under this account's floor: another way of paying may be tried, nothing having been sent. */
@@ -132,7 +146,7 @@ const NO_ROOM = ["SPONSOR_QUOTA_EXCEEDED", "SPONSOR_BALANCE_LOW", "SPONSOR_BALAN
 /** Calls that take authority away. */
 const SAFETY_CALLS = new Set(["pause", "revoke_agent", "remove_context_rule"]);
 /** Calls that take a member's own money out, or free it to go. */
-const EXIT_CALLS = new Set(["request_redeem", "unwind_for_exit", "cancel_redeem", "redeem_in_kind", "cancel_intent", "pay_out_former"]);
+const EXIT_CALLS = new Set(["take_back", "request_redeem", "unwind_for_exit", "cancel_redeem", "redeem_in_kind", "cancel_intent", "pay_out_former"]);
 
 export interface GroupOptions {
   /** Public key of the agent the mandate names. The API never holds its secret. */
@@ -161,6 +175,8 @@ export interface ComposeOptions {
   readonly payments?: PaymentsOptions | null;
   /** Asset groups. Read from the environment when not given. */
   readonly assetGroups?: AssetGroupsOptions;
+  /** Goals: a test's own reads. */
+  readonly goals?: GoalOptions;
   /** PRIVATE_PREVIEW=1. The relayer may also be attached later. */
   readonly privateMembers?: { readonly enabled: boolean; readonly relayer?: MemberRelayer };
   readonly swaps?: SwapOptions;
@@ -170,6 +186,8 @@ export interface ComposeOptions {
   readonly email?: { readonly keys: EmailKeys; readonly limits?: Partial<EmailLimits> };
   /** The `sign_in.wallet` flag: signing in with an outside wallet. Off unless set. */
   readonly walletLogin?: boolean;
+  /** Which chains money may leave to (DEPARTURE_ROUTES). Left out, none is. */
+  readonly departureRoutes?: string | undefined;
   /** Which routes from other chains are open (ARRIVAL_ROUTES). Left out, none is. */
   readonly arrivalGate?: ArrivalsComposeOptions["gate"];
   /** The `ACCOUNT_CLOSING` flag: asking to close an account, and the worker that closes it. Off unless set. */
@@ -195,12 +213,16 @@ export interface Composed {
   readonly exitCheck?: ExitCheckService;
   /** Starts the private relayer and, where they are switched on and the pool is the named one, private payments. Before the server is built. */
   readonly startPrivate?: (settings: RelayerSettings) => Promise<{ tick(): Promise<string[]>; close(): Promise<void> }>;
+  /** Looks up sent transfers out of members' own accounts. Never sends. */
+  readonly accountSends?: { tick(): Promise<string[]> } | undefined;
   /** Private members of groups; null without asset groups. */
   readonly privateMembers?: PrivateMembers | null;
   readonly attachMemberRelayer?: (relayer: MemberRelayer) => void;
   readonly attachArrivalInvoices?: (invoices: ArrivalInvoicePort) => void;
   /** Puts the account and passkey checks in front of what moves a business's money. */
   readonly checkInvoices?: (invoices: Invoices) => Invoices;
+  /** The account and passkey checks before a pay link names a member as the one paid. */
+  readonly checkPayee?: (userId: string) => Promise<void>;
 }
 
 export function composePorts(options: ComposeOptions): Composed {
@@ -228,7 +250,7 @@ export function composePorts(options: ComposeOptions): Composed {
   const store = createExecutionStore(pool);
   const ports: Partial<Ports> = {
     standing: standingPort(client),
-    closing: createClosing({ pool, client, keys, enabled: options.closing ?? false }),
+    closing: createClosing({ pool, client, keys, enabled: options.closing ?? false, goals: goalMoney(client, options.goals) }),
     identity, loginMethods, walletSignIn, wallets: walletPort({ pool, client, pins: TESTNET_SMART_ACCOUNT, origin, external: options.externalWallets ?? false }),
     ...(options.email ? {
       emailSignIn: emailSignInPort({
@@ -242,7 +264,9 @@ export function composePorts(options: ComposeOptions): Composed {
     } : {}),
   };
 
-  const checked = accountChecks(pool, createAccountBindings(config));
+  const bindings = createAccountBindings(config);
+  const checked = accountChecks(pool, bindings);
+  let accountSends: ReturnType<typeof createAccountSends> | undefined;
   const current = passkeyChecks(pool, client, TESTNET_SMART_ACCOUNT.webauthnVerifier);
   // Switched off, linking is refused as unavailable with nothing read.
   if (options.externalWallets) ports.wallets = current.wallets(ports.wallets!);
@@ -256,7 +280,10 @@ export function composePorts(options: ComposeOptions): Composed {
   const attachMemberRelayer = (relayer: MemberRelayer) => { memberRelayer = relayer; };
 
   let payIn: PayInDeps | null = null;
+  let departureSigning: { approvals: ReturnType<typeof createApprovals>; sponsorFor: SponsorFactory; origin: string } | null = null;
+  let privatePoolId: string | null = null;
   const privacy = async (settings: RelayerSettings) => {
+    privatePoolId = settings.pool;
     const sender = startRelayer(settings, { pool, client });
     // One queue for the relayer's account, whoever asks.
     attachMemberRelayer({
@@ -350,20 +377,35 @@ export function composePorts(options: ComposeOptions): Composed {
     });
     const approvalsFor = (approvalTtlSeconds: number) => createApprovals({ ...config, sponsorAddress: sponsor.publicKey, approvalTtlSeconds });
     payIn = { approvals, sponsorFor, origin };
+    Object.assign(ports, { wake: createWake({ pool, client, origin, approvals, sponsorFor, anyAccount: sponsor.publicKey, recipient: sponsor.publicKey,
+      usdc: { prices: options.payments?.prices ?? testnetPrices(client), fees: options.payments?.fees ?? FEES, recipient: (options.payments?.deployment ?? TESTNET_PAYMENTS).feeRecipient } }) });
+    accountSends = createAccountSends({ pool, client, origin, approvals, sponsorFor, bindings, reconcile: deployer.reconcile });
+    Object.assign(ports, { accountSends: current.accountSends(accountSends) });
+    departureSigning = { approvals, sponsorFor, origin };
     const deps = {
       pool, client, origin, identity, approvals, approvalsFor, accounts, deployer, sponsorFor, recoverySponsorFor,
       // Someone out of the chat may still sign what takes their own shares out or stops the agent.
       holderExit: async (userId: string, groupId: string, kind: string) =>
-        ASSET_EXIT_KINDS.has(kind) && (await ports.assetGroups!.stillHolds(userId, groupId)),
+        (ASSET_EXIT_KINDS.has(kind) && (await ports.assetGroups!.stillHolds(userId, groupId)))
+        || (kind === "GOAL_TAKE_BACK" && (await ports.goals!.mayTakeBack(userId, groupId))),
     };
     Object.assign(ports, { account: accountPort(deps), sponsor: checked.sponsor(current.sponsor(sponsorPort(deps))) });
     const asset = composeAssetGroups({
       pool, client, origin, sponsor, store: ordinary, approvals, limits: limits.group, inner: ports.sponsor!, agent: groups?.agent ?? null,
-      options: options.assetGroups ?? assetGroupOptions(process.env), market: () => groups?.market ?? testnetMarketReader(client, client.network.rpcUrl), ...poll,
+      options: options.assetGroups ?? assetGroupOptions(process.env), // New rules may name any listed pool that runs the listed code; what is supplied is judged again when it is.
+      market: () => groups?.market ?? { ...testnetMarketReader(client, client.network.rpcUrl), pools: () => reviewedPoolCodes(client) }, ...poll,
       privateMembers: options.privateMembers && { enabled: options.privateMembers.enabled, relayer: () => memberRelayer },
     });
     privateMembers = asset.privateMembers;
     Object.assign(ports, { sponsor: asset.sponsor, assetGroups: checked.assetGroups(asset.assetGroups) });
+    const goal = composeGoals({
+      pool, client, origin, approvals, payer: sponsor.publicKey, inner: ports.sponsor!, ...(options.goals ? { options: options.goals } : {}),
+      contracts: () => [
+        ...(privatePoolId ? [privatePoolId] : []),
+        ...Object.values(options.payments?.deployment ?? {}).filter((v): v is string => typeof v === "string" && /^C[A-Z2-7]{55}$/.test(v)),
+      ],
+    });
+    Object.assign(ports, { sponsor: goal.sponsor, goals: goal.goals });
   }
   // Reads and simulations only. The fee payer's address is all it is given of the sponsor.
   const exitCheck = createExitCheck({
@@ -385,14 +427,18 @@ export function composePorts(options: ComposeOptions): Composed {
     ? composeSwaps({ pool, client, relyingParty, payments, paymentOptions: options.payments!, options: options.swaps, ...(options.poll ? { poll: options.poll } : {}) })
     : undefined;
   if (swaps) Object.assign(ports, { swaps: current.swaps(swaps.port) });
+  // Money out needs no group: it is the member's own account and nothing else.
+  Object.assign(ports, { departures: current.departures(composeDepartures({
+    pool, client, opened: options.departureRoutes, ...(departureSigning ? { signing: departureSigning } : {}),
+  })) });
   // The worker's one pass finds out about both.
   const paid = payments ? { payments: swaps ? { ...payments, tick: async () => [...await payments.tick(), ...await swaps.tick()] } : payments } : {};
-  if (!groups) return { ports, exitCheck, privateMembers, startPrivate: privacy, ...paid };
+  if (!groups) return { ports, exitCheck, privateMembers, accountSends, startPrivate: privacy, ...paid };
 
   const wired = wiringChecks(pool, client, pins);
   if (ports.sponsor) ports.sponsor = wired.sponsor(ports.sponsor);
   // Left unwired, so every route answers CAPABILITY_UNAVAILABLE and /v1/capabilities says so.
-  if (mismatched.length) return { ports, exitCheck, privateMembers, startPrivate: privacy, ...paid };
+  if (mismatched.length) return { ports, exitCheck, privateMembers, accountSends, startPrivate: privacy, ...paid };
 
   const market = groups.market ?? testnetMarketReader(client, client.network.rpcUrl);
   const asset = groups.asset ?? STELLAR.usdc;
@@ -472,7 +518,7 @@ export function composePorts(options: ComposeOptions): Composed {
   // Invoices are composed after this, and hand themselves in.
   const arrivalInvoices = laterInvoices();
   ports.arrivals = current.arrivals(composeArrivals({
-    pool, client, store: ordinary, limits: limits.receiver, invoices: arrivalInvoices.port, ...(sponsor ? { sponsor } : {}), ...(options.arrivalGate ? { gate: options.arrivalGate } : {}), ...poll,
+    pool, client, store: ordinary, limits: limits.receiver, invoices: arrivalInvoices.port, ...(sponsor ? { sponsor } : {}), ...(ports.assetGroups ? { groups: ports.assetGroups } : {}), ...(options.arrivalGate ? { gate: options.arrivalGate } : {}), ...poll,
   }));
-  return { ports, exitCheck, privateMembers, startPrivate: privacy, deployment, ...paid, attachArrivalInvoices: arrivalInvoices.attach, checkInvoices: (invoices) => current.invoices(checked.invoices(invoices)) };
+  return { ports, exitCheck, privateMembers, accountSends, startPrivate: privacy, deployment, ...paid, attachArrivalInvoices: arrivalInvoices.attach, checkInvoices: (invoices) => current.invoices(checked.invoices(invoices)), checkPayee: async (userId) => { await checked.payee(userId); await current.payee(userId); } };
 }

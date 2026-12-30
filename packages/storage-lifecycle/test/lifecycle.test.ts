@@ -1,14 +1,34 @@
 /** FIXTURE tests: no network. */
-import { Keypair, Networks, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Address, hash, Keypair, Networks, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { buildPlan, buildTransactions, rank, scanVault, addr, balance, bytes32, persistent, variant, type Limits } from "../src/index.ts";
-import { ids, LATEST, seededVault } from "./fixture-ledger.ts";
+import { buildPlan, buildTransactions, code, instance, ledgersPerDay, rank, scanVault, addr, balance, bytes32, persistent, variant, type Limits } from "../src/index.ts";
+import { contractId, ids, LATEST, map, seededVault } from "./fixture-ledger.ts";
 
 const { vault, authority, asset, alice, bob } = ids;
 const limits: Limits = { footprintEntries: 400, writeEntries: 200, writeBytes: 132_096, diskReadEntries: 200, diskReadBytes: 200_000, maxExtendTo: 3_110_399 };
 const bobShares = persistent(vault, variant("Shares", addr(bob)), "x", "accounting");
 const nonce = "ab".repeat(32);
 const nonceEntry = persistent(authority, variant("Nonce", addr(alice), bytes32(nonce)), "x", "guard");
+
+describe("code held by reference", () => {
+  it("is followed to the tag entry and to the code it names, each with its own lifetime", async () => {
+    const ledger = seededVault();
+    const owner = contractId("release owner");
+    const release = Buffer.from(hash(Buffer.from("released code")));
+    const tag = persistent(owner, xdr.ScVal.scvExecutableTag("v1"), "x", "code");
+    ledger.putContract(vault, null, {});
+    ledger.put(instance(vault, "x"), xdr.ScVal.scvContractInstance(new xdr.ScContractInstance({
+      executable: xdr.ContractExecutable.contractExecutableExternalRef(new xdr.ContractExecutableExternalRef({ executableOwner: Address.fromString(owner).toScAddress(), tag: "v1" })),
+      storage: [new xdr.ScMapEntry({ key: variant("Config"), val: map({ mandate: addr(ids.mandate), authority: addr(authority), asset: addr(asset) }) })],
+    })));
+    ledger.put(tag, xdr.ScVal.scvBytes(release));
+    ledger.entries.set(code(release, "x").id, { liveUntil: 0, val: xdr.LedgerEntryData.contractCode(
+      new xdr.ContractCodeEntry({ ext: xdr.ContractCodeEntryExt.v0(), hash: release, code: Buffer.alloc(100) })) });
+    const report = await scanVault(ledger.port, vault, { members: [bob] });
+    expect(report.entries.find((e) => e.label === "vault code reference")?.state).toBe("live");
+    expect(report.entries.find((e) => e.label === "vault code")?.state).toBe("archived");
+  });
+});
 
 describe("scanVault", () => {
   it("accounts for every share when all holders are named", async () => {
@@ -85,5 +105,11 @@ describe("plan", () => {
     ledger.simulationError = "fixture failure";
     const txs = await buildTransactions(ledger.port, buildPlan(report.entries, { limits }), { source: alice, networkPassphrase: Networks.TESTNET });
     expect(txs.map((t) => [t.xdr, t.error])).toEqual([[null, "fixture failure"], [null, "fixture failure"]]);
+  });
+});
+
+describe("a day of ledgers", () => {
+  it.each([[2500, 34_560], [5000, 17_280], [6000, 17_280]])("at %i ms a ledger is %i ledgers, never fewer than at five seconds", (ms, ledgers) => {
+    expect(ledgersPerDay(ms)).toBe(ledgers);
   });
 });

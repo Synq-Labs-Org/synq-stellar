@@ -164,6 +164,9 @@ export function accountChecks(pool: Pool, bindings: AccountBindings) {
       },
     }),
 
+    // The address a pay link names is the one that will be paid.
+    payee: (userId: string): Promise<void> => verified(userId),
+
     recurring: (port: RecurringPort): RecurringPort => ({
       ...port,
       async approve(userId, id, input) {

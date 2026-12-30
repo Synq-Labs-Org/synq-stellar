@@ -18,6 +18,7 @@ import { ProposalCard } from "../group/decisions-tab/ProposalCard.tsx";
 import { RulesSheet } from "../group/decisions-tab/RulesSheet.tsx";
 import { Signing } from "../group/decisions-tab/Signing.tsx";
 import { StopButton, StopSheet } from "../group/decisions-tab/StopSheet.tsx";
+import { AddPool } from "../group/pools/AddPool.tsx";
 import { SignedHere } from "./Approval.tsx";
 import { AssetFailure } from "./parts.tsx";
 import { RulesForm } from "./RulesForm.tsx";
@@ -146,6 +147,10 @@ export function Rules({ termsError, ...input }: RulesInput & { termsError: unkno
   const rows = inForce.params ? agreedRows(inForce.params) : null;
   const paused = !!active?.paused;
   const stopped = !!active?.agentRevoked;
+  /** Rules that would have added a pool and ran out of time: the way to ask again stands on their card. */
+  const ranOut = expired && !!active && !!proposal?.pools.some((p) => !active.pools.some((o) => o.pool === p.pool && o.asset === p.asset));
+  const addPool = active && inRules && !open && editMembers && !paused && !stopped
+    ? <AddPool groupId={groupId} active={active} now={now} again={ranOut} onPropose={proposeEdited} /> : null;
 
   return (
     <div className="decide">
@@ -172,7 +177,7 @@ export function Rules({ termsError, ...input }: RulesInput & { termsError: unkno
       {proposal && (
         <ProposalCard proposal={proposal} before={inForce.params} first={!active} params={proposed.params} unreadable={proposed.unreadable} me={where.member}
           holders={holders} nameOf={nameOf} named={named} now={now} canSign={mustSign || holderVote} onSign={signProposal}
-          onStart={() => activateProposal(proposal)} starting={activation.busy} block={activationBlock} startError={activation.error} />
+          again={ranOut ? addPool : undefined} onStart={() => activateProposal(proposal)} starting={activation.busy} block={activationBlock} startError={activation.error} />
       )}
       {activated && <TransactionLine transaction={activated} title="New rules" />}
 
@@ -204,6 +209,7 @@ export function Rules({ termsError, ...input }: RulesInput & { termsError: unkno
           <AgreedRows rows={rows} reading={!terms && !termsError} />
           {paused && <Notice tone="warn">The group is paused.</Notice>}
           {stopped && <Notice tone="warn">The agent is stopped.</Notice>}
+          {!ranOut && addPool}
         </section>
       )}
 

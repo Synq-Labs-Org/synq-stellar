@@ -1,8 +1,14 @@
+import { boundedLedgerMs, DEFAULT_LEDGER_MS, ledgersFor } from "@sync-stellar/domain";
 import { Operation, SorobanDataBuilder, TransactionBuilder, Account, rpc, xdr } from "@stellar/stellar-sdk";
 import type { Observed, ReadPort } from "./entries.ts";
 import type { Role } from "./keys.ts";
 
 export const DAY_LEDGERS = 17_280;
+/**
+ * The ledgers to count as one day, at the network's close time. Never fewer than at five seconds: the contracts' own
+ * thresholds are ledger counts made at that figure.
+ */
+export const ledgersPerDay = (ledgerMs: number = DEFAULT_LEDGER_MS): number => Math.max(DAY_LEDGERS, ledgersFor(86_400, ledgerMs));
 
 export interface RankedEntry extends Observed {
   readonly risk: "lost-sight" | "archived" | "expiring" | "ok" | "absent";
@@ -35,16 +41,19 @@ export interface Limits {
   readonly diskReadBytes: number;
   /** Longest lifetime an entry may be given, in ledgers after the current one. */
   readonly maxExtendTo: number;
+  /** The network's target close time; five seconds where the node does not give it. */
+  readonly ledgerMs?: number;
 }
 
 export async function readLimits(server: ReadPort): Promise<Limits> {
-  const ids = ["configSettingContractLedgerCostV0", "configSettingContractLedgerCostExtV0", "configSettingStateArchival"] as const;
+  const ids = ["configSettingContractLedgerCostV0", "configSettingContractLedgerCostExtV0", "configSettingStateArchival", "configSettingScpTiming"] as const;
   const answer = await server.getLedgerEntries(...ids.map((id) =>
     xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId[id] }))));
   const settings = Object.assign({}, ...answer.entries.map((e) => (e.val.toJson() as { config_setting: object }).config_setting)) as {
     contract_ledger_cost_v0: Record<"tx_max_write_ledger_entries" | "tx_max_write_bytes" | "tx_max_disk_read_entries" | "tx_max_disk_read_bytes", number>;
     contract_ledger_cost_ext_v0: { tx_max_footprint_entries: number };
     state_archival: { max_entry_ttl: number };
+    scp_timing?: { ledger_target_close_time_milliseconds: number };
   };
   const cost = settings.contract_ledger_cost_v0;
   return {
@@ -54,6 +63,7 @@ export async function readLimits(server: ReadPort): Promise<Limits> {
     diskReadEntries: cost.tx_max_disk_read_entries,
     diskReadBytes: cost.tx_max_disk_read_bytes,
     maxExtendTo: settings.state_archival.max_entry_ttl - 1,
+    ledgerMs: boundedLedgerMs(Number(settings.scp_timing?.ledger_target_close_time_milliseconds)),
   };
 }
 
@@ -84,8 +94,9 @@ export interface PlanOptions {
  */
 export function buildPlan(entries: readonly Observed[], options: PlanOptions): Plan {
   const { limits } = options;
-  const warnBelow = options.warnBelow ?? 14 * DAY_LEDGERS;
-  const extendTo = Math.min(options.extendTo ?? 120 * DAY_LEDGERS, limits.maxExtendTo);
+  const day = ledgersPerDay(limits.ledgerMs);
+  const warnBelow = options.warnBelow ?? 14 * day;
+  const extendTo = Math.min(options.extendTo ?? 120 * day, limits.maxExtendTo);
   if (extendTo < warnBelow) throw new RangeError("extendTo is below the warning threshold");
   const ranked = rank(entries, warnBelow);
   const oversize: RankedEntry[] = [];

@@ -3,7 +3,7 @@
  * and the other coin of a deposit. Bigint only. Nothing here is signed; what is signed is read from the signed bytes.
  */
 import type { AssetBalances } from "@sync-stellar/schemas";
-import { COINS, type Coin } from "../../../lib/asset-groups.ts";
+import { coinAt, type Coin, type Mode } from "../../../lib/asset-groups.ts";
 import type { Leg } from "../../../lib/asset-groups-check.ts";
 
 /** `percent` of the free shares, cut and never above them. */
@@ -33,7 +33,8 @@ export function payout(claim: readonly [bigint, bigint] | null, balances: AssetB
     const less = claim[at] - (noCash ? share(cash) : unreserved ? share(reserved) : 0n);
     return less > 0n ? less : 0n;
   };
-  return COINS.map((c, i) => of(c, i as 0 | 1)) as [bigint | null, bigint | null];
+  const first = balances ? coinAt(balances.mode as Mode, 0) : "USDC";
+  return ([first, "XLM"] as const).map((c, i) => of(c, i as 0 | 1)) as [bigint | null, bigint | null];
 }
 
 /**

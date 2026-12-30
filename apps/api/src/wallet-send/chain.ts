@@ -1,11 +1,11 @@
 /**
  * What the network holds about a classic account, and the one transaction a wallet payment is. Every figure is in
- * stroops, seven decimals, for XLM and for USDC alike.
+ * stroops, seven decimals, for XLM, USDC and EURC alike.
  */
 import { Account, Address, Asset, Keypair, nativeToScVal, Operation, rpc, TransactionBuilder, xdr, type Transaction } from "@stellar/stellar-sdk";
 import type { ChainClient } from "@sync-stellar/chain-stellar";
 import { Refusal } from "@sync-stellar/domain";
-import { requireAsset, USDC, XLM } from "@sync-stellar/registry";
+import { EURC, requireAsset, USDC, XLM } from "@sync-stellar/registry";
 
 /** Half an XLM: what the network keeps back per account and per entry of its own. */
 export const BASE_RESERVE_STROOPS = 5_000_000n;
@@ -19,9 +19,11 @@ export const SEND_WINDOW_SECONDS = 300;
 /** SEP-29: an account that asks for a memo says so in its own data, and a payment without one may be lost. */
 const MEMO_REQUIRED = "config.memo_required";
 
-export type SendAsset = "XLM" | "USDC";
-export const assetOf = (symbol: SendAsset) => requireAsset(symbol === "XLM" ? XLM.id : USDC.id);
-const classicAsset = (symbol: SendAsset) => (symbol === "XLM" ? Asset.native() : new Asset("USDC", USDC.issuer!));
+export type SendAsset = "XLM" | "USDC" | "EURC";
+const SEND_ASSETS = { XLM, USDC, EURC } as const;
+/** XLM and USDC are read from the list payments use; EURC is not on it, because the router does not move it. */
+export const assetOf = (symbol: SendAsset) => (symbol === "EURC" ? EURC : requireAsset(SEND_ASSETS[symbol].id));
+const classicAsset = (symbol: SendAsset) => (symbol === "XLM" ? Asset.native() : new Asset(symbol, SEND_ASSETS[symbol].issuer!));
 
 export interface ClassicAccount {
   readonly sequence: bigint;
@@ -33,8 +35,8 @@ export interface ClassicAccount {
 }
 
 const accountKey = (address: string) => xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(address).xdrPublicKey() }));
-const usdcKey = (address: string) => xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({
-  accountId: Keypair.fromPublicKey(address).xdrPublicKey(), asset: classicAsset("USDC").toTrustLineXDRObject(),
+const lineKey = (address: string, symbol: "USDC" | "EURC") => xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({
+  accountId: Keypair.fromPublicKey(address).xdrPublicKey(), asset: classicAsset(symbol).toTrustLineXDRObject(),
 }));
 const memoKey = (address: string) => xdr.LedgerKey.data(new xdr.LedgerKeyData({ accountId: Keypair.fromPublicKey(address).xdrPublicKey(), dataName: MEMO_REQUIRED }));
 
@@ -65,8 +67,8 @@ export function walletChain(client: ChainClient) {
   }
 
   /** Null without a trustline, or with one the issuer has not authorised. `room` is what it can still receive. */
-  async function usdc(address: string): Promise<{ spendable: bigint; room: bigint } | null> {
-    const found = await entry(usdcKey(address));
+  async function trustline(address: string, symbol: "USDC" | "EURC"): Promise<{ spendable: bigint; room: bigint } | null> {
+    const found = await entry(lineKey(address, symbol));
     if (!found || found.type !== "trustline") return null;
     const line = found.trustLine;
     if ((line.flags & 1) === 0) return null;
@@ -145,6 +147,6 @@ export function walletChain(client: ChainClient) {
     return tx;
   }
 
-  return { server, account, usdc, memoRequired, now, build, signed };
+  return { server, account, trustline, memoRequired, now, build, signed };
 }
 export type WalletChain = ReturnType<typeof walletChain>;

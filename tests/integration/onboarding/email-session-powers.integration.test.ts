@@ -26,13 +26,17 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
 /** The request itself would move money, change a key or a way in, or change where money is paid. */
 const REFUSED = [
   "submitAccountSignature", "submitSignature", "consentOperation", "approveRecurringBuy", "issueInvoice",
-  "authorisePayment", "submitPayment", "authoriseSwap", "submitSwap", "submitWalletSend",
+  "authorisePayment", "submitPayment", "authoriseSwap", "submitSwap", "submitWalletSend", "createAccountSend", "submitAccountSend", "signDeparture",
   "passkeyVerify", "stepUpVerify", "emailStart", "walletLoginVerify", "removeLoginMethod", "askClose",
   "setBusinessRoles", "setBusinessReceiving",
   "putPrivateReceivingKey", "privatePayIn", "submitPrivatePayIn", "privateRelay", "privateSwapQuote", "privateSwap", "privateAddressPrepare", "privateAddress",
   "privateAddressCallPrepare", "privateAddressCall", "privateAddressClosePrepare", "privateAddressClose",
   // Private payments are off here, so these are not found; switched on, private-member.integration.test.ts asks them.
   "setPrivateMember", "relayPrivateCall",
+  // It moves money, on a passkey approval only.
+  "submitWakePayment",
+  // Holding a private request for payment is part of paying it.
+  "claimPrivatePart", "sentPrivatePart",
 ] as const satisfies readonly RouteName[];
 
 /**
@@ -49,6 +53,12 @@ const PREPARES = [
   "createWalletSend", "invoiceSigningPayload", "payCheckout", "quoteArrival", "arrivalBurn", "arrivalSource",
   "createAssetGroup", "proposeAssetTerms", "approveAssetTerms", "activateAssetTerms", "assetDeposit", "assetExit",
   "assetWithdraw", "assetUnwind", "assetCancel", "assetPayOut", "assetPause", "assetRevokeAgent", "assetDiscardTerms", "preparePrivateCall",
+  "wakeWallet", "submitWakeWallet", "wakePayment",
+  // A transfer out stands as a payment does: written down and offered for signing; only the signature moves money.
+  "createDeparture", "prepareDeparture",
+  // Into a group from another chain: prepared like a deposit.
+  "groupArrival",
+  "createGoal", "giveToGoal", "giveToGoalFromVault", "takeBackFromGoal", "cancelGoal", "declineGoal",
 ] as const satisfies readonly RouteName[];
 
 /**
@@ -56,6 +66,8 @@ const PREPARES = [
  * `removeWallet`) is neither a signer of the account nor where the member is paid.
  */
 const UNRELATED: readonly RouteName[] = [
+  // Where a member is told, never where money goes. An email session can already read what an alert would name.
+  "saveAlertPreferences", "addAlertDevice", "removeAlertDevice", "testAlert",
   "privateNotice", "createBusiness", "createInvoice", "refreshInvoice", "voidInvoice", "reviseInvoice", "createInvoiceLink", "releaseInvoiceHold",
   "revokeInvoiceLink", "attachInvoicePayment", "resolveInvoicePayment", "authLogout", "emailResend", "emailVerify",
   "completeProfile", "askExitCheck", "endSession", "logoutEverywhere", "createGroup", "setGroupHolds", "createInvite", "revokeInvite", "acceptInvite",
@@ -65,6 +77,8 @@ const UNRELATED: readonly RouteName[] = [
   "declineGroupInvitation", "createInviteLink", "revokeInviteLink", "requestByInviteLink", "removeWallet", "walletChallenge",
   "walletVerify", "cancelPayment", "cancelWalletSend", "cancelSwap", "createPaymentRequest", "abandonPaymentRequest",
   "declinePaymentRequest", "cancelPaymentRequest", "readPaymentNotice", "latestArrival",
+  // Who owes whom for a bill. A pay link pays the member's own account and nobody else's.
+  "createBill", "billPartPaidOutside", "cancelBillPart", "declineBillPart", "remindBillPart", "newPayLink", "revokePayLink", "privatePartReceived",
 ];
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -171,7 +185,11 @@ const ATTEMPTS: Record<(typeof REFUSED)[number], () => Attempt[]> = {
   submitPayment: () => [["submit", () => ({ path: url("submitPayment", w.payment), body: {} })]],
   authoriseSwap: () => [["authorisation", () => ({ path: url("authoriseSwap", w.swap), body: { signatures: [{ address: Keypair.random().publicKey(), signedEntry: "AAAA" }] } })]],
   submitSwap: () => [["submit", () => ({ path: url("submitSwap", w.swap), body: {} })]],
+  createAccountSend: () => [["a transfer of euros", () => ({ path: url("createAccountSend"), body: { payee: { type: "ADDRESS", address: Keypair.random().publicKey() }, asset: "EURC", amountAtoms: "1" } })]],
+  submitAccountSend: () => [["a signature", () => ({ path: url("submitAccountSend", w.accountSend), body: forged("AAAA")[1] })]],
   submitWalletSend: () => [["submit", () => ({ path: url("submitWalletSend", w.walletSend), body: { signedXdr: "AAAA" } })]],
+  signDeparture: () => [0, 1].map((n): Attempt => [`signDeparture signed by another passkey (${n ? "under the member's credential" : "its own"})`,
+    () => ({ path: url("signDeparture", w.departure), body: { operationId: w.departureOperation.operationId, signature: forged(w.departureOperation.signingPayload)[n]! } })]),
   passkeyVerify: () => (["OWNER", "RECOVERY"] as const).flatMap((role) => [false, true].map((approved): Attempt => [
     `a ${role} passkey ${approved ? "with a forged approval" : "with no approval"}`,
     async () => {
@@ -198,10 +216,13 @@ const ATTEMPTS: Record<(typeof REFUSED)[number], () => Attempt[]> = {
     const signature = Buffer.from(wallet.sign(sep53Hash(made.payload))).toString("base64");
     return { path: url("walletLoginVerify"), body: { challengeId: made.challengeId, networkPassphrase: TESTNET_PASSPHRASE, signature } };
   }]],
+  submitWakePayment: () => passkeySigned("submitWakePayment", () => randomUUID(), () => "AAAA"),
   setPrivateMember: () => [["taking the member's place in a group with a key of one's own", () => {
     const thief = Keypair.random().publicKey();
     return { path: url("setPrivateMember"), body: { address: thief, signature: "ab".repeat(64) } };
   }]],
+  claimPrivatePart: () => [["holding a private request", () => ({ path: url("claimPrivatePart", w.owedPrivately), body: { claim: randomUUID() } })]],
+  sentPrivatePart: () => [["saying a private request was paid", () => ({ path: url("sentPrivatePart", w.owedPrivately), body: { claim: randomUUID() } })]],
   relayPrivateCall: () => [["sending a call signed by nobody", () => ({ path: url("relayPrivateCall"), body: { operationId: randomUUID(), entry: "AAAA" } })]],
   askClose: () => [["asking to close the account", () => ({ path: url("askClose"), body: { eraseMessages: true, understood: true, leftovers: [] } })]],
   removeLoginMethod: () => [["removing the member's login wallet", () => ({ path: url("removeLoginMethod", w.loginMethod), body: undefined })]],
@@ -277,6 +298,16 @@ describe("an email session of a member with an account", () => {
     assetUnwind: () => ({ body: { pool: POOL, asset: "USDC" } }),
     assetPayOut: () => ({ body: { holder: POOL } }),
     preparePrivateCall: () => ({ body: { action: "pause" } }),
+    wakeWallet: () => ({ id: w.operation.operationId, body: {} }),
+    submitWakeWallet: () => ({ id: w.operation.operationId, body: { transaction: "AAAA" } }),
+    wakePayment: () => ({ id: w.operation.operationId, body: {} }),
+    createDeparture: () => ({ body: { domain: ARC.domain, recipient: `0x${"11".repeat(20)}`, amountAtoms: "10000000" } }),
+    prepareDeparture: () => ({ id: w.departure, body: {} }),
+    groupArrival: () => ({ id: w.groupId, body: { sourceDomain: ARC.domain, sourceToken: ARC.usdc, amountAtoms: "10000000", minSharesAtoms: "10000" } }),
+    createGoal: () => ({ body: { title: "Boat", note: "", asset: "USDC", targetAtoms: "1000000", deadline: 2_000_000_000, payee: { type: "ADDRESS", address: POOL } } }),
+    giveToGoal: () => ({ body: { amountAtoms: "1" } }),
+    giveToGoalFromVault: () => ({ body: { amountAtoms: "1", sharesAtoms: "1", minUsdcAtoms: "1", minXlmAtoms: "0" } }),
+    takeBackFromGoal: () => ({ body: { amountAtoms: "1" } }),
   };
 
   it("changes no key, way in, address or money through any route that only prepares", async () => {

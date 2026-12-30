@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { testnetDescriptor } from "@sync-stellar/domain";
 import { describe, expect, it } from "vitest";
-import { ASSETS } from "../../registry/src/assets.ts";
+import { ASSETS, EURC } from "../../registry/src/assets.ts";
+import { REVIEWED_COINS } from "../../schemas/src/coins.ts";
 import { coins, createPipeline, keypairAuthSigner, keypairEnvelopeSigner, movesOf, type ActionRequest, type RpcPort } from "../src/index.ts";
 import { createChainClient } from "../src/client.ts";
 import { addressEntry, depositScenario, FixtureRpc, fixtureContract, memoryStore } from "./fixtures.ts";
 
 const NETWORK = testnetDescriptor("https://localhost").networkId;
-const [USDC, XLM] = coins(NETWORK) as [{ contract: string; assetId: string }, { contract: string; assetId: string }];
+const [USDC, XLM] = coins(NETWORK) as unknown as [{ contract: string; assetId: string }, { contract: string; assetId: string }];
 const VAULT = fixtureContract("vault"), OTHER = fixtureContract("other"), POOL = fixtureContract("pool");
 const ADA = fixtureContract("ada"), BO = fixtureContract("bo"), RECEIVER = fixtureContract("receiver");
 
@@ -28,13 +29,17 @@ const said = (name: string, member: string, fields: Record<string, xdr.ScVal>, c
   event(contract, [symbol(name), who(member), ...more.map(who)], map(fields));
 const deposit = (amount: bigint, contract = VAULT, payer = ADA) => said("deposit", ADA, { payer: who(payer), asset: u32(0), amount: i128(amount), shares: i128(1n) }, contract);
 const read = (...events: xdr.ContractEvent[]) => movesOf([events], NETWORK);
+
+it("reads exactly the reviewed coins, each in its own vault slot", () => {
+  expect(coins(NETWORK).map((c) => [c.contract, c.slot]).sort()).toEqual(Object.values(REVIEWED_COINS).map((c) => [c.contract, c.code === "XLM" ? 1 : 0]).sort());
+});
 const usdc = (atoms: string) => ({ assetId: USDC.assetId, atoms });
 const xlm = (atoms: string) => ({ assetId: XLM.assetId, atoms });
 const one = (move: string, party: string | null, ...legs: object[]) => [{ vault: VAULT, move, party, legs }];
 
 describe("what a transaction moved", () => {
   it("names coins exactly as the registry does", () => {
-    expect(coins(ASSETS[0]!.networkId).map((c) => [c.contract, c.assetId]).sort()).toEqual(ASSETS.map((a) => [a.contract, a.id]).sort());
+    expect(coins(ASSETS[0]!.networkId).map((c) => [c.contract, c.assetId]).sort()).toEqual([...ASSETS, EURC].map((a) => [a.contract, a.id]).sort());
   });
 
   it("reads each kind of event that its transfers bear out", () => {

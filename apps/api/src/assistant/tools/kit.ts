@@ -4,12 +4,12 @@
  */
 import {
   atomsSchema, forModel, hasHidden, LIMITS, makeRef, printAmount, REASONS,
-  type Coin, type Fact, type FactLabel, type FactRef, type FactState, type FactValue, type LookKind, type LookScope, type LookStatus, type MessageRef, type PassageRef,
+  type Coin, type Fact, type FactCoin, type FactLabel, type FactRef, type FactState, type FactValue, type LookKind, type LookScope, type LookStatus, type MessageRef, type PassageRef,
   type Pending, type PersonRef, type ReasonCode, type Source, type ToolResult, type UntrustedMessage,
 } from "@sync-stellar/assistant/shapes";
 import type { TurnNames } from "@sync-stellar/assistant/pack";
 import { Refusal } from "@sync-stellar/domain";
-import { ASSETS } from "@sync-stellar/registry";
+import { ASSETS, EURC } from "@sync-stellar/registry";
 import type { OpenIntentList } from "@sync-stellar/schemas";
 import { unavailableAssetGroups } from "../../asset-groups.ts";
 import type { Ports } from "../../ports.ts";
@@ -168,7 +168,7 @@ export const groupOf = (ctx: Ctx): string => {
 
 /* ---- facts ---- */
 
-export const ASSET_IDS = Object.fromEntries(ASSETS.map((a) => [a.symbol, a.id])) as Record<Coin, string>;
+export const ASSET_IDS = Object.fromEntries([...ASSETS, EURC].map((a) => [a.symbol, a.id])) as Record<FactCoin, string>;
 
 export type Unnamed = Parameters<TurnNames["fact"]>[0];
 /** A fact, and what it is about for a later call of the same turn. */
@@ -177,7 +177,7 @@ export interface Item { readonly kind: "PAYMENT" | "SWAP" | "REQUEST" | "RECEIPT
 
 export interface About {
   readonly source: Source;
-  readonly coin?: Coin | undefined;
+  readonly coin?: FactCoin | undefined;
   readonly person?: PersonRef | null | undefined;
   readonly at?: Date | string | null | undefined;
   readonly ledger?: number | null | undefined;
@@ -213,7 +213,7 @@ export function unknown(
 }
 
 /** Whole smallest units. Anything that is not exactly that is "not known", never a zero. */
-export function money(ctx: Ctx, label: FactLabel, coin: Coin, atoms: string | bigint | null | undefined, about: About): Draft {
+export function money(ctx: Ctx, label: FactLabel, coin: FactCoin, atoms: string | bigint | null | undefined, about: About): Draft {
   const parsed = atomsSchema.safeParse(atoms === null || atoms === undefined ? "" : String(atoms));
   return parsed.success ? known(ctx, label, { kind: "MONEY", atoms: parsed.data }, { ...about, coin }) : unknown(ctx, label, { ...about, coin });
 }
@@ -234,7 +234,7 @@ export const count = (ctx: Ctx, label: FactLabel, n: number, about: About): Draf
 export const days = (ctx: Ctx, label: FactLabel, n: number, about: About): Draft => known(ctx, label, { kind: "DAYS", days: n }, about);
 
 /** An amount with its coin, inside words. */
-export const amount = (atoms: string | bigint, coin: Coin): string => printAmount(String(atoms), ASSET_IDS[coin]);
+export const amount = (atoms: string | bigint, coin: FactCoin): string => printAmount(String(atoms), ASSET_IDS[coin]);
 
 /** Addresses are only ever shown shortened. */
 export const short = (address: string): string => `${address.slice(0, 4)}…${address.slice(-4)}`;
@@ -311,4 +311,4 @@ export const recordLook = (
 
 export const refuse = (code: ReasonCode): ToolResult => ({ ok: false, code, say: REASONS[code] });
 export const failure = (error: unknown): ToolResult => refuse(codeOf(error));
-export type { Coin, MessageRef };
+export type { Coin, FactCoin, MessageRef };

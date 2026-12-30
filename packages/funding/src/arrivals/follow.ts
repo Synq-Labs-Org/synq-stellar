@@ -5,7 +5,7 @@
  * No pair flag is read here: an arrival already begun is followed and recovered with every flag off.
  */
 import { Refusal } from "@sync-stellar/domain";
-import { ARRIVAL_RECEIVER, decodeMessage, type ArrivalCreditRecord, type AttestationSource, type Hex } from "@sync-stellar/plugin-cctp";
+import { ARRIVAL_RECEIVER, DEPOSIT_RECEIVER_CODE_HASH, decodeMessage, type ArrivalCreditRecord, type AttestationSource, type Hex } from "@sync-stellar/plugin-cctp";
 import type { SourcePort } from "../ports.ts";
 import { arrivalFinalized, arrivalRecovered } from "./events.ts";
 import { arrivalAsset, type ArrivalIntent } from "./model.ts";
@@ -43,7 +43,7 @@ export function createArrivalFollower(deps: ArrivalFollowerDeps) {
     const id = arrival.intent.id;
     const tx = `0x${s.sourceTx}` as const;
     if (s.state === "SUBMITTED") {
-      const receipt = await deps.source.receipt(tx);
+      const receipt = await deps.source.receipt(tx, arrival.intent.sourceDomain);
       if (!receipt) return "SOURCE_PENDING";
       if (receipt.status !== "success") {
         await store.rejected(id, s.sourceTx, "SOURCE_TX_REVERTED");
@@ -122,7 +122,8 @@ export function createArrivalFollower(deps: ArrivalFollowerDeps) {
       // The receiver paid although no claim of this arrival may be credited: anyone can call finalize before the deadline.
       await store.quarantine(`arrival:${intent.id}:paid`, "PAID_WITHOUT_CLAIM", { arrivalId: intent.id, claimId: intent.claimId });
       if (deps.onUncredited) {
-        const paid = (await chain.events([address], from)).find((e) => arrivalFinalized(e, address) !== null);
+        const group = intent.kind === "GROUP" ? { recipient: intent.destination.recipient } : undefined;
+        const paid = (await chain.events([address], from)).find((e) => arrivalFinalized(e, address, group) !== null);
         // Not yet readable, or not yet taken: asked again.
         const told = paid ? await deps.onUncredited(arrival, paid.txHash.toLowerCase()).then(() => true, () => false) : false;
         if (!told) return { at: now + 60, note: "PAID_WITHOUT_CLAIM" };
@@ -146,11 +147,12 @@ export function createArrivalFollower(deps: ArrivalFollowerDeps) {
     if (d.type !== "RECEIVER") return null;
     if (now < d.expiresAt) return d.expiresAt;
     const info = await chain.receiverInfo(d.address);
-    if (!info.exists || info.codeHash !== ARRIVAL_RECEIVER.codeHash) return null;
+    const group = arrival.intent.kind === "GROUP" ? { recovery: arrival.intent.recovery } : undefined;
+    if (!info.exists || info.codeHash !== (group ? DEPOSIT_RECEIVER_CODE_HASH : ARRIVAL_RECEIVER.codeHash)) return null;
     /** Writes down every recovery the receiver reports, including one sent just before this process stopped. */
     const record = async () => {
       for (const e of await chain.events([d.address])) {
-        const r = arrivalRecovered(e, d.address);
+        const r = arrivalRecovered(e, d.address, group);
         if (r) await store.orphanRecovery(arrival.intent.id, e.txHash.toLowerCase(), r.amount, r.recovery);
       }
     };

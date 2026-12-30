@@ -5,7 +5,7 @@
 import type { AssetReviewedPools, AssetTermsDto, ProposeAssetTermsRequest } from "@sync-stellar/schemas";
 import { formatAtoms, parseDecimal, USDC_DECIMALS } from "./amount.ts";
 import { dateTime } from "./network.ts";
-import { coinAmount, COINS, coinsOf, MODE_NAME, type Coin, type Mode } from "./asset-groups.ts";
+import { coinAmount, coinsOf, MODE_NAME, slotOf, type Coin, type Mode } from "./asset-groups.ts";
 import { decodeParams, fromHex, isAddress, type AssetParams } from "./asset-groups-params.ts";
 import { NO_TERMS_TEXT, reviewedPools, type ShownTerms } from "./asset-groups-terms.ts";
 import { TOKENS } from "./pins.ts";
@@ -52,7 +52,7 @@ const lower = (a: bigint, b: bigint): bigint => (a < b ? a : b);
 type Spending = Pick<AssetParams, "mode" | "assets" | "expensePayee">;
 /** Whether the agent may move this coin at all: the contract needs all three limits above nothing. */
 export const may = (p: Pick<AssetParams, "assets">, coin: Coin): boolean => {
-  const l = p.assets[COINS.indexOf(coin)]!;
+  const l = p.assets[slotOf(coin)]!;
   return l.maxAction > 0n && l.maxPeriodSpend > 0n && l.agentBudget > 0n;
 };
 /**
@@ -60,14 +60,14 @@ export const may = (p: Pick<AssetParams, "assets">, coin: Coin): boolean => {
  * the two is what it can really pay.
  */
 export const payable = (p: Spending) => (p.expensePayee[0] ? coinsOf(p.mode) : []).flatMap((coin) => {
-  const l = p.assets[COINS.indexOf(coin)]!;
+  const l = p.assets[slotOf(coin)]!;
   const [once, period] = [lower(l.expenseMaxOp, l.maxAction), lower(l.expenseMaxPeriod, l.maxPeriodSpend)];
   return may(p, coin) && once > 0n && period > 0n ? [{ coin, once: lower(once, period), period }] : [];
 });
 
 /** A signed expense limit, and beside it what can really be paid where the agent's own limits are lower. */
 export function expenseWords(p: Spending, coin: Coin, limit: "once" | "period"): string {
-  const l = p.assets[COINS.indexOf(coin)]!;
+  const l = p.assets[slotOf(coin)]!;
   const set = limit === "once" ? l.expenseMaxOp : l.expenseMaxPeriod;
   const usable = payable(p).find((e) => e.coin === coin)?.[limit] ?? 0n;
   if (!p.expensePayee[0] || set === usable) return coinAmount(set, coin);
@@ -95,7 +95,7 @@ export function ruleSections(p: AssetParams, nameOf: (address: string) => string
     ],
   }];
   for (const coin of coinsOf(p.mode)) {
-    const index = COINS.indexOf(coin);
+    const index = slotOf(coin);
     const t = p.assets[index]!;
     const pools = p.pools.filter((r) => r.asset === index);
     const amount = (atoms: bigint): string => coinAmount(atoms, coin);
@@ -219,7 +219,7 @@ export function draftFrom(from: AssetTermsDto | null, now: number = Date.now()):
   };
   const price = from?.price ?? RECOMMENDED;
   return {
-    coins: { USDC: coin("USDC"), XLM: coin("XLM") },
+    coins: { USDC: coin("USDC"), XLM: coin("XLM"), EURC: coin("EURC") },
     pools: (from?.pools ?? []).map((p) => ({ pool: p.pool, coin: p.asset, most: shownPct(p.maxExposureBps) })),
     payee: from?.expensePayee ?? "",
     days: String((from?.periodSeconds ?? 86_400) / 86_400),
@@ -280,7 +280,7 @@ export function readDraft(draft: Draft, mode: Mode): { terms: Edited; problems: 
     return { pool: r.pool.trim(), asset: r.coin, maxExposureBps: most };
   });
   need(pools.length <= 4, "At most four lending pools.");
-  for (const c of COINS) need(pools.filter((r) => r.asset === c).length <= 2, `At most two lending pools for ${c}.`);
+  for (const c of coinsOf(mode)) need(pools.filter((r) => r.asset === c).length <= 2, `At most two lending pools for ${c}.`);
   need(new Set(pools.map((r) => `${r.pool} ${r.asset}`)).size === pools.length, "Each pool may be listed once for each coin.");
   const payee = draft.payee.trim();
   need(!payee || isAddress(payee), "Who expenses are paid to: write a full address, or leave it empty.");
@@ -307,7 +307,7 @@ export function readDraft(draft: Draft, mode: Mode): { terms: Edited; problems: 
     need(price.lifeBps >= price.period.bps, "The whole-life share may not be below the share for one period.");
     need(price.xlmMinBps <= price.xlmMaxBps, "The lowest XLM share may not be above the highest.");
   }
-  return { terms: { limits: { USDC: limitsOf("USDC"), XLM: limitsOf("XLM") }, pools, payee: payee || null, periodSeconds: Number(draft.days) * 86_400, price, ...(agentDays ? { agentExpiresDays: Number(agentDays) } : {}), ...(words ? { termsText: words } : {}) }, problems };
+  return { terms: { limits: { USDC: limitsOf("USDC"), XLM: limitsOf("XLM"), ...(mode === "EURC_ONLY" ? { EURC: limitsOf("EURC") } : {}) }, pools, payee: payee || null, periodSeconds: Number(draft.days) * 86_400, price, ...(agentDays ? { agentExpiresDays: Number(agentDays) } : {}), ...(words ? { termsText: words } : {}) }, problems };
 }
 
 /* ---- what a proposal is made of ---- */

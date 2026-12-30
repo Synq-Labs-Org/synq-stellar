@@ -48,6 +48,11 @@ export const FAILURES: Record<PrivateErrorCode, Said> = {
   WRONG_WORDS: said("These words don't hold your address here", "Restore the words you used to join this group."),
   CALL_UNDER_WAY: said("An earlier one isn't finished", "Wait until it is confirmed, then try again."),
   OUTCOME_UNKNOWN: said("We don't know if it happened", "Look at the group before doing it again."),
+  ALREADY_PAID: said("Already paid", "This request was paid before. Nothing was sent again."),
+  REQUEST_BEING_PAID: said("It's being paid", "Another of your devices is paying it. Wait a little."),
+  REQUEST_CLOSED: said("This request is closed", "Nothing was sent."),
+  REQUEST_UNREADABLE: said("Can't read this request", "One of you has new private words since. Ask them to send it again."),
+  NO_OPENING: said("No proof from this device", "It doesn't hold what a proof of this payment needs."),
   UNKNOWN: said("Something went wrong", "Check your balance before trying again.", "retry"),
 };
 

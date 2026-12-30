@@ -37,6 +37,15 @@ describe("what it says", () => {
     expect(viewOf(made).state).not.toBe("all");
   });
 
+  it("does not say there is nothing to take out once money has come in after the check", () => {
+    const view = viewOf({ states: ["empty", "empty", "empty", "empty"] }, { held: true });
+    expect([view.state, view.title, view.line]).toEqual(["unknown", "Not checked", "Money came in after the last check."]);
+    expect(view.people.map((p) => p.word)).toEqual(["Not checked", "Not checked", "Not checked", "Not checked"]);
+    expect(view.main).toMatchObject({ type: "ask", label: "Check now" });
+    // A check that saw money stands.
+    expect(viewOf({}, { held: true }).title).toBe("Everyone could leave");
+  });
+
   it("does not say everyone while checking, offline or unreadable", () => {
     expect(viewOf({}, {}, 4, { checking: true }).title).toBe("Checking");
     expect(viewOf({}, { offline: true }).title).toBe("Offline");

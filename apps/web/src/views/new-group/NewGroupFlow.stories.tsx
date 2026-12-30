@@ -35,6 +35,14 @@ export const LongName: Story = {
   },
 };
 export const WhatItHolds: Story = { play: fill };
+/** A euro group says what Circle can do with EURC before it is made. */
+export const EurosChosen: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByRole("textbox", { name: "Name your group" }), "Porto house{Enter}");
+    await userEvent.click(await canvas.findByRole("radio", { name: "EURC" }));
+    await expect(canvas.getByText("Circle issues EURC. It can freeze it, but not take it back.")).toBeVisible();
+  },
+};
 export const People: Story = { args: { groupId: GROUP }, parameters: { world: { hash: `#/new/${GROUP}` } } };
 export const Created: Story = {
   play: async (context) => {

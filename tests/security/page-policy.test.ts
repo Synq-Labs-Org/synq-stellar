@@ -52,6 +52,8 @@ describe("built page security policy (vite preview)", () => {
     expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
     expect(directives.get("frame-src")).toEqual(["'none'"]);
     expect(directives.get("worker-src")).toEqual(["'self'"]);
+    // The install file of the app itself, and nothing from elsewhere.
+    expect(directives.get("manifest-src")).toEqual(["'self'"]);
   });
 
   it("connects only to self and the exact network node read by the web app, with no wildcards", () => {

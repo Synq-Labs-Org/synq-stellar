@@ -1,4 +1,5 @@
 export * from "./types.ts";
+export * from "./coins.ts";
 export * from "./errors.ts";
 export * from "./store.ts";
 export * as chainReads from "./chain.ts";

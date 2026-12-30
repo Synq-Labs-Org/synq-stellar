@@ -4,6 +4,7 @@
  * read by lib/asset-groups-params.ts, compared with what is on screen and with the group, and the words shown are made
  * from them.
  */
+import { coinAt, slotOf, type Coin } from "./asset-groups.ts";
 import type { AssetGroupMode, AssetOperation, AssetTermsDto } from "@sync-stellar/schemas";
 import { fromBase64Url, verifyPrepared } from "./signing.ts";
 import { TESTNET_NETWORK_ID } from "./network.ts";
@@ -18,7 +19,7 @@ export interface ShownTerms {
   after: number;
   members: readonly string[];
   limits: AssetTermsDto["limits"] | null;
-  pools: readonly { pool: string; asset: "USDC" | "XLM"; maxExposureBps: number }[];
+  pools: readonly { pool: string; asset: Coin; maxExposureBps: number }[];
   payee: string | null;
   periodSeconds: number;
   approvalDays: number;
@@ -33,12 +34,29 @@ export interface ShownTerms {
   wordsInForce?: string;
 }
 
-export interface ReviewedPool { pool: string; codeHash: string; coins: readonly string[] }
+export interface ReviewedPool { pool: string; codeHash: string; coins: readonly string[]; name?: string; warnings?: readonly string[] }
+/** What a signer is told about a pool, whatever its state. The server's review says the same (packages/asset-groups). */
+const BY_HAND = "Prices in this pool are set by hand.";
+const ONE_KEY = "One key can change this pool's settings.";
 /** The lending pools this build has reviewed, as the server holds them (packages/asset-groups); a test compares the two. */
 const BUILD_POOLS: readonly ReviewedPool[] = [{
   pool: "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+  name: "Blend lending pool",
+  warnings: [BY_HAND, ONE_KEY],
   codeHash: "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
   coins: [TOKENS.USDC, TOKENS.XLM],
+}, {
+  pool: "CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q",
+  name: "Second Blend lending pool",
+  warnings: [BY_HAND],
+  codeHash: "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+  coins: [TOKENS.XLM],
+}, {
+  pool: "CDGXURJ3RCHLYM2RSZGKQQQ52Y2BRXDZZCWLYJEUDVC2S3BE323RNMEK",
+  name: "Sync's own test pool",
+  warnings: ["Sync runs this pool itself. It is on the test network and holds only test money.", "Prices come from a public test feed.", ONE_KEY],
+  codeHash: "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+  coins: [TOKENS.USDC, "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ"],
 }];
 let pools = BUILD_POOLS;
 export const reviewedPools = (): readonly ReviewedPool[] => pools;
@@ -53,6 +71,11 @@ export function poolProblems(p: AssetParams): string[] {
     return r.wasmHash === found.codeHash ? [] : ["A lending pool in these rules does not run the code Sync reviewed."];
   });
 }
+
+/** Whether rules name this group's own contracts and coins: a euro group's first coin is EURC, any other's USDC. */
+export const namesOwnContracts = (p: AssetParams, contracts: { vault: string; authority: string }, mode: string | null): boolean =>
+  p.vault === contracts.vault && p.authority === contracts.authority
+  && p.usdc === TOKENS[mode === "EURC_ONLY" ? "EURC" : "USDC"] && p.xlm === TOKENS.XLM;
 
 const UNREADABLE = "The rules cannot be read, so nothing is signed.";
 export function readTerms(bytes: () => Uint8Array): AssetParams {
@@ -82,12 +105,14 @@ function bodyProblems(p: AssetParams, shown: Omit<ShownTerms, "approvalDays" | "
   must(p.networkId === TESTNET_NETWORK_ID, "The rules are not for Stellar testnet.");
   must(p.vault === group.vault, "The rules are for another group's vault.");
   must(p.authority === group.authority, "The rules name another contract to hold the agent's powers.");
-  must(p.usdc === TOKENS.USDC && p.xlm === TOKENS.XLM, "The rules name other coins than USDC and XLM.");
+  // The group's first coin: the reviewed EURC contract in a euro group, USDC otherwise.
+  const first = coinAt(shown.mode, 0);
+  must(p.usdc === TOKENS[first] && p.xlm === TOKENS.XLM, first === "EURC" ? "The rules name another coin than the reviewed EURC." : "The rules name other coins than USDC and XLM.");
   must(p.mode === shown.mode, "The rules change what the group holds.");
   must(same([...p.members].sort(), [...shown.members].sort()), "The members in the rules are not exactly those shown.");
-  must(same(p.assets, [agentLimits(shown.limits?.USDC), agentLimits(shown.limits?.XLM)]), "What the agent may do differs from what is shown.");
+  must(same(p.assets, [agentLimits(shown.limits?.[first]), agentLimits(shown.limits?.XLM)]), "What the agent may do differs from what is shown.");
   must(same(p.pools.map((r) => `${r.pool} ${r.asset} ${r.maxExposureBps}`).sort(),
-    shown.pools.map((r) => `${r.pool} ${r.asset === "USDC" ? 0 : 1} ${r.maxExposureBps}`).sort()), "The lending pools differ from those shown.");
+    shown.pools.map((r) => `${r.pool} ${slotOf(r.asset)} ${r.maxExposureBps}`).sort()), "The lending pools differ from those shown.");
   must(!p.pools.some((r) => r.pool === group.mandate) && !p.expensePayee.includes(group.mandate), "The rules name the group's own rules contract as a pool or payee.");
   for (const problem of poolProblems(p)) must(false, problem);
   must(same(p.expensePayee, shown.payee ? [shown.payee] : []), "Who expenses may be paid to differs from what is shown.");
@@ -160,7 +185,7 @@ export async function checkApproval(
     periodSeconds: told.periodSeconds, price: told.price,
   }, group, must);
   must(told.mode === mode, "The rules change what the group holds.");
-  must(same(p.pools.map((r) => `${r.pool} ${r.asset} ${r.wasmHash}`).sort(), told.pools.map((r) => `${r.pool} ${r.asset === "USDC" ? 0 : 1} ${r.wasmHash}`).sort()),
+  must(same(p.pools.map((r) => `${r.pool} ${r.asset} ${r.wasmHash}`).sort(), told.pools.map((r) => `${r.pool} ${slotOf(r.asset)} ${r.wasmHash}`).sort()),
     "The code of a lending pool differs from what is shown.");
   must(p.version === told.version, "The version differs from what is shown.");
   must(p.agent === told.agent, "The agent differs from the one shown.");

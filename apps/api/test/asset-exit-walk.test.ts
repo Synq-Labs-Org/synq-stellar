@@ -17,11 +17,12 @@ import { createDatabase } from "../../../tests/integration/tenancy/database.ts";
 import { joinGroupAsContact } from "../../../scripts/lib/join-group.ts";
 import { AssetChain, PINS, reviewedAs } from "./asset-groups-chain.ts";
 import { ASSET_WALK, EXIT, SAFETY, type Sends } from "./exit-walk-lists.ts";
+import { GOAL_CONTRACT, GoalBooks } from "./goals-chain.ts";
 
 /** The only calls that send, by the kind of the operation signed. */
 const SIGNATURES: Record<string, Sends> = {
   ADD_PASSKEY: SAFETY, REMOVE_PASSKEY: SAFETY, PAUSE: SAFETY, AGENT_REVOKE: SAFETY,
-  REDEEM_REQUEST: EXIT, ASSET_UNWIND: EXIT, REDEEM_CANCEL: EXIT, ASSET_PAY_OUT: EXIT, REDEEM_IN_KIND: EXIT,
+  REDEEM_REQUEST: EXIT, ASSET_UNWIND: EXIT, REDEEM_CANCEL: EXIT, ASSET_PAY_OUT: EXIT, REDEEM_IN_KIND: EXIT, GOAL_TAKE_BACK: EXIT,
 };
 const POOL = fixtureContract("asset-walk-pool");
 const UNIT = 10_000_000n;
@@ -37,13 +38,14 @@ const chain = new AssetChain();
 chain.priceSources.set(oracle.reflector, "reflector").set(oracle.chainlink, "chainlink");
 chain.poolCodes.set(POOL, PINNED_POOL_CODE);
 const agent = Keypair.random().publicKey();
+const books = new GoalBooks(chain);
 const exitKey = Keypair.random();
 const keeperKey = Keypair.random();
 /** The source account of every transaction sent, in order. */
 const sources: string[] = [];
 
 function watched(): ChainClient {
-  const inner = chain.client();
+  const inner = books.over(chain.client());
   return { ...inner, rpc: async () => {
     const server = await inner.rpc();
     return { ...server,
@@ -61,7 +63,7 @@ const apps: Awaited<ReturnType<typeof buildServer>>[] = [];
 async function serve(limits: typeof DEFAULT_LIMITS, rateLimits: ServerOptions["rateLimits"]) {
   const { ports } = composePorts({
     pool: db.pool, client: watched(), publicOrigin: ORIGIN, sponsor: sponsorSigner, exitSponsor: keypairEnvelopeSigner(exitKey),
-    allowEmulator: true, limits, poll,
+    allowEmulator: true, limits, poll, goals: { chain: books.reads(), contract: GOAL_CONTRACT },
     groups: { agent, market: { pools: async () => [{ protocol: "blend", pool: POOL, wasmHash: PINNED_POOL_CODE, asset: "x" }] } as unknown as MarketReader },
     assetGroups: { enabled: true, pins: PINS, pricedDeployment: true, oracle, reviewedPools: reviewedAs(POOL) },
   });
@@ -124,7 +126,15 @@ async function setUp() {
   const former = fixtureContract("asset-walk-former");
   vault.shares.set(former, UNIT);
   vault.free = [vault.free[0] + UNIT, vault.free[1]];
-  return { member, account, groupId, base, vault, former };
+  // Money of theirs in a goal, paid for under normal limits.
+  const made = await post(member, `/v1/groups/${groupId}/goals`, {
+    title: "walk goal", note: "", asset: "USDC", targetAtoms: String(10n * UNIT), deadline: Math.floor(Date.now() / 1000) + 3 * 86_400,
+    payee: { type: "ADDRESS", address: Keypair.random().publicKey() },
+  });
+  books.nextId = made.goalId;
+  await post(member, `/v1/operations/${made.operationId}/signature`, sign(member, member.passkey, made));
+  await signed(member, `/v1/goals/${made.goalId}/gifts`, { amountAtoms: String(3n * UNIT) });
+  return { member, account, groupId, base, vault, former, goalId: made.goalId as string };
 }
 
 const matching = (method: string, path: string): RouteName => {
@@ -139,7 +149,7 @@ const usage = async () => Object.fromEntries((await db.pool.query<{ id: string; 
 
 describe("the whole way out of a USDC or XLM group, for a member who lost their owner passkey", () => {
   it("is walked with no ordinary quota, no balance above the floor and no ordinary request count left", async () => {
-    const { member, account, groupId, base, vault, former } = await setUp();
+    const { member, account, groupId, base, vault, former, goalId } = await setUp();
     chain.xlmStroops = DEFAULT_LIMITS.reserveFloorStroops;
     const small = { capacity: 60, refillPerSecond: 0.001 };
     const started = () => serve(SPENT, {
@@ -263,6 +273,11 @@ describe("the whole way out of a USDC or XLM group, for a member who lost their 
     await submit(await post(`${base}/former-holders/payout`, { holder: former }));
     expect(vault.shares.has(former)).toBe(false);
 
+    // Money in a goal, found from the group and taken back from the exit pools.
+    expect((await get(`/v1/groups/${groupId}/goals`)).goals).toHaveLength(1);
+    expect((await get(`/v1/goals/${goalId}`)).givers).toHaveLength(1);
+    await submit(await post(`/v1/goals/${goalId}/take-back`, { amountAtoms: String(UNIT) }));
+
     // Out of the chat, and the money is still theirs to find, read and take.
     await db.pool.query("UPDATE memberships SET status = 'LEFT' WHERE group_id = $1 AND user_id = $2", [groupId, member.userId]);
     expect((await get("/v1/asset-groups/held")).groups).toEqual([{ groupId, name: "asset walk", checked: true }]);
@@ -272,6 +287,14 @@ describe("the whole way out of a USDC or XLM group, for a member who lost their 
     await submit(await post(`${base}/exits`, { sharesAtoms: String(90n * UNIT), minUsdcAtoms: "0", minXlmAtoms: "0", forfeit: [] }));
     expect(vault.shares.get(account)).toBe(0n);
     expect((await get("/v1/asset-groups/held")).groups).toEqual([]);
+
+    // The goal too, from the home page: and with the ordinary fee money not merely used up but unreadable.
+    chain.xlmStroops = null;
+    expect((await get("/v1/goals/held")).goals).toEqual([{ id: goalId, groupId, title: "walk goal", asset: "USDC", atoms: String(2n * UNIT), checked: true }]);
+    await get(`/v1/goals/${goalId}`);
+    await submit(await post(`/v1/goals/${goalId}/take-back`, { amountAtoms: String(2n * UNIT) }));
+    expect(books.given(goalId, account)).toBe(0n);
+    chain.xlmStroops = DEFAULT_LIMITS.reserveFloorStroops;
 
     expect([...walked].sort()).toEqual(Object.keys(ASSET_WALK).sort());
     expect([...signedKinds].sort()).toEqual(Object.keys(SIGNATURES).sort());

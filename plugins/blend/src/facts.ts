@@ -1,5 +1,5 @@
 /**
- * Read-only facts for the pinned Blend test pool. Uses only the reads this plugin already performs on testnet:
+ * Read-only facts for one reviewed Blend test pool. Uses only the reads this plugin already performs on testnet:
  * no new network, provider, registry or main-network call. Any figure that was not read is null, never 0.
  */
 import { Address, xdr } from "@stellar/stellar-sdk";
@@ -8,9 +8,11 @@ import {
   availableLiquidity, backstopMeetsMinimum, bTokens, debtValue, dTokens, rateQuotes, supplyValue, utilisation,
   type Atoms,
 } from "./math.ts";
-import { BLEND_BACKSTOP, BLEND_ORACLE, BLEND_POOL, BLEND_RESERVES, BLEND_REVIEWED_ON } from "./pins.ts";
+import { BLEND_POOL, MAIN_POOL, type LendingPoolPin } from "./pins.ts";
 
 export type BlendStateWord = "active" | "on ice" | "frozen" | "being set up";
+
+const PINNED_CODE: string = BLEND_POOL.wasmHash;
 
 export const BLEND_CODE_CHANGED = "this pool's code changed" as const;
 
@@ -60,7 +62,7 @@ export interface BlendPoolFacts {
   readonly stateWord: BlendStateWord | null;
   readonly admin: string | null;
   readonly oracle: string | null;
-  readonly oracleKind: "mock" | "other" | null;
+  readonly oracleKind: "mock" | "test feed" | "other" | null;
   readonly backstopTakeRate: bigint | null;
   readonly backstop: BlendBackstopFacts | null;
   readonly reserves: readonly BlendReserveFacts[] | null;
@@ -95,6 +97,8 @@ export function blendStateWord(status: number): BlendStateWord {
 
 export interface BlendFactsOptions {
   readonly now?: () => Date;
+  /** Which reviewed pool; the long-standing one where none is named. */
+  readonly pool?: LendingPoolPin;
 }
 
 export async function readBlendPoolFacts(client: ChainClient, options: BlendFactsOptions = {}): Promise<BlendPoolFacts> {
@@ -107,9 +111,11 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
     "audits: no dated audit file wired for this pool",
   ];
 
-  const poolId = await readContractIdentity(client, BLEND_POOL.address).catch(() => null);
+  const pin = options.pool ?? MAIN_POOL;
+  const backstopPin = pin.deployment.backstop;
+  const poolId = await readContractIdentity(client, pin.address).catch(() => null);
   const codeHash = poolId?.wasmHash ?? null;
-  const codeChanged = codeHash !== null && codeHash !== BLEND_POOL.wasmHash;
+  const codeChanged = codeHash !== null && codeHash !== PINNED_CODE;
 
   if (poolId === null || codeHash === null || codeChanged) {
     if (codeHash === null) missing.push("codeHash: could not read pool contract identity");
@@ -117,10 +123,10 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
       protocol: "blend",
       kind: "LENDING",
       network: "TEST",
-      address: BLEND_POOL.address,
-      reviewedOn: BLEND_REVIEWED_ON,
+      address: pin.address,
+      reviewedOn: pin.reviewedOn,
       codeHash,
-      pinnedCodeHash: BLEND_POOL.wasmHash,
+      pinnedCodeHash: PINNED_CODE,
       codeChanged,
       codeNote: codeChanged ? BLEND_CODE_CHANGED : null,
       status: null,
@@ -144,10 +150,10 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
   }
 
   const [adminRead, configRead, backstopId, backstopDataRead] = await Promise.all([
-    readContract(client, BLEND_POOL.address, "get_admin").catch(() => null),
-    readContract(client, BLEND_POOL.address, "get_config").catch(() => null),
-    readContractIdentity(client, BLEND_BACKSTOP.address).catch(() => null),
-    readContract(client, BLEND_BACKSTOP.address, "pool_data", [addressArg(BLEND_POOL.address)]).catch(() => null),
+    readContract(client, pin.address, "get_admin").catch(() => null),
+    readContract(client, pin.address, "get_config").catch(() => null),
+    readContractIdentity(client, backstopPin.address).catch(() => null),
+    readContract(client, backstopPin.address, "pool_data", [addressArg(pin.address)]).catch(() => null),
   ]);
 
   const admin = typeof adminRead?.value === "string" ? adminRead.value : null;
@@ -158,13 +164,13 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
   const status = statusRaw !== null && statusRaw <= 6n ? Number(statusRaw) : null;
   const stateWord = status !== null ? blendStateWord(status) : null;
   const oracle = typeof cfg?.oracle === "string" ? cfg.oracle : null;
-  const oracleKind = oracle === null ? null : oracle === BLEND_ORACLE.address ? "mock" : "other";
+  const oracleKind = oracle === null ? null : oracle !== pin.oracle.address ? "other" : pin.priceControl === "TEST_FEED" ? "test feed" : "mock";
   const backstopTakeRate = cfg ? asBigInt(cfg.bstop_rate) : null;
   if (status === null) missing.push("status: could not read get_config");
   if (oracle === null) missing.push("oracle: could not read get_config");
   if (backstopTakeRate === null) missing.push("backstopTakeRate: could not read get_config");
 
-  const backstopOk = backstopId?.wasmHash === BLEND_BACKSTOP.wasmHash;
+  const backstopOk = backstopId?.wasmHash === backstopPin.wasmHash;
   let backstop: BlendBackstopFacts | null = null;
   if (backstopOk) {
     const data = asRecord(backstopDataRead?.value);
@@ -190,13 +196,13 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
   trackLedger(configRead?.ledger);
   trackLedger(backstopDataRead?.ledger);
 
-  const reserves = await Promise.all(BLEND_RESERVES.map(async (pin): Promise<BlendReserveFacts> => {
+  const reserves = await Promise.all(pin.reserves.map(async (coin): Promise<BlendReserveFacts> => {
     const [reserveRead, cashRead, priceRead] = await Promise.all([
-      readContract(client, BLEND_POOL.address, "get_reserve", [addressArg(pin.address)]).catch(() => null),
-      readContract(client, pin.address, "balance", [addressArg(BLEND_POOL.address)]).catch(() => null),
-      oracle === BLEND_ORACLE.address
-        ? readContract(client, BLEND_ORACLE.address, "lastprice", [
-          xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Stellar"), addressArg(pin.address)]),
+      readContract(client, pin.address, "get_reserve", [addressArg(coin.address)]).catch(() => null),
+      readContract(client, coin.address, "balance", [addressArg(pin.address)]).catch(() => null),
+      oracle === pin.oracle.address
+        ? readContract(client, pin.oracle.address, "lastprice", [
+          xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Stellar"), addressArg(coin.address)]),
         ]).catch(() => null)
         : Promise.resolve(null),
     ]);
@@ -208,7 +214,7 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
     const c = asRecord(top?.config);
     const d = asRecord(top?.data);
     const cashAtoms = cashRead ? asBigInt(cashRead.value) : null;
-    if (cashAtoms === null) missing.push(`reserves.${pin.asset.split(":")[0]}.cashAtoms: could not read balance(pool)`);
+    if (cashAtoms === null) missing.push(`reserves.${coin.asset.split(":")[0]}.cashAtoms: could not read balance(pool)`);
 
     const bSupplyRaw = d ? asBigInt(d.b_supply) : null;
     const dSupplyRaw = d ? asBigInt(d.d_supply) : null;
@@ -245,11 +251,11 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
     const p = asRecord(priceRead?.value);
     const oraclePriceAtoms = p ? asBigInt(p.price) : null;
     const oracleFeedTime = p ? asBigInt(p.timestamp) : null;
-    if (oraclePriceAtoms === null) missing.push(`reserves.${pin.asset.split(":")[0]}.oraclePriceAtoms: could not read lastprice`);
+    if (oraclePriceAtoms === null) missing.push(`reserves.${coin.asset.split(":")[0]}.oraclePriceAtoms: could not read lastprice`);
 
     return {
-      address: pin.address,
-      asset: pin.asset,
+      address: coin.address,
+      asset: coin.asset,
       decimals: 7,
       enabled: typeof c?.enabled === "boolean" ? c.enabled : null,
       cFactor: c ? asBigInt(c.c_factor) : null,
@@ -275,10 +281,10 @@ export async function readBlendPoolFacts(client: ChainClient, options: BlendFact
     protocol: "blend",
     kind: "LENDING",
     network: "TEST",
-    address: BLEND_POOL.address,
-    reviewedOn: BLEND_REVIEWED_ON,
+    address: pin.address,
+    reviewedOn: pin.reviewedOn,
     codeHash,
-    pinnedCodeHash: BLEND_POOL.wasmHash,
+    pinnedCodeHash: PINNED_CODE,
     codeChanged: false,
     codeNote: null,
     status,

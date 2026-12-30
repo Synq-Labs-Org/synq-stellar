@@ -84,7 +84,7 @@ export function unsignedAuth(expected: readonly WireAuth[], source: string): xdr
   return expected.map(({ address, invocation: tree }) => new xdr.SorobanAuthorizationEntry({
     credentials: address === source
       ? xdr.SorobanCredentials.sorobanCredentialsSourceAccount()
-      : xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
+      : xdr.SorobanCredentials.sorobanCredentialsAddressV2(new xdr.SorobanAddressCredentials({
         address: Address.fromString(address).toScAddress(), nonce: randomBytes(8).readBigInt64BE(), signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid(),
       })),
     rootInvocation: invocation(fromWire(tree)),

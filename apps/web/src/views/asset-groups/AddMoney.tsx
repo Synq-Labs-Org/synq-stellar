@@ -3,13 +3,15 @@
  * both coins, typing one fills in the other in the group's own proportion, and the member ticks that they own a share of
  * everything before anything is prepared. Opened from a card, it fills only the coin and amount the person wrote.
  */
-import { useState, type ReactNode } from "react";
-import type { AssetBalances, AssetDepositRequest, AssetOperation, AssetTermsView } from "@sync-stellar/schemas";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ASSET_REFUSALS, type AssetBalances, type AssetDepositRequest, type AssetOperation, type AssetTermsView } from "@sync-stellar/schemas";
+import { ApiFailure } from "../../lib/api.ts";
+import { assetRefusal } from "../../lib/asset-groups-words.ts";
 import { useDraftRead, useDraftRef, useFilling, type Applied, type OpenDraft } from "../../lib/draft.ts";
 import { useResource } from "../../lib/hooks.ts";
 import { shortTime } from "../../lib/network.ts";
 import {
-  accepts, amountProblem, atLeast, coinAmount, coinsOf, NO_CONVERSION, partOf, shareCount, typedAtoms, workedExample, type Coin, type Mode, type Pair,
+  accepts, amountProblem, atLeast, coinAmount, coinAt, slotOf, coinsOf, NO_CONVERSION, partOf, shareCount, typedAtoms, workedExample, type Coin, type Mode, type Pair,
 } from "../../lib/asset-groups.ts";
 import { formatAtoms } from "../../lib/amount.ts";
 import { assetApi } from "../../lib/asset-groups-api.ts";
@@ -22,13 +24,15 @@ import { Sheet } from "../../ui/Sheet.tsx";
 import { followAtoms, mostShares } from "../group/money-tab/sums.ts";
 import { Big, Choice, Coins, useStillSheet } from "../group/money-tab/pieces.tsx";
 import { ApprovalSheet, type Prepared } from "./ApprovalSheet.tsx";
+import { EuroAdd } from "./EuroAdd.tsx";
+import { euroHeld } from "./euro-money.ts";
 import { AssetFailure, bothCoins } from "./parts.tsx";
 
 /** `takes` and `shares` are what the form last showed, to say what moved; `total` is the group's shares then. */
 interface Chosen { body: AssetDepositRequest; intent: Intent; facts: [string, string][]; takes: Pair; shares: bigint; total: bigint | null }
 
-const pick = (coin: Coin): 0 | 1 => (coin === "USDC" ? 0 : 1);
-const otherCoin = (coin: Coin): Coin => (coin === "USDC" ? "XLM" : "USDC");
+const pick = slotOf;
+const otherCoin = (coin: Coin): Coin => (coin === "XLM" ? "USDC" : "XLM");
 const heldOf = (balances: AssetBalances, coin: Coin): bigint => BigInt(balances.assets.find((a) => a.asset === coin)?.heldAtoms ?? "0");
 const noLonger = (coin: Coin): string => `The group holds ${otherCoin(coin)} now, so ${coin} cannot be added on its own.`;
 
@@ -50,6 +54,8 @@ function CoinField({ coin, label, value, note, onChange }: { coin: Coin; label: 
 
 interface AddMoneyProps {
   where: Where; balances: AssetBalances | null; terms: AssetTermsView | null; now: number; onClose: () => void;
+  /** The group's name, which a euro group's sheet says. */
+  name?: string | undefined;
   /** Stands above the form, such as the choice between adding directly and privately. */
   top?: ReactNode;
 }
@@ -63,7 +69,7 @@ export function AddMoney(props: AddMoneyProps) {
 /** The draft, and what of it went into the form: the text put in the field of the coin written, if any was. */
 interface Filled { draft: OpenDraft<"DEPOSIT">; put: { coin: Coin; text: string } | null }
 
-function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMoneyProps & { draftRef: string | null }) {
+function AddSheet({ draftRef, where, balances, terms, now, onClose, top, name }: AddMoneyProps & { draftRef: string | null }) {
   const { groupId, group } = where;
   const mode = group.mode as Mode;
   const mixed = mode === "MIXED";
@@ -72,11 +78,11 @@ function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMo
   // needs a price, which is for testing and off unless the group turns it on.
   const oneAtPrice = mixed && group.pricedDepositDeployed && !!active?.price?.pricedDeposit;
   const [picked, setPicked] = useState<"BOTH" | Coin>("BOTH");
-  const alone = (["USDC", "XLM"] as const).filter((c) => oneAtPrice || (balances !== null && heldOf(balances, otherCoin(c)) === 0n));
+  const alone = (["USDC", "XLM"] as Coin[]).filter((c) => oneAtPrice || (balances !== null && heldOf(balances, otherCoin(c)) === 0n));
   const kind: "BOTH" | Coin = !mixed ? coinsOf(mode)[0]! : picked !== "BOTH" && alone.includes(picked) ? picked : "BOTH";
   // The group got the other coin after one coin alone was chosen.
   const gone = mixed && picked !== "BOTH" && balances !== null && !alone.includes(picked) ? picked : null;
-  const [text, setText] = useState<Record<Coin, string>>({ USDC: "", XLM: "" });
+  const [text, setText] = useState<Record<Coin, string>>({ USDC: "", XLM: "", EURC: "" });
   const [priced, setPriced] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [step, setStep] = useState<"amount" | "share">("amount");
@@ -91,7 +97,7 @@ function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMo
     const put = coin && draft.amount.filled && BigInt(draft.amount.atoms) > 0n ? { coin, text: formatAtoms(BigInt(draft.amount.atoms), 7) } : null;
     setFilled({ draft, put });
     if (!put) return "nothing";
-    setText({ USDC: "", XLM: "", [put.coin]: put.text });
+    setText({ USDC: "", XLM: "", EURC: "", [put.coin]: put.text });
     return mixed ? "partly" : "filled";
   }
   const read = useDraftRead(draftRef);
@@ -100,7 +106,8 @@ function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMo
   /** What was written is still what is in the field. */
   const stands = !!put && text[put.coin] === put.text;
 
-  const typed: Pair = [kind === "XLM" ? 0n : typedAtoms(text.USDC) ?? 0n, kind === "USDC" ? 0n : typedAtoms(text.XLM) ?? 0n];
+  // The first slot's field is the group's own first coin: EURC in a euro group.
+  const typed: Pair = [kind === "XLM" ? 0n : typedAtoms(text[kind === "BOTH" ? "USDC" : kind]) ?? 0n, kind === "BOTH" || kind === "XLM" ? typedAtoms(text.XLM) ?? 0n : 0n];
   const complete = kind === "BOTH" ? typed[0] > 0n && typed[1] > 0n : typed[pick(kind)] > 0n;
   const query: Record<string, string> | null = !complete ? null : kind === "BOTH"
     ? { maxUsdcAtoms: String(typed[0]), maxXlmAtoms: String(typed[1]) }
@@ -120,17 +127,35 @@ function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMo
   const quote = preview.data;
   const shares = quote ? BigInt(quote.sharesAtoms) : 0n;
   const taken: Pair = quote ? [BigInt(quote.takes.usdcAtoms), BigInt(quote.takes.xlmAtoms)] : [0n, 0n];
-  const holdings: Pair | null = balances ? (["USDC", "XLM"] as const).map((c) => BigInt(balances.assets.find((a) => a.asset === c)?.heldAtoms ?? "0")) as Pair : null;
+  const holdings: Pair | null = balances ? ([coinAt(mode, 0), "XLM"] as const).map((c) => BigInt(balances.assets.find((a) => a.asset === c)?.heldAtoms ?? "0")) as Pair : null;
   const total = balances ? BigInt(balances.totalShares) : null;
   const example = quote && holdings && total !== null ? workedExample(holdings, total, taken, shares) : null;
   const part = !complete ? "0%" : !quote || total === null ? "Not known" : partOf(shares, total + shares);
   const needsPrice = quote?.priced === true;
-  const quoted = !closed && !!active && !!quote && shares > 0n && (!needsPrice || priced);
+  const lent = preview.error instanceof ApiFailure && preview.error.field === ASSET_REFUSALS.bothWhileLent.field;
+  // A figure read before the money was lent is not one to go on with.
+  const quoted = !lent && !closed && !!active && !!quote && shares > 0n && (!needsPrice || priced);
+  const onePriced = lent && oneAtPrice;
+  const failure = lent ? <Notice tone="warn">{assetRefusal(preview.error)}{onePriced && " You can add one coin at a price instead: choose it above."}</Notice>
+    : <AssetFailure error={preview.error} what="Working out your share" />;
   const ready = quoted && (!mixed || (understood && !!example));
   const half = kind === "BOTH" && !complete && (typed[0] > 0n || typed[1] > 0n);
 
+  // Typed before the group's figures were read: the other coin is filled once they are there.
+  const typedLast = useRef<Coin | null>(null);
+  const followable = followAtoms(balances, "USDC", 1n) !== null;
+  useEffect(() => {
+    const coin = typedLast.current;
+    if (!followable || kind !== "BOTH" || !coin) return;
+    const other: Coin = coin === "USDC" ? "XLM" : "USDC";
+    const atoms = typedAtoms(text[coin]);
+    const follow = atoms === null || text[other] ? null : followAtoms(balances, coin, atoms);
+    if (follow !== null) setText({ ...text, [other]: formatAtoms(follow, 7) });
+  }, [followable]);
+
   const type = (coin: Coin, value: string) => {
     touched();
+    typedLast.current = coin;
     setUnderstood(false);
     const other: Coin = coin === "USDC" ? "XLM" : "USDC";
     const next = { ...text, [coin]: value };
@@ -203,6 +228,7 @@ function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMo
         remake={unpriced && balances && heldOf(balances, otherCoin(unpriced)) !== 0n ? () => { setReview(null); setWentBack(true); } : undefined}
         before={unpriced ? () => stillAlone(unpriced) : undefined}
         prepared={prepared}
+        failed={mode === "EURC_ONLY" ? { words: "It didn't go through. Your money didn't move.", again: () => { setReview(null); setWentBack(true); } } : undefined}
         prepare={(key) => assetApi("assetDeposit", { params: { id: groupId }, body: review.body, key })} />
     );
   }
@@ -214,6 +240,21 @@ function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMo
     return <Wrote words={words} {...(readAt ? { more: `All of your ${coin} when this was read, ${shortTime(readAt)}` } : {})} />;
   };
   const second: Coin | null = kind === "BOTH" && stands && !text[otherCoin(put!.coin)] && followAtoms(balances, put!.coin, typedAtoms(put!.text) ?? 0n) !== null ? otherCoin(put!.coin) : null;
+  if (mode === "EURC_ONLY") {
+    return (
+      <Sheet title="Add money" onClose={onClose}>
+        <EuroAdd name={name} value={text.EURC} onChange={(v) => type("EURC", v)} held={balances ? euroHeld(balances) : null}
+          frozen={balances?.frozen === true} ready={ready} onSubmit={() => { touched(); open(); }}
+          closed={closed && <>{closed} {!active && <a href={`#/g/${groupId}/mandate`}>See the rules</a>}</>}
+          note={<>
+            <FillNote note={note} />
+            {filled && !filled.draft.amount.filled && <Missing sentence={filled.draft.amount.sentence} />}
+            {wrote("EURC")}
+            <AssetFailure error={preview.error} what="Working out your share" />
+          </>} />
+      </Sheet>
+    );
+  }
   const chips = coinsOf(mode).filter((c) => kind === "BOTH" || kind === c);
   const sharing = step === "share" && mixed;
   return (
@@ -258,7 +299,7 @@ function AddSheet({ draftRef, where, balances, terms, now, onClose, top }: AddMo
               <p className="money-note">Prices and the group's mix change. You can get back less than you put in. {NO_CONVERSION}</p>
             </div>
           )}
-          <AssetFailure error={preview.error} what="Working out your share" />
+          {failure}
           {needsPrice && (
             <Notice tone="warn">
               <p><strong>This needs a price, which is for testing only.</strong> You get fewer shares than the value you bring, to protect those already in.</p>

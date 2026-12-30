@@ -5,12 +5,13 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Address, nativeToScVal, scValToNative, SorobanDataBuilder, Transaction, xdr } from "../../../packages/identity/test/sdk.ts";
+import { Address, Asset, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, Transaction, xdr } from "../../../packages/identity/test/sdk.ts";
 import { createChainClient, type RpcPort } from "../../../packages/chain-stellar/src/index.ts";
 import { TESTNET_PASSPHRASE } from "../../../packages/domain/src/index.ts";
 import { PINNED_POOL_CODE, type ReviewedPool } from "../../../packages/asset-groups/src/index.ts";
 import { CIRCLE_USDC, XLM } from "../../../plugins/blend/src/index.ts";
 import { contractIdFor } from "../../../packages/sponsor/src/index.ts";
+import { REVIEWED_COINS } from "../../../packages/schemas/src/coins.ts";
 import { LocalChain } from "../../../tests/integration/identity-api/local-chain.ts";
 
 export const PINS = { mandate: "a1".repeat(32), authority: "a2".repeat(32), vault: "a3".repeat(32) };
@@ -107,6 +108,8 @@ export interface AssetVault {
   free: [bigint, bigint];
   inPools: [bigint, bigint];
   pool: string | null;
+  /** The vault does not answer what it has lent out. */
+  poolsUnread?: boolean;
   shares: Map<string, bigint>;
   locked: Map<string, bigint>;
   requests: Map<string, Request>;
@@ -119,7 +122,26 @@ export interface AssetVault {
 /** The reviewed list for a server whose pool is made up: that pool, for both coins, with the reviewed code. */
 export const reviewedAs = (pool: string): ReviewedPool[] => [{ pool, name: "Fixture pool", coins: [CIRCLE_USDC, XLM], codeHash: PINNED_POOL_CODE }];
 
+const accountKey = (address: string) => xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(address).xdrPublicKey() }));
+/** A classic account as far as the server reads one. */
+const classicAccount = (flags: number) => ({ type: "account", account: { flags, seqNum: 1n, numSubEntries: 1, balance: 1_000_000_000n, ext: { type: "v0" }, thresholds: { value: [1, 0, 0, 0] } } });
+
 export class AssetChain extends LocalChain {
+  /** Classic ledger entries by key: the coins' issuers with their flags, and any account or trust line a test adds. */
+  private readonly classic = new Map<string, unknown>([
+    [accountKey(REVIEWED_COINS.USDC.issuer!).toXdr("base64"), classicAccount(2)],
+    [accountKey(REVIEWED_COINS.EURC.issuer!).toXdr("base64"), classicAccount(0)],
+  ]);
+  setIssuerFlags(code: "USDC" | "EURC", flags: number) { this.classic.set(accountKey(REVIEWED_COINS[code].issuer!).toXdr("base64"), classicAccount(flags)); }
+  /** A classic account, with an open EURC trust line where asked. */
+  addClassic(address: string, line?: { limit: bigint }) {
+    this.classic.set(accountKey(address).toXdr("base64"), classicAccount(0));
+    if (!line) return;
+    const key = xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({
+      accountId: Keypair.fromPublicKey(address).xdrPublicKey(), asset: new Asset("EURC", REVIEWED_COINS.EURC.issuer!).toTrustLineXDRObject(),
+    }));
+    this.classic.set(key.toXdr("base64"), { type: "trustline", trustLine: { flags: 1, balance: 0n, limit: line.limit, ext: { type: "v0" } } });
+  }
   readonly vaults = new Map<string, AssetVault>();
   private readonly pending: { id: string; role: "mandate" | "authority" | "vault"; args: readonly xdr.ScVal[] }[] = [];
   private readonly returns = new Map<string, xdr.ScVal>();
@@ -142,6 +164,12 @@ export class AssetChain extends LocalChain {
     return this.held.get(`${token}:${holder}`) ?? 0n;
   }
   move(token: string, holder: string, atoms: bigint) { this.held.set(`${token}:${holder}`, this.balanceOf(token, holder) + atoms); }
+
+  /** While set, this entry of a member's EURC is archived: reading or sending it asks for it to be restored first. */
+  asleep: xdr.LedgerKey | null = null;
+
+  /** Holders whose EURC its issuer has frozen. */
+  readonly frozen = new Set<string>();
 
   /** Lending pools that exist, and the code each runs. */
   readonly poolCodes = new Map<string, string>();
@@ -180,13 +208,17 @@ export class AssetChain extends LocalChain {
     });
     const port = {
       getNetwork: forward("getNetwork"), getAccount: forward("getAccount"), getLatestLedger: forward("getLatestLedger"),
-      simulateTransaction: async (tx: Transaction, resources: unknown, mode?: string) => {
+      simulateTransaction: async (tx: Transaction, resources: unknown, mode?: string): Promise<unknown> => {
         const { func, auth } = invoke(tx);
         const call = callOf(func);
+        const restoring = this.asleep && call?.contract === REVIEWED_COINS.EURC.contract && mode !== "record"
+          ? { restorePreamble: { minResourceFee: "5000", transactionData: new SorobanDataBuilder().setReadWrite([this.asleep]) } } : {};
         const vault = call && this.find(call.contract);
         const source = call && this.priceSources.get(call.contract);
         if (source) return reply(struct({ price: i128(1n), timestamp: u64(this.priceWritten[source]) }));
-        if (!call || !vault) return forward("simulateTransaction")(tx, resources, mode);
+        if (call && call.contract === REVIEWED_COINS.EURC.contract && call.fn === "balance") return { ...reply(i128(this.balanceOf(call.contract, String(scValToNative(call.args[0]!))))), ...restoring };
+        if (call && call.contract === REVIEWED_COINS.EURC.contract && call.fn === "authorized") return reply(xdr.ScVal.scvBool(!this.frozen.has(String(scValToNative(call.args[0]!)))));
+        if (!call || !vault) return { ...(await forward("simulateTransaction")(tx, resources, mode) as object), ...restoring };
         const value = this.view(vault, call);
         if (typeof value === "number") return { _parsed: true, id: "FIXTURE", latestLedger: this.ledger, events: [], error: `HostError: Error(Contract, #${value})` };
         if (value) return reply(value, mode === "record" ? [] : auth ?? []);
@@ -199,7 +231,15 @@ export class AssetChain extends LocalChain {
         const wasm = create && Buffer.from((create.executable as unknown as { wasmHash: { toXdr(): Uint8Array } }).wasmHash.toXdr()).toString("hex");
         const role = (Object.entries(PINS).find(([, pin]) => pin === wasm)?.[0]) as "vault" | undefined;
         const vault = call && this.find(call.contract);
-        if (!role && !vault) return forward("sendTransaction")(tx);
+        if (!role && !vault) {
+          // A transfer of the euro test coin from an account: its balances move with it.
+          if (call?.contract === REVIEWED_COINS.EURC.contract && call.fn === "transfer" && this.send !== "DROP") {
+            const [from, to, amount] = [String(scValToNative(call.args[0]!)), String(scValToNative(call.args[1]!)), native<bigint>(call.args[2]!)];
+            this.move(call.contract, from, -amount);
+            this.move(call.contract, to, amount);
+          }
+          return forward("sendTransaction")(tx);
+        }
         const hash = Buffer.from(tx.hash()).toString("hex");
         this.sent.push(hash);
         if (call) {
@@ -234,6 +274,8 @@ export class AssetChain extends LocalChain {
       },
       getLedgerEntries: async (...keys: xdr.LedgerKey[]) => {
         const [key] = keys as [xdr.LedgerKey];
+        const classic = keys.length === 1 && key.type !== "contractData" ? this.classic.get(key.toXdr("base64")) : undefined;
+        if (classic) return { latestLedger: this.ledger, entries: [{ val: classic }] };
         // The account check asks for several entries at once: those are the accounts', not a group's.
         if (keys.length === 1 && key.type === "contractData") {
           const contract = Address.fromScAddress(key.contractData.contract).toString();
@@ -316,7 +358,7 @@ export class AssetChain extends LocalChain {
         total_shares: this.total(v),
       });
       case "valuation": return value(held);
-      case "pools": return value(v.pool ? [{ asset: 0, pool: v.pool }] : []);
+      case "pools": return v.poolsUnread ? 1 : value(v.pool ? [{ asset: 0, pool: v.pool }] : []);
       case "holders": return value([...v.shares].filter(([, n]) => n > 0n).map(([a]) => a));
       case "shares": return value(v.shares.get(text(0)) ?? 0n);
       case "locked": return value(v.locked.get(text(0)) ?? 0n);

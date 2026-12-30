@@ -53,14 +53,22 @@ describe("contract", () => {
     // The one exception: a private spend or open exit names whom it pays. The owner's proof or signature is over that name,
     // so whoever carries the request cannot change it, and the pool refuses it if they do.
     const bound = new Set(["/v1/private/relay", "/v1/private/swap"]);
+    // The other: a transfer to another chain names the address it pays. The member's passkey signs the burn that names
+    // it, and the browser checks it in those bytes; every other forbidden name stays forbidden there.
+    const out = "/v1/departures";
     for (const [path, operations] of Object.entries(openApiDocument().paths as Record<string, object>)) {
-      if (bound.has(path)) continue;
+      if (bound.has(path) || path === out) continue;
       for (const operation of Object.values(operations)) walk((operation as { requestBody?: unknown }).requestBody);
     }
     for (const forbidden of ["xdr", "contract", "function", "to", "recipient", "destination", "token", "userid", "actor", "invocation"]) {
       expect(names.has(forbidden), forbidden).toBe(false);
     }
     expect(submitSignatureRequestSchema.safeParse({ credentialId: "a", clientDataJSON: "a", authenticatorData: "a", signature: "a", xdr: "AAAA" }).success).toBe(false);
+    names.clear();
+    walk((openApiDocument().paths as Record<string, { post: { requestBody: unknown } }>)[out]!.post.requestBody);
+    for (const forbidden of ["xdr", "contract", "function", "to", "destination", "token", "userid", "actor", "invocation"]) {
+      expect(names.has(forbidden), `${out} ${forbidden}`).toBe(false);
+    }
     for (const path of bound) {
       names.clear();
       walk((openApiDocument().paths as Record<string, { post: { requestBody: unknown } }>)[path]!.post.requestBody);

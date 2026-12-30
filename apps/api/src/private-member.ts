@@ -3,6 +3,7 @@
  * says. They sign no passkey request: the server builds the call, their one-time key signs its authorization entry, and
  * the private relayer pays and sends it. Sync's own fee account never touches such a call.
  */
+import { ledgerMs } from "@sync-stellar/chain-stellar";
 import { createHash, randomUUID } from "node:crypto";
 import { Keypair, xdr, type Transaction } from "@stellar/stellar-sdk";
 import {
@@ -338,7 +339,7 @@ export function createPrivateMember(deps: PrivateMemberDeps) {
     }
     const { sequence: latestLedger } = await (await client.rpc()).getLatestLedger();
     try {
-      checkSigned([entry], prepared, { relayer: port.address, latestLedger, passphrase: client.network.passphrase });
+      checkSigned([entry], prepared, { relayer: port.address, latestLedger, passphrase: client.network.passphrase, ledgerMs: await ledgerMs(client) });
     } catch {
       throw new Refusal("SIGNATURE_INVALID");
     }

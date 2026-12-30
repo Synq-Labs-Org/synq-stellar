@@ -2,6 +2,7 @@
  * Rules waiting to take effect. The words for what they change come from the signed bytes; the signatures are the
  * server's list. Signing goes through the approval sheet, which shows every term again before the passkey.
  */
+import type { ReactNode } from "react";
 import type { AssetHolders, AssetTermsView } from "@sync-stellar/schemas";
 import type { AssetParams } from "../../../lib/asset-groups-params.ts";
 import { waitingWords } from "../../../lib/asset-groups-rules.ts";
@@ -10,6 +11,8 @@ import { Notice, Pill } from "../../../ui/components.tsx";
 import { Isolated } from "../../../ui/Isolated.tsx";
 import { Icon } from "../../../ui/icons.tsx";
 import { RingFace } from "../parts.tsx";
+import { PoolRows } from "../pools/PoolRows.tsx";
+import { poolChange } from "../pools/words.ts";
 import { AssetFailure } from "../../asset-groups/parts.tsx";
 import { RulesWords } from "../../asset-groups/RulesWords.tsx";
 import { AgreedRows } from "./Figures.tsx";
@@ -29,8 +32,11 @@ export interface ProposalCardProps {
   named: (address: string) => string;
   now: number;
   canSign: boolean;
-  onSign: () => void;
+  /** With the rows the signing sheet shows beside its own. */
+  onSign: (facts?: [string, string][]) => void;
   onStart: () => void;
+  /** What asks again for rules that ran out of time. */
+  again?: ReactNode;
   starting: boolean;
   block: { problems: string[]; retryable: boolean } | null;
   startError: unknown;
@@ -111,9 +117,10 @@ export function ProposalCard(p: ProposalCardProps) {
   const fixed = found?.filter((c) => c.fixed) ?? [];
   const refused = fixed.some((c) => c.fixed === "refused");
   const maySign = p.canSign && !expired && !refused;
-  const title = !params ? "New rules" : first ? "The first rules"
+  const pool = params && before && found && !fixed.length ? poolChange(before, params, found) : null;
+  const title = pool ? pool.title : !params ? "New rules" : first ? "The first rules"
     : !found ? "New rules" : fixed.length ? "These rules cannot be right" : found.every((c) => c.renewal) ? "Renew the rules" : found.length === 1 ? found[0]!.title : `${found.length} things change`;
-  const kick = all ? "Everyone signed" : maySign ? "Waiting for you" : listed ? "Everyone listed signed" : mine?.approved || mineOutside?.approved === true ? "You signed" : "Waiting for others";
+  const kick = pool && expired ? "Ran out of time" : all ? "Everyone signed" : maySign ? "Waiting for you" : listed ? "Everyone listed signed" : mine?.approved || mineOutside?.approved === true ? "You signed" : "Waiting for others";
   return (
     <section className="decide-card" data-mine={maySign ? "" : undefined} aria-label={kick}>
       <p className="decide-kick">{kick}</p>
@@ -124,7 +131,7 @@ export function ProposalCard(p: ProposalCardProps) {
           These rules change {joinNames(fixed.map((c) => c.label.charAt(0).toLowerCase() + c.label.slice(1)))}, which a group&apos;s rules can never change. Do not sign them.
         </Notice>
       )}
-      {found && found.length > 0 && <Lines found={found} names={written} />}
+      {pool ? <PoolRows change={pool} expired={expired} /> : found && found.length > 0 && <Lines found={found} names={written} />}
       {first && params && <AgreedRows rows={agreedRows(params)} />}
       {params && before && <p className="muted decide-end">New rules end {day(Number(params.expiresAt) * 1000)}.</p>}
       <ul className="decide-faces" aria-label="Signatures">
@@ -155,8 +162,9 @@ export function ProposalCard(p: ProposalCardProps) {
         </p>
       )}
       {expired ? <p className="decide-warn">The time to sign has ended.</p> : <p className="muted decide-end">Sign by {dateTime(proposal.approvalDeadline)}.</p>}
+      {p.again}
       <div className="decide-acts">
-        {maySign && <Pill kind="pri" onClick={p.onSign}>Sign these rules</Pill>}
+        {maySign && <Pill kind="pri" onClick={() => p.onSign(pool?.facts)}>Sign these rules</Pill>}
         {listed && !refused && <Pill kind={maySign ? "sur" : "pri"} disabled={p.starting} onClick={p.onStart}>{first ? "Finish opening" : "Start the new rules"}</Pill>}
         <RulesSheet>
           {params && <RulesWords params={params} written={proposal.termsText} before={before} nameOf={named} now={now} />}

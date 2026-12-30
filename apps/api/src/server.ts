@@ -12,13 +12,18 @@ import {
   type RouteName, type RouteParams, type RouteQuery, type RouteResponse, type SignInResult,
 } from "@sync-stellar/schemas";
 import { assetGroupHandlers, unavailableAssetGroups } from "./asset-groups.ts";
+import { goalHandlers, unavailableGoals } from "./goals/index.ts";
 import { conversationPort } from "./adapters/conversation.ts";
 import type { Assistant } from "./assistant/index.ts";
 import type { Memory } from "./assistant/memory.ts";
 import { arrivalHandlers, unavailableArrivals } from "./arrivals/port.ts";
+import { departureHandlers, unavailableDepartures } from "./departures/port.ts";
 import { executionReadsPort } from "./adapters/executions.ts";
 import { offExitCheck } from "./exit-check/index.ts";
+import { offAlerts } from "./alerts/index.ts";
+import { offWake } from "./wake/index.ts";
 import { offPrivate } from "./private/port.ts";
+import { unavailableAccountSends } from "./account-send/port.ts";
 import { mandatePort } from "./adapters/mandate.ts";
 import { ASSET_REGISTRY_VERSION, ASSETS } from "@sync-stellar/registry";
 import { peoplePort } from "./adapters/people.ts";
@@ -32,7 +37,7 @@ import { startStream } from "./sse.ts";
 import { wellKnown } from "./well-known.ts";
 import { RESEND_WEBHOOK_PATH, resendWebhook, type ResendWebhookOptions } from "./sign-in/email/webhook.ts";
 import {
-  unavailableAccount, unavailableEmailSignIn, unavailableLoginMethods, unavailableWalletSignIn, unavailableAgent, unavailableDeployment, unavailableGroup, unavailableFunding, unavailableIdentity, unavailableMarket, unavailableRecurring, unavailableStrategy, unavailableSponsor, unavailableVault, unavailableWallets, unavailablePayments, unavailableRequests, unavailableSwaps, unavailableWalletSends, unavailableInvoices, unavailableClosing,
+  unavailableAccount, unavailableEmailSignIn, unavailableLoginMethods, unavailableWalletSignIn, unavailableAgent, unavailableDeployment, unavailableGroup, unavailableFunding, unavailableIdentity, unavailableMarket, unavailableRecurring, unavailableStrategy, unavailableSponsor, unavailableVault, unavailableWallets, unavailablePayments, unavailableRequests, unavailableSplits, unavailableSwaps, unavailableWalletSends, unavailableInvoices, unavailableClosing,
 } from "./unavailable.ts";
 
 /** Which background service a capability needs, beyond being wired. */
@@ -139,6 +144,12 @@ export const EXIT_ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
   ...ASSET_EXIT_ROUTES,
   // A one-time address bringing money and its reserve home.
   "privateAddressCallPrepare", "privateAddressCall", "privateAddressClosePrepare", "privateAddressClose",
+  // Euros moving on from the member's own account, the last step out of a euro group.
+  "createAccountSend", "accountSend", "submitAccountSend",
+  // Money back out of a goal.
+  "goalsHeld", "goals", "goal", "takeBackFromGoal",
+  // Waking data a step out needs (src/wake).
+  "wakeQuote", "wakeWallet", "submitWakeWallet", "wakePayment", "submitWakePayment",
 ]);
 /** Sessions found working lately, by the hash of their token. */
 const KNOWN_SESSIONS = 50_000;
@@ -212,19 +223,25 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     sponsor: given.sponsor ?? unavailableSponsor,
     group: given.group ?? unavailableGroup,
     assetGroups: given.assetGroups ?? unavailableAssetGroups,
+    goals: given.goals ?? unavailableGoals,
     agent: given.agent ?? unavailableAgent,
     recurring: given.recurring ?? unavailableRecurring,
     strategy: given.strategy ?? unavailableStrategy,
     funding: given.funding ?? unavailableFunding,
     arrivals: given.arrivals ?? unavailableArrivals,
+    departures: given.departures ?? unavailableDepartures,
     wallets: given.wallets ?? unavailableWallets,
     payments: given.payments ?? unavailablePayments,
     requests: given.requests ?? unavailableRequests,
+    splits: given.splits ?? unavailableSplits,
     invoices: given.invoices ?? unavailableInvoices,
     swaps: given.swaps ?? unavailableSwaps,
     walletSends: given.walletSends ?? unavailableWalletSends,
+    accountSends: given.accountSends ?? unavailableAccountSends,
     market: given.market ?? unavailableMarket,
     exitCheck: given.exitCheck ?? offExitCheck,
+    alerts: given.alerts ?? offAlerts,
+    wake: given.wake ?? offWake,
     private: given.private ?? offPrivate,
     vault: given.vault ?? unavailableVault,
     executions: given.executions ?? executionReadsPort(options.pool),
@@ -324,7 +341,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     if (path === routes.usernameCheck.path) take(limiters.names, addressGroup(request.ip), reply);
     else if (route && route.auth !== "session" && path !== "/healthz" && path !== "/readyz") take(limiters.anonymous, addressGroup(request.ip), reply);
     // What a guest may start: each of these can cost this server a simulation or a receiver.
-    const started = [routes.guestPayCheckout, routes.guestSubmitCheckout, routes.guestArrivalQuote, routes.guestArrivalBurn, routes.guestArrivalSource];
+    const started = [routes.guestPayCheckout, routes.guestSubmitCheckout, routes.guestArrivalQuote, routes.guestArrivalBurn, routes.guestArrivalSource, routes.payLinkPrepare, routes.payLinkSubmit];
     if (started.some((r) => r.path === path)) take(limiters.guestPay, addressGroup(request.ip), reply);
     const isResendWebhook = request.method === "POST" && path === RESEND_WEBHOOK_PATH;
     if (!["GET", "HEAD"].includes(request.method) && !isResendWebhook && request.headers.origin !== origin.origin) throw new Refusal("ORIGIN_REFUSED");
@@ -446,6 +463,9 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   }
 
   const user = (ctx: { session: Session }): string => ctx.session.user.id;
+  /** Drops absent values, for exact optional property types. */
+  const defined = <T extends object>(value: T) =>
+    Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
   const retired = (code: ErrorCode) => async (): Promise<never> => { throw new Refusal(code); };
   const ok = <C>(run: (ctx: C) => Promise<void>) => async (ctx: C): Promise<{ ok: true }> => {
     await run(ctx);
@@ -482,6 +502,16 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     stepUpVerify: ok((ctx) => ports.loginMethods.stepUpVerify(holder(ctx)!, origin.origin, ctx.body)),
     exitCheck: (ctx) => ports.exitCheck.view(user(ctx), ctx.params.id),
     askExitCheck: (ctx) => ports.exitCheck.ask(user(ctx), ctx.params.id),
+    alertSettings: (ctx) => ports.alerts.settings(caller(ctx)),
+    saveAlertPreferences: (ctx) => ports.alerts.save(user(ctx), ctx.body),
+    addAlertDevice: (ctx) => ports.alerts.add(caller(ctx), ctx.body),
+    removeAlertDevice: (ctx) => ports.alerts.remove(user(ctx), ctx.body.endpoint),
+    testAlert: (ctx) => ports.alerts.test(caller(ctx)),
+    wakeQuote: (ctx) => ports.wake.quote(user(ctx), ctx.params.id),
+    wakeWallet: (ctx) => ports.wake.wallet(user(ctx), ctx.params.id),
+    submitWakeWallet: (ctx) => ports.wake.submitWallet(user(ctx), ctx.params.id, ctx.body.transaction),
+    wakePayment: (ctx) => ports.wake.pay(user(ctx), ctx.params.id),
+    submitWakePayment: (ctx) => ports.wake.submitPayment(user(ctx), sha256(ctx.token), ctx.params.id, ctx.body),
     privateConfig: () => ports.private.config(),
     privateNotes: (ctx) => ports.private.notes(ctx.query.from ?? 0),
     myPrivateReceivingKey: (ctx) => ports.private.myKey(user(ctx)),
@@ -525,6 +555,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       return people.me(user(ctx));
     },
     ...arrivalHandlers(ports.arrivals),
+    ...departureHandlers(ports.departures),
+    signDeparture: (ctx) => departureHandlers(ports.departures).signDeparture(sha256(ctx.token), ctx),
     async arrivalSource(ctx) {
       take(limiters.arrivalReports, user(ctx), ctx.reply);
       return arrivalHandlers(ports.arrivals).arrivalSource(ctx);
@@ -652,6 +684,12 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     redeem: async (ctx) => prepare(ctx, await ports.vault.redeemRequest(user(ctx), ctx.params.id, ctx.body)),
     pause: async (ctx) => prepare(ctx, await ports.mandate.pauseRequest(user(ctx), ctx.params.id)),
     revokeAgent: async (ctx) => prepare(ctx, await ports.mandate.revokeAgentRequest(user(ctx), ctx.params.id)),
+    async operationExecution(ctx) {
+      const execution = await ports.executions.byOperation(user(ctx), ctx.params.id);
+      if (!execution) throw new Refusal("RESOURCE_NOT_FOUND");
+      if (!(await ports.assetGroups.holds(execution.groupId))) await visible(user(ctx), execution.groupId);
+      return execution;
+    },
     async execution(ctx) {
       const execution = await ports.executions.get(user(ctx), ctx.params.id);
       if (!execution) throw new Refusal("RESOURCE_NOT_FOUND");
@@ -711,6 +749,9 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     },
     openIntents: (ctx) => openIntents(options.pool, user(ctx), ctx.query),
     walletSpendable: (ctx) => ports.walletSends.spendable(user(ctx), ctx.params.id),
+    createAccountSend: (ctx) => ports.accountSends.create(caller(ctx), ctx.key, ctx.body),
+    accountSend: (ctx) => ports.accountSends.get(user(ctx), ctx.params.id),
+    submitAccountSend: (ctx) => ports.accountSends.submit(caller(ctx), ctx.params.id, ctx.body),
     createWalletSend: (ctx) => ports.walletSends.create(user(ctx), ctx.key, ctx.body),
     walletSend: (ctx) => ports.walletSends.get(user(ctx), ctx.params.id),
     submitWalletSend: (ctx) => ports.walletSends.submit(user(ctx), ctx.params.id, ctx.body),
@@ -738,6 +779,31 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     abandonPaymentRequest: (ctx) => ports.requests.abandon(user(ctx), ctx.params.id),
     declinePaymentRequest: (ctx) => ports.requests.decline(user(ctx), ctx.params.id),
     cancelPaymentRequest: (ctx) => ports.requests.cancel(user(ctx), ctx.params.id),
+    createBill: (ctx) => ports.splits.bills().create(user(ctx), ctx.key, ctx.body),
+    listBills: (ctx) => ports.splits.bills().list(user(ctx), defined(ctx.query)),
+    groupBills: (ctx) => ports.splits.bills().list(user(ctx), { ...defined(ctx.query), groupId: ctx.params.id }),
+    chatBills: (ctx) => ports.splits.bills().list(user(ctx), { ...defined(ctx.query), chatId: ctx.params.id }),
+    bill: (ctx) => ports.splits.bills().get(user(ctx), ctx.params.id),
+    billPartPaidOutside: (ctx) => ports.splits.bills().paidOutside(user(ctx), ctx.params.id),
+    cancelBillPart: (ctx) => ports.splits.bills().cancel(user(ctx), ctx.params.id),
+    declineBillPart: (ctx) => ports.splits.bills().decline(user(ctx), ctx.params.id),
+    remindBillPart: (ctx) => ports.splits.bills().remind(user(ctx), ctx.params.id),
+    claimPrivatePart: async (ctx) => {
+      await ports.splits.strong(user(ctx), sha256(ctx.token));
+      return ports.splits.bills().claim(user(ctx), ctx.params.id, ctx.body.claim);
+    },
+    sentPrivatePart: async (ctx) => {
+      await ports.splits.strong(user(ctx), sha256(ctx.token));
+      return ports.splits.bills().sent(user(ctx), ctx.params.id, ctx.body.claim);
+    },
+    privatePartReceived: (ctx) => ports.splits.bills().received(user(ctx), ctx.params.id, ctx.body.twice === true),
+    newPayLink: (ctx) => ports.splits.links().create(user(ctx), ctx.params.id, defined(ctx.body)),
+    revokePayLink: async (ctx) => ports.splits.bills().get(user(ctx), await ports.splits.links().revoke(user(ctx), ctx.params.id)),
+    proofPool: async () => ({ pool: ports.splits.pool() }),
+    payLink: ({ body }) => ports.splits.links().view(body.linkToken),
+    payLinkPrepare: ({ body, ip }) => ports.splits.links().prepare(body.linkToken, body, addressGroup(ip)),
+    payLinkSubmit: ({ body }) => ports.splits.links().submit(body.linkToken, body),
+    payLinkStatus: ({ body }) => ports.splits.links().status(body.linkToken, body.attemptKey),
     listReceipts: (ctx) => ports.requests.receipts(user(ctx), ctx.query),
     async exportReceipts(ctx) {
       const csv = await ports.requests.exportReceipts(user(ctx), ctx.query);
@@ -793,6 +859,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     },
     // Last: it also takes over deployGroup, to refuse a group that has an asset vault.
     ...assetGroupHandlers(ports.assetGroups, ports.group, (token) => sha256(token), (groupId) => ports.conversation.matchGroupHolds(groupId)),
+    ...goalHandlers(ports.goals),
   };
 
   /** Membership of the group the response names, else of the group that owns the resource in the path. */
@@ -983,9 +1050,4 @@ function addressGroup(ip: string): string {
 
 function invalid(path: PropertyKey[] | undefined): Refusal {
   return new Refusal("REQUEST_INVALID", path?.length ? { field: path.map(String).join(".") } : {});
-}
-
-/** Drops absent query values, for exact optional property types. */
-function defined(query: { after?: string | undefined; limit?: number | undefined }): { after?: string; limit?: number } {
-  return { ...(query.after === undefined ? {} : { after: query.after }), ...(query.limit === undefined ? {} : { limit: query.limit }) };
 }

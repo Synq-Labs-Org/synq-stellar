@@ -43,7 +43,7 @@ export function config(over: Partial<UpkeepConfig> = {}): UpkeepConfig {
     maxGroups: 50, maxReceivers: 20, maxAccounts: 20, maxTransactionsPerRun: 20,
     includeGroups: true, includeReceivers: true, includeAccounts: true, confirmAttempts: 2, nativeSac: ids.token,
     // The money entries are covered in money.test.ts; these vaults are bare instances.
-    usdcSac: ids.token, includeMoney: false, assetVaults: [],
+    usdcSac: ids.token, eurcSac: ids.token, includeMoney: false, assetVaults: [],
     ...over,
   };
 }
