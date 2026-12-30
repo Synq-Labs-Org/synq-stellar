@@ -1,0 +1,44 @@
+{
+  "$schema": "./manifest.schema.json",
+  "schemaVersion": 1,
+  "network": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472"
+  },
+  "plugins": [
+    {
+      "pluginId": "stellar-assets",
+      "contracts": [
+        {
+          "role": "xlm",
+          "address": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "wasmHash": null,
+          "asset": "native",
+          "status": "PINNED",
+          "source": "https://developers.stellar.org/docs/tokens/stellar-asset-contract"
+        },
+        {
+          "role": "usdc",
+          "address": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "wasmHash": null,
+          "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+          "status": "PINNED",
+          "source": "https://developers.circle.com/stablecoins/usdc-contract-addresses"
+        }
+      ]
+    },
+    {
+      "pluginId": "cctp",
+      "contracts": [
+        {
+          "role": "forwarder",
+          "address": "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+          "wasmHash": "caa4d100b5d102c07db3ff08d4c53f1f89562e8bbbf45e8bab593b1d99c1dec5",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://developers.circle.com/cctp/references/stellar-contracts"
+        }
+      ]
+    }
+  ]
+}

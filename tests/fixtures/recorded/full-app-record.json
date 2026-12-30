@@ -1,0 +1,848 @@
+{
+  "commit": "958a4bf33275db28ef5edbabdc4d616cd9bddfc4",
+  "recordedAt": "2026-12-23T09:58:09.471Z",
+  "network": "Test SDF Network ; September 2015",
+  "evidenceClass": "TESTNET_LIVE",
+  "authenticator": "EMULATOR",
+  "command": "set -a; . <main>/.secrets/signed-bytes.env; set +a; SMOKE_SIGN_UP=1 SMOKE_EVIDENCE_DIR=evidence/P14/raw/full-app/ SMOKE_TASK_QUEUE=sync-fullrun SMOKE_DATABASE_URL=<own database> node scripts/smoke/run.ts --run (stops once for funding: node scripts/smoke/fund.ts, then the same command again)",
+  "runId": "run-2026-12-23T09-50-01-850Z",
+  "groupId": "56372b72-d971-411a-9dd3-c104eb829c72",
+  "vault": "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73",
+  "wasmHashes": {
+    "sync_mandate": "fedb4b1e9c741d5fc2e4bd22f44a98f21e63cb057e4b068e64c4fa26b6bfb537",
+    "sync_authority": "1598aa8a59657d47ff31c56c3bff93b7013a3691a60a3070db07c33f28833245",
+    "sync_group_vault": "2a61566d83b45f449fa01ac349ae0fd9bbf2d4fa12819423be9d9dc5de23484d",
+    "sync_deposit_receiver": "babfcdd4ff21b052bb7502c3538b6b69ba92881c46cb83560b299cd8212f04bf"
+  },
+  "pool": {
+    "address": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+    "deployedBy": "Blend's testnet operator, not this project",
+    "prices": "operator-set testnet prices"
+  },
+  "doneByTheApplication": [
+    "API: passkey registration, sponsored smart accounts, group, invite, preferences, mandate compile, proposal, approvals, activation, deposit intents, agent run, pause, withdrawal requests, unwind consent",
+    "workflow worker (Temporal): funding and execution workflows, deposit crediting",
+    "supervisor (packages/supervisor) inside the API: research, risk and planner tasks, kernel check, vault claim",
+    "execution worker: root lease, kernel ticket recheck, vault.execute",
+    "redemption worker: every payout and the unwind with the member's stored consent"
+  ],
+  "doneByScripts": [
+    "scripts/smoke/run.ts stands in for the browser: it calls the HTTP API, runs the web client's checks and holds software passkeys",
+    "scripts/smoke/fund.ts stands in for the members' outside wallets: friendbot, a classic path payment for test USDC, and one SAC transfer to each member account",
+    "the over-limit check calls the kernel and a simulation directly; nothing is sent",
+    "scripts/smoke/run.ts reads the database, Temporal and RPC to record the evidence"
+  ],
+  "limits": [
+    "TESTNET SETTING: the mandate accepts prices up to 86400 s old (both members' statement said 'oracle max age: 1 day'), the setting the smoke run already used. The Chainlink testnet USDC/USD feed was about 14 hours old at the decision; Reflector about 5 minutes. Under a 5 minute limit the price guard reports the feed stale and no allocation is possible",
+    "The planner is the deterministic rules planner, not an AI model; agent runs are requested by a member, there is no scheduler",
+    "Test USDC is native testnet USDC, not bridged by CCTP",
+    "Passkeys are software; no browser or web screens were exercised",
+    "The position was held for about a minute: no yield is shown. The second member received 1 atom less than deposited (pool rounding)",
+    "One run, one Blend pool; maximum action 100 USDC, pool exposure 50%, minimum liquid 10%",
+    "Not an independent review"
+  ],
+  "case": "live rebalance decided by the supervisor",
+  "run": {
+    "id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+    "verdict": "ALLOW",
+    "reasons": [],
+    "execution_id": "d5324221-8ba0-4d78-bbe2-210c224898e5",
+    "record": {
+      "tasks": [
+        {
+          "role": "SUPERVISOR",
+          "depth": 0,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+          "parentId": null,
+          "costUnits": 8,
+          "toolCalls": 8,
+          "durationMs": 61,
+          "capabilities": [
+            "read:mandate",
+            "read:vault",
+            "read:market",
+            "read:chat",
+            "read:research",
+            "delegate",
+            "plan:propose"
+          ]
+        },
+        {
+          "role": "RESEARCH",
+          "depth": 1,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63.1",
+          "parentId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+          "costUnits": 2,
+          "toolCalls": 2,
+          "durationMs": 18,
+          "capabilities": [
+            "read:market",
+            "read:research"
+          ]
+        },
+        {
+          "role": "RISK",
+          "depth": 1,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63.2",
+          "parentId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+          "costUnits": 1,
+          "toolCalls": 1,
+          "durationMs": 17,
+          "capabilities": [
+            "read:market"
+          ]
+        },
+        {
+          "role": "PLANNER",
+          "depth": 1,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63.3",
+          "parentId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+          "costUnits": 5,
+          "toolCalls": 5,
+          "durationMs": 18,
+          "capabilities": [
+            "read:mandate",
+            "read:vault",
+            "read:market",
+            "plan:propose"
+          ]
+        }
+      ],
+      "taskId": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+      "outcome": {
+        "kind": "PLAN",
+        "move": {
+          "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "action": "SUPPLY",
+          "amount": "1000000000",
+          "deadline": "1798019903"
+        },
+        "reasons": []
+      },
+      "planner": {
+        "id": "rules-v2",
+        "kind": "DETERMINISTIC_RULES",
+        "label": "Deterministic rules-based planner (not an AI model)"
+      },
+      "sources": [
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "market-snapshot",
+          "contentHash": "73d6c016b28397c0bea9cc9325facc282cab6c9a7e4dce9c5e94e2e8de4925c6",
+          "sourceClass": "PROVIDER"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "rate-CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "contentHash": "7ba4960f6bca53a2845a3661772b3ddf540f4e401f74c1378b3fc235c5c39637",
+          "sourceClass": "PROVIDER"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "mandate",
+          "contentHash": "8c1c9cf20abda3543928156029df7fbfb20cf9dff295f1dedc391306de2fa4af",
+          "sourceClass": "CHAIN"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "vault",
+          "contentHash": "c42500bc000b5221075f7e0374b476a1ea6c89e81d04aa5745d718740c5d5fa3",
+          "sourceClass": "CHAIN"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "lease",
+          "contentHash": "825e02065aefdf8842d829ab25aeb4249c19e2b3d356c7a15e9bbc37a4537cd4",
+          "sourceClass": "CHAIN"
+        }
+      ],
+      "trigger": "MEMBER_REQUEST",
+      "dataOrigin": "LIVE",
+      "snapshotId": "485a54c49a6a6192ed5c1cd682b368af1e892a4cabb9d47bb4f7d2e6217b5062",
+      "capabilities": [
+        {
+          "id": "mandate",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:mandate"
+        },
+        {
+          "id": "vault",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:vault"
+        },
+        {
+          "id": "lease",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:mandate"
+        },
+        {
+          "id": "market-snapshot",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:market"
+        },
+        {
+          "id": "rate-CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": false,
+          "capability": "read:market"
+        }
+      ],
+      "traceVersion": 1
+    },
+    "created_at": "2026-12-23T09:53:31.053Z"
+  },
+  "plan": {
+    "id": "1b7331ad0216d1d86d66ff546e57a1cc067be629dac699fe712e06bd88b33b01",
+    "body": {
+      "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+      "agent": "GAYY3Z43GWBTRZWI2BTSZV2SLLKEWMKT6L7AHQCTDC2R6F4PJZKGPO56",
+      "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "epoch": 1,
+      "nonce": "b83509ac45db9913cade6557c613c0ec015beabff0fa3d42d50cb884fc5a11bd",
+      "vault": "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73",
+      "action": "SUPPLY",
+      "amount": "1000000000",
+      "leaseId": "1",
+      "deadline": "1798019903",
+      "minEffect": "995000000",
+      "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+      "mandateHash": "4bff6df394ed19c228f8dd8938f99768bb7572c20614e05d13f835645df3fdf4",
+      "snapshotHash": "485a54c49a6a6192ed5c1cd682b368af1e892a4cabb9d47bb4f7d2e6217b5062",
+      "schemaVersion": 1
+    },
+    "inputs": {
+      "lease": [
+        {
+          "id": {
+            "$big": "1"
+          },
+          "depth": 0,
+          "epoch": 1,
+          "pools": [
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW"
+          ],
+          "spent": {
+            "$big": "0"
+          },
+          "budget": {
+            "$big": "10000000000"
+          },
+          "holder": "GAYY3Z43GWBTRZWI2BTSZV2SLLKEWMKT6L7AHQCTDC2R6F4PJZKGPO56",
+          "parent": null,
+          "actions": 207,
+          "revoked": false,
+          "reserved": {
+            "$big": "0"
+          },
+          "expiresAt": {
+            "$big": "1798624293"
+          },
+          "maxAction": {
+            "$big": "1000000000"
+          },
+          "mandateHash": "4bff6df394ed19c228f8dd8938f99768bb7572c20614e05d13f835645df3fdf4"
+        }
+      ],
+      "vault": {
+        "debt": {
+          "$big": "0"
+        },
+        "idle": {
+          "$big": "3000000000"
+        },
+        "vault": "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73",
+        "healthBps": 4294967295,
+        "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+        "positions": [
+          {
+            "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "value": {
+              "$big": "0"
+            }
+          }
+        ],
+        "usedNonces": [],
+        "outstanding": [],
+        "periodSpent": {
+          "$big": "0"
+        },
+        "pendingExitClaims": {
+          "$big": "0"
+        }
+      },
+      "mandate": {
+        "hash": "4bff6df394ed19c228f8dd8938f99768bb7572c20614e05d13f835645df3fdf4",
+        "epoch": 1,
+        "params": {
+          "debt": null,
+          "agent": "GAYY3Z43GWBTRZWI2BTSZV2SLLKEWMKT6L7AHQCTDC2R6F4PJZKGPO56",
+          "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "pools": [
+            {
+              "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+              "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+              "maxExposureBps": 5000
+            }
+          ],
+          "vault": "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73",
+          "groupId": "22795986dffb954bf1baf3e8fabb8ac47a07085449891b2b408796ef48418f27",
+          "members": [
+            "CBRV7GQASDYKVL7IIIGZTODBA3AIKALKR6UQ6WO7SANEZOQJVC6OXNNE",
+            "CDXMZBSIONB3SM65HZHWBEFMWU4GBFLAMIU5GQC44KKGL6PKKV774PQ5"
+          ],
+          "version": 1,
+          "authority": "CBSMRUDNK3VRCALPS2QCWDN7ATURYD25LSGME6WVRBBIF7KRQ7SROEHB",
+          "expiresAt": {
+            "$big": "1798624293"
+          },
+          "maxAction": {
+            "$big": "1000000000"
+          },
+          "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+          "termsHash": "f4d49771c416eefa5c860c7e04b16271b2b69d5f58d2de41812848f6ba4a0c99",
+          "periodSecs": {
+            "$big": "86400"
+          },
+          "agentBudget": {
+            "$big": "10000000000"
+          },
+          "minLiquidBps": 1000,
+          "oracleMaxAge": {
+            "$big": "86400"
+          },
+          "agentExpiresAt": {
+            "$big": "1798624293"
+          },
+          "maxPeriodSpend": {
+            "$big": "5000000000"
+          },
+          "oracleMaxDevBps": 100,
+          "approvalDeadline": {
+            "$big": "1798105893"
+          }
+        },
+        "paused": false,
+        "agentRevoked": false
+      },
+      "snapshot": {
+        "hash": "485a54c49a6a6192ed5c1cd682b368af1e892a4cabb9d47bb4f7d2e6217b5062",
+        "pools": [
+          {
+            "open": true,
+            "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e"
+          }
+        ],
+        "oracle": {
+          "code": "OK",
+          "maxAge": {
+            "$big": "86400"
+          },
+          "maxDevBps": 100,
+          "oldestFeedTime": {
+            "$big": "1797969674"
+          }
+        },
+        "ledgerTo": 6399190,
+        "expiresAt": {
+          "$big": "1798019903"
+        },
+        "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+        "ledgerFrom": 6399189
+      }
+    }
+  },
+  "snapshot": {
+    "id": "485a54c49a6a6192ed5c1cd682b368af1e892a4cabb9d47bb4f7d2e6217b5062",
+    "schema_version": 1,
+    "ledger_from": "6399189",
+    "ledger_to": "6399190",
+    "quality": "OK",
+    "body": {
+      "hash": "485a54c49a6a6192ed5c1cd682b368af1e892a4cabb9d47bb4f7d2e6217b5062",
+      "coverage": {
+        "missing": [],
+        "required": [
+          "contract:blend-pool",
+          "price:USDC/USD",
+          "rate:blend:usdc",
+          "status:blend-pool"
+        ]
+      },
+      "ledgerTo": 6399190,
+      "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+      "ledgerFrom": 6399189,
+      "observations": [
+        {
+          "id": "contract:blend-pool",
+          "kind": "CONTRACT",
+          "unit": "none",
+          "value": null,
+          "digest": "3d05dec26d8f0cd49ffbc90bae9de5dcf5cdf1a3a4d0c589ec0b8a225e3b9481",
+          "ledger": 6399189,
+          "source": "blend",
+          "quality": "OK",
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "decimals": 0,
+          "feedTime": null,
+          "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+          "observedAt": "1798019603"
+        },
+        {
+          "id": "price:USDC/USD",
+          "kind": "PRICE",
+          "unit": "USD",
+          "value": "999793480000000000",
+          "digest": "ce18b81f78b442e38f00a47b18d9d219ee45f13c67ea56bb6017c8762c76bd1e",
+          "ledger": 6399190,
+          "source": "chainlink-testnet",
+          "quality": "OK",
+          "contract": "CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4",
+          "decimals": 18,
+          "feedTime": "1797969674",
+          "wasmHash": "b64a1ccb7b8e7be002a13b698aecfc7632870c9aa888ddefb400ed9f900f4daa",
+          "observedAt": "1798019606"
+        },
+        {
+          "id": "price:USDC/USD",
+          "kind": "PRICE",
+          "unit": "USD",
+          "value": "99972153118355",
+          "digest": "ddf4beb5f2c966fbcab52ef1b9c669300344c087556ef8f1fa94be635fa3662d",
+          "ledger": 6399190,
+          "source": "reflector-testnet-external",
+          "quality": "OK",
+          "contract": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+          "decimals": 14,
+          "feedTime": "1798019400",
+          "wasmHash": "25fc306065cbb9b05461db78ec259802cb916053ba5b3ab911b0a72dd1a81439",
+          "observedAt": "1798019606"
+        },
+        {
+          "id": "rate:blend:usdc",
+          "kind": "RATE",
+          "unit": "apr",
+          "value": "29201418334194",
+          "digest": "3d05dec26d8f0cd49ffbc90bae9de5dcf5cdf1a3a4d0c589ec0b8a225e3b9481",
+          "ledger": 6399189,
+          "source": "blend",
+          "quality": "OK",
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "decimals": 18,
+          "feedTime": null,
+          "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+          "observedAt": "1798019603"
+        },
+        {
+          "id": "status:blend-pool",
+          "kind": "STATUS",
+          "unit": "open",
+          "value": "1",
+          "digest": "3d05dec26d8f0cd49ffbc90bae9de5dcf5cdf1a3a4d0c589ec0b8a225e3b9481",
+          "ledger": 6399189,
+          "source": "blend",
+          "quality": "OK",
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "decimals": 0,
+          "feedTime": null,
+          "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+          "observedAt": "1798019603"
+        }
+      ],
+      "qualityFlags": [],
+      "schemaVersion": 1
+    },
+    "created_at": "2026-12-23T09:53:31.057Z"
+  },
+  "claim": [
+    {
+      "task_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+      "state": "SETTLED",
+      "snapshot_hash": "485a54c49a6a6192ed5c1cd682b368af1e892a4cabb9d47bb4f7d2e6217b5062",
+      "generation": "0"
+    }
+  ],
+  "lineage": [
+    {
+      "task_id": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+      "parent_id": null,
+      "role": "SUPERVISOR",
+      "status": "DONE",
+      "capabilities": [
+        "read:mandate",
+        "read:vault",
+        "read:market",
+        "read:chat",
+        "read:research",
+        "delegate",
+        "plan:propose"
+      ],
+      "tool_calls": 8
+    },
+    {
+      "task_id": "6bf38249-0d93-447e-b287-e6ebf77a67aa.1",
+      "parent_id": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+      "role": "RESEARCH",
+      "status": "DONE",
+      "capabilities": [
+        "read:market",
+        "read:research"
+      ],
+      "tool_calls": 2
+    },
+    {
+      "task_id": "6bf38249-0d93-447e-b287-e6ebf77a67aa.2",
+      "parent_id": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+      "role": "RISK",
+      "status": "DONE",
+      "capabilities": [
+        "read:market"
+      ],
+      "tool_calls": 1
+    },
+    {
+      "task_id": "6bf38249-0d93-447e-b287-e6ebf77a67aa.3",
+      "parent_id": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+      "role": "PLANNER",
+      "status": "DONE",
+      "capabilities": [
+        "read:mandate",
+        "read:vault",
+        "read:market",
+        "plan:propose"
+      ],
+      "tool_calls": 5
+    },
+    {
+      "task_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+      "parent_id": null,
+      "role": "SUPERVISOR",
+      "status": "DONE",
+      "capabilities": [
+        "read:mandate",
+        "read:vault",
+        "read:market",
+        "read:chat",
+        "read:research",
+        "delegate",
+        "plan:propose"
+      ],
+      "tool_calls": 8
+    },
+    {
+      "task_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63.1",
+      "parent_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+      "role": "RESEARCH",
+      "status": "DONE",
+      "capabilities": [
+        "read:market",
+        "read:research"
+      ],
+      "tool_calls": 2
+    },
+    {
+      "task_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63.2",
+      "parent_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+      "role": "RISK",
+      "status": "DONE",
+      "capabilities": [
+        "read:market"
+      ],
+      "tool_calls": 1
+    },
+    {
+      "task_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63.3",
+      "parent_id": "817fc8c4-a26e-4a2f-8f68-0446f9bf9a63",
+      "role": "PLANNER",
+      "status": "DONE",
+      "capabilities": [
+        "read:mandate",
+        "read:vault",
+        "read:market",
+        "plan:propose"
+      ],
+      "tool_calls": 5
+    }
+  ],
+  "workflows": [
+    {
+      "id": "funding:5bac3a69a20ee6e82c8bf7a1efabae23899b2711fe59a0538b452888d2a05643",
+      "type": "fundingWorkflow",
+      "status": "COMPLETED",
+      "taskQueue": "sync-fullrun"
+    },
+    {
+      "id": "funding:87e4d38883c8121298a045c06aebf5e2473619ea45d139233e11425a0073f670",
+      "type": "fundingWorkflow",
+      "status": "COMPLETED",
+      "taskQueue": "sync-fullrun"
+    },
+    {
+      "id": "execution:agent:cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472:CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73:1:b83509ac45db9913cade6557c613c0ec015beabff0fa3d42d50cb884fc5a11bd",
+      "type": "executionWorkflow",
+      "status": "COMPLETED",
+      "taskQueue": "sync-fullrun"
+    }
+  ],
+  "receipt": {
+    "kind": "AGENT_EXECUTE",
+    "hash": "2700c77d69eed9dc2649d0c7334c4c7e3ef9d93a84e263c66fc8143c04a0f960",
+    "status": "SUCCESS",
+    "ledger": 6399193,
+    "feeCharged": "2266446",
+    "calls": [
+      {
+        "contract": "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73",
+        "fn": "execute"
+      }
+    ],
+    "events": [
+      {
+        "contract": "CBSMRUDNK3VRCALPS2QCWDN7ATURYD25LSGME6WVRBBIF7KRQ7SROEHB",
+        "topics": [
+          "consumed",
+          "1"
+        ],
+        "data": {
+          "action": 1,
+          "amount": "1000000000",
+          "nonce": "b83509ac45db9913cade6557c613c0ec015beabff0fa3d42d50cb884fc5a11bd"
+        }
+      },
+      {
+        "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+        "topics": [
+          "supply",
+          "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73"
+        ],
+        "data": [
+          "1000000000",
+          "998882164"
+        ]
+      },
+      {
+        "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "topics": [
+          "transfer",
+          "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73",
+          "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+        ],
+        "data": "1000000000"
+      },
+      {
+        "contract": "CBABLTXVXLRNJYMA4SNEVT6EBVTSP2ZRYS74NPE75XL67HWQNQ7ORX73",
+        "topics": [
+          "executed",
+          "GAYY3Z43GWBTRZWI2BTSZV2SLLKEWMKT6L7AHQCTDC2R6F4PJZKGPO56"
+        ],
+        "data": {
+          "action": 1,
+          "amount": "1000000000",
+          "effect": "999999999",
+          "plan_hash": "1b7331ad0216d1d86d66ff546e57a1cc067be629dac699fe712e06bd88b33b01",
+          "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "snapshot_hash": "485a54c49a6a6192ed5c1cd682b368af1e892a4cabb9d47bb4f7d2e6217b5062"
+        }
+      }
+    ]
+  },
+  "pausedRun": {
+    "id": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+    "verdict": "HOLD",
+    "reasons": [],
+    "execution_id": null,
+    "record": {
+      "tasks": [
+        {
+          "role": "SUPERVISOR",
+          "depth": 0,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+          "parentId": null,
+          "costUnits": 8,
+          "toolCalls": 8,
+          "durationMs": 45,
+          "capabilities": [
+            "read:mandate",
+            "read:vault",
+            "read:market",
+            "read:chat",
+            "read:research",
+            "delegate",
+            "plan:propose"
+          ]
+        },
+        {
+          "role": "RESEARCH",
+          "depth": 1,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "6bf38249-0d93-447e-b287-e6ebf77a67aa.1",
+          "parentId": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+          "costUnits": 2,
+          "toolCalls": 2,
+          "durationMs": 12,
+          "capabilities": [
+            "read:market",
+            "read:research"
+          ]
+        },
+        {
+          "role": "RISK",
+          "depth": 1,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "6bf38249-0d93-447e-b287-e6ebf77a67aa.2",
+          "parentId": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+          "costUnits": 1,
+          "toolCalls": 1,
+          "durationMs": 12,
+          "capabilities": [
+            "read:market"
+          ]
+        },
+        {
+          "role": "PLANNER",
+          "depth": 1,
+          "reason": null,
+          "status": "DONE",
+          "taskId": "6bf38249-0d93-447e-b287-e6ebf77a67aa.3",
+          "parentId": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+          "costUnits": 5,
+          "toolCalls": 5,
+          "durationMs": 17,
+          "capabilities": [
+            "read:mandate",
+            "read:vault",
+            "read:market",
+            "plan:propose"
+          ]
+        }
+      ],
+      "taskId": "6bf38249-0d93-447e-b287-e6ebf77a67aa",
+      "outcome": {
+        "kind": "HOLD",
+        "move": null,
+        "reasons": []
+      },
+      "planner": {
+        "id": "rules-v2",
+        "kind": "DETERMINISTIC_RULES",
+        "label": "Deterministic rules-based planner (not an AI model)"
+      },
+      "sources": [
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "market-snapshot",
+          "contentHash": "8e273f8569e79e8d3bcc1403eb3e76af54cbeb2da46ff5656e585a9073baf2c4",
+          "sourceClass": "PROVIDER"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "rate-CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "contentHash": "97abe5ba7ad490f538fc94863e8964aabbec2bd521f737b6ad605c850eeca070",
+          "sourceClass": "PROVIDER"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "mandate",
+          "contentHash": "8bb3d18731a00933919d9c0ebcbf6443d956b7c6350370806b50636462fda80c",
+          "sourceClass": "CHAIN"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "vault",
+          "contentHash": "cad49f5661535c786fa6066ae865666d4c7ab6a36f1ddbc363c16852cd6e815e",
+          "sourceClass": "CHAIN"
+        },
+        {
+          "trust": "TYPED_READ",
+          "origin": "LIVE",
+          "source": "lease",
+          "contentHash": "08fd21a166b0411490b02a11278a9b8869b8926b7a4a8be12e2d61996b12d7ff",
+          "sourceClass": "CHAIN"
+        }
+      ],
+      "trigger": "MEMBER_REQUEST",
+      "dataOrigin": "LIVE",
+      "snapshotId": "9afc19e0aaebc0c4dedc96945809294e605923bd0896de64b7118b3aebef3ee3",
+      "capabilities": [
+        {
+          "id": "mandate",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:mandate"
+        },
+        {
+          "id": "vault",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:vault"
+        },
+        {
+          "id": "lease",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:mandate"
+        },
+        {
+          "id": "market-snapshot",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": true,
+          "capability": "read:market"
+        },
+        {
+          "id": "rate-CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "status": "AVAILABLE",
+          "reasons": [],
+          "required": false,
+          "capability": "read:market"
+        }
+      ],
+      "traceVersion": 1
+    },
+    "created_at": "2026-12-23T09:54:41.822Z"
+  },
+  "overLimit": {
+    "evidenceClass": "TESTNET_READ",
+    "amount": "1000000001",
+    "kernel": [
+      "ACTION_LIMIT_EXCEEDED",
+      "EXPOSURE_LIMIT"
+    ],
+    "simulationError": "HostError: Error(Contract, #221)"
+  }
+}

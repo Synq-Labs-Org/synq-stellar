@@ -1,0 +1,48 @@
+{
+  "name": "@sync-stellar/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook dev -p 6006 --host localhost --exact-port --ci --no-version-updates",
+    "storybook:build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build -o storybook-static --disable-telemetry",
+    "test:stories": "STORYBOOK_DISABLE_TELEMETRY=1 vitest run -c vitest.stories.config.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
+    "@scure/bip39": "1.6.0",
+    "@stellar/stellar-sdk": "17.5.0",
+    "@stellar/varial-sdk": "7.0.0",
+    "@sync-stellar/invoices": "workspace:*",
+    "@sync-stellar/private-route": "workspace:*",
+    "@sync-stellar/private-wallet": "workspace:*",
+    "@sync-stellar/schemas": "workspace:*",
+    "qrcode-generator": "2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.0.7",
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/addon-vitest": "11.0.7",
+    "@storybook/react-vite": "11.0.7",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/browser-playwright": "4.1.11",
+    "jsdom": "26.1.0",
+    "playwright": "1.66.1",
+    "storybook": "11.0.7",
+    "vite": "8.4.5",
+    "vitest": "4.1.11"
+  }
+}

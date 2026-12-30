@@ -1,0 +1,35 @@
+[package]
+name = "private-circuit"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ark-ff = "0.5"
+ark-ec = "0.5"
+ark-bls12-381 = "0.5"
+ark-ed-on-bls12-381 = { version = "0.5", features = ["r1cs"] }
+ark-r1cs-std = "0.5"
+ark-relations = "0.5"
+ark-crypto-primitives = { version = "0.5", features = ["sponge", "r1cs"] }
+ark-groth16 = "0.5"
+ark-snark = "0.5"
+ark-std = { version = "0.5", features = ["std"] }
+sha2 = "0.10"
+
+# Each "weak-*" removes one rule, only so that a test can show it notices.
+# Nothing that ships turns any of them on: setup and the prover refuse to.
+[features]
+weakened = []
+weak-membership = ["weakened"]
+weak-dummy-tag = ["weakened"]
+weak-dummy-zero = ["weakened"]
+weak-dummy-inverse = ["weakened"]
+weak-range-input = ["weakened"]
+weak-range-output = ["weakened"]
+weak-range-payout = ["weakened"]
+weak-balance = ["weakened"]
+weak-asset = ["weakened"]
+weak-signature = ["weakened"]
+weak-nullifier = ["weakened"]
+weak-commitment = ["weakened"]

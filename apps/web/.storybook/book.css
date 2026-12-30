@@ -1,0 +1,11 @@
+/* The book's own frame. Nothing here is part of the app. */
+.book-warning { margin: 24px 0 0; padding: 8px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: center; }
+.sbdocs .book-warning { margin: 0 0 24px; border: 1px solid var(--line); border-radius: 8px; }
+.sbdocs.sbdocs-wrapper { background: var(--bg); }
+.sb-show-main.sb-main-padded { padding: 16px; }
+.book-page.shell { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+.book-page > main { grid-column: 1; }
+
+/* The room a group's page leaves beside its header. */
+.book-room { padding: 0 24px 0 36px; }
+@media (max-width: 900px) { .book-room { padding: 0 16px; } }

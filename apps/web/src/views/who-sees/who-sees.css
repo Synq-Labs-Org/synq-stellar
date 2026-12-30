@@ -1,0 +1,28 @@
+/* "Who can see this": a quiet button, and a short list in the sheet. */
+.who-button { display: inline-flex; flex: none; align-items: center; gap: 10px; align-self: flex-start; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1px var(--edge); font-size: 14px; }
+.who-button svg { flex: none; }
+.who-button.compact { justify-content: center; width: 44px; padding: 0; align-self: center; }
+.who-sub { margin: -10px 0 4px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.who-list { list-style: none; margin: 0; padding: 0; }
+.who-list li { display: flex; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); animation: who-in .45s var(--arrive) both; }
+.who-list li:nth-child(2) { animation-delay: .05s; }
+.who-list li:nth-child(3) { animation-delay: .1s; }
+.who-list li:nth-child(n + 4) { animation-delay: .15s; }
+@keyframes who-in { from { opacity: 0; transform: translateY(6px); } }
+.who-list h3 { margin: 0 0 2px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.who-list p { margin: 0; color: #c9ccd6; font-size: 14px; line-height: 1.45; }
+.who-list li > div { min-width: 0; }
+.who-mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; margin-top: 2px; border-radius: 50%; background: var(--ink); color: #000; }
+li[data-mark="asked"] .who-mark { background: transparent; border: 1px dashed #9a9da6; color: var(--ink); }
+li[data-mark="no"] .who-mark { background: transparent; box-shadow: inset 0 0 0 1px var(--edge); color: #6d7079; }
+li[data-mark="no"] .who-mark .orb, li[data-mark="no"] .who-initials { opacity: .45; }
+.who-initials { display: flex; }
+.who-initials span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #2a2c32; color: var(--ink); font-size: 11px; box-shadow: 0 0 0 1.5px var(--ink); }
+.who-initials span + span { margin-left: -3px; }
+.who-foot { margin: 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.45; }
+/* A card beside the page, as tall as its words; from below on a phone, as every sheet. */
+@media (min-width: 901px) {
+  .money-sheet:has(.who-card) { bottom: auto; max-height: calc(100dvh - 24px); }
+}
+.money-sheet:has(.who-card) { gap: 10px; padding: 18px 24px 22px; }
+@media (prefers-reduced-motion: reduce) { .who-list li { animation: none; } }

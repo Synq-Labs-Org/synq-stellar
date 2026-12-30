@@ -1,0 +1,53 @@
+/* The Money tab: styles of its own (MoneyTab.tsx and its folder money-tab/). One centred column. */
+.money-page { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 720px; min-width: 0; margin: 0 auto; padding-bottom: 32px; }
+.money-page > * { min-width: 0; margin-block: 0; }
+.money-orb { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+.money-orb p { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; max-width: 100%; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.money-orb .coin { flex: none; }
+/* A long figure is written smaller, so that every digit of it is shown. */
+.money-first { font-size: max(12px, min(38px, calc(210px / var(--chars)))); line-height: 1.1; }
+.money-second { font-size: max(12px, min(17px, calc(200px / var(--chars)))); color: var(--link); }
+.money-actions[data-closed] .round:first-child { opacity: .45; }
+.money-actions .round-actions { gap: 48px; }
+
+.money-yours { display: flex; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.money-yours > strong { flex: none; font-size: 44px; font-weight: 400; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.money-yours > p { display: flex; flex-direction: column; margin: 0; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.money-yours small { font-size: 13px; color: var(--muted); }
+
+.money-where { width: 100%; }
+.money-cap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; color: var(--muted); font-size: 13px; }
+.money-cap h3 { margin: 0; font-size: 13px; font-weight: 500; }
+.money-cap p { display: flex; align-items: center; margin: 0; }
+.money-key { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #d9dce3; }
+.money-key.lent { margin-left: 14px; background: #5fd0c4; }
+.money-coin > button { display: block; width: 100%; min-height: 72px; padding: 10px 12px; border: 0; border-radius: 16px; background: transparent; box-shadow: none; text-align: left; font-weight: 400; }
+.money-coin > button:hover:not(:disabled) { opacity: 1; background: var(--surface); }
+.money-coin-line { display: flex; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.money-coin-line .coin { flex: none; }
+.money-coin-line > span:last-child { margin-left: auto; text-align: right; color: var(--muted); }
+.money-holds { display: block; position: relative; height: 8px; margin-top: 12px; overflow: hidden; border-radius: 99px; background: #1b1d22; }
+.money-holds i { position: absolute; top: 0; left: 0; height: 100%; background: #d9dce3; transition: width .7s var(--move); }
+.money-holds i.lent { background: #5fd0c4; }
+.money-coin > div { padding: 0 12px 8px 42px; font-size: 13px; }
+.money-coin .amount-rows { font-size: 13px; }
+.money-coin .amount-rows > div { min-height: 36px; }
+.money-pools { display: flex; flex-direction: column; min-width: 0; }
+.money-pools code { font-size: 12px; overflow-wrap: anywhere; }
+
+.money-page .asset-value { width: 100%; font-size: 13px; text-align: center; color: var(--muted); }
+.money-page .asset-value p { margin: 0 0 4px; }
+.money-page .asset-value details { font-size: 13px; }
+.money-page .asset-value summary { min-height: 44px; align-content: center; cursor: pointer; }
+.money-page .asset-value .facts { text-align: left; }
+.money-page .asset-value .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.money-page .asset-value .facts dd { text-align: left; overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .money-page { gap: 18px; }
+  .money-actions .round-actions { gap: 24px; }
+  .money-first { font-size: max(12px, min(30px, calc(170px / var(--chars)))); }
+  .money-yours > strong { font-size: 38px; }
+  .money-coin > div { padding-left: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .money-holds i { transition: none; } }

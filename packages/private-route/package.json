@@ -1,0 +1,2 @@
+{ "name": "@sync-stellar/private-route", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./account": "./src/account.ts", "./plan": "./src/plan.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/asset-groups": "workspace:*", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*" } }

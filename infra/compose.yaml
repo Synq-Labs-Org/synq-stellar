@@ -1,0 +1,20 @@
+name: sync-stellar
+services:
+  postgres:
+    image: postgres:17.7-alpine3.22
+    environment:
+      POSTGRES_USER: sync
+      POSTGRES_PASSWORD: ${SYNC_DB_PASSWORD:?Set SYNC_DB_PASSWORD from .secrets/db.env (or start the stack with node scripts/dev/dev.mjs)}
+      POSTGRES_DB: sync_stellar
+    ports: ["127.0.0.1:${SYNC_PG_PORT:-55439}:5432"]
+    volumes: ["pg:/var/lib/postgresql/data"]
+    # Over TCP: while it sets itself up for the first time the server answers on its socket only, and then restarts.
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sync", "-d", "sync_stellar"], interval: 1s, timeout: 3s, retries: 40 }
+  temporal:
+    image: temporalio/temporal:1.11.0
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--headless", "--db-filename", "/data/temporal.db"]
+    user: "0"
+    ports: ["127.0.0.1:${SYNC_TEMPORAL_PORT:-57239}:7233"]
+    volumes: ["temporal:/data"]
+    healthcheck: { test: ["CMD", "temporal", "operator", "cluster", "health"], interval: 2s, timeout: 5s, retries: 30 }
+volumes: { pg: {}, temporal: {} }

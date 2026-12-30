@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+  - plugins/*
+  - workers/*
+saveExact: true
+# minimumReleaseAge: 10080 and trustPolicy: no-downgrade are omitted for now because pnpm 12.29.0
+# checks every lockfile entry against cached metadata-full/*.jsonl, which fails --offline (29/646 cached).
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds:
+  esbuild: true
+  "@swc/core": false
+  protobufjs: false
+# Patched releases for exact pins inside dependencies (GHSA-6746-99mh-37fc, GHSA-37g9-w4hg-h9qr and the
+# earlier axios and ws advisories). Scoped to the parent that pins them.
+overrides:
+  "@stellar/stellar-sdk>axios": 1.21.1
+  "viem@2.51.3>ws": 8.23.1
+  "@stellar/varial-sdk>semver": 7.8.6

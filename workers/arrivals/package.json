@@ -1,0 +1,3 @@
+{ "name": "@sync-stellar/arrivals-worker", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": { "start": "node src/main.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*", "@sync-stellar/funding": "workspace:*", "@sync-stellar/invoices": "workspace:*", "@sync-stellar/ledger": "workspace:*", "@sync-stellar/plugin-cctp": "workspace:*", "zod": "4.6.7" } }

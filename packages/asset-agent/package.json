@@ -1,0 +1,3 @@
+{ "name": "@sync-stellar/asset-agent", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/asset-groups": "workspace:*", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*",
+    "@sync-stellar/kernel": "workspace:*", "@sync-stellar/ledger": "workspace:*", "pg": "8.18.0", "zod": "4.6.7" } }

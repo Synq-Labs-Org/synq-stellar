@@ -1,0 +1,75 @@
+/* Leaving, removing, erasing (views/leaving). A destructive button is outlined in soft red, never filled. */
+.question { position: fixed; z-index: 21; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 14px; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 20px 24px 22px; border-radius: 28px; background: #0c0d10; box-shadow: inset 0 0 0 1px var(--edge); animation: question-in .5s var(--move); }
+@keyframes question-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 18px)); } }
+.question:focus { outline: none; }
+.question > * { flex-shrink: 0; }
+.question header { display: flex; align-items: center; gap: 12px; }
+.question header h2 { flex: 1; min-width: 0; font-size: 19px; overflow-wrap: anywhere; }
+.question > p, .question li { margin: 0; font-size: 15px; line-height: 1.45; color: var(--link); overflow-wrap: anywhere; }
+.question ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.glyph { flex: none; }
+.q-facts li { display: flex; gap: 12px; font-size: 14px; }
+.q-facts .glyph, .q-facts .icon { flex: none; margin-top: 2px; color: var(--muted); }
+.question > .q-safe, .question > .q-warn, .question > .q-note { display: flex; gap: 12px; font-size: 14px; }
+.q-safe .glyph { color: var(--green); }
+.q-note .icon { flex: none; color: var(--muted); }
+.question > .q-warn { padding: 12px 14px; border-radius: 16px; background: var(--warn-bg); color: var(--amber); }
+.question .q-rows { gap: 0; }
+.q-rows li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink); }
+.q-rows li > span:first-child { flex: 1; min-width: 0; }
+.q-rows small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.q-rows .q-wait { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.q-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.q-foot button, .q-do { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 28px; border: 0; border-radius: 999px; font-size: 16px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.q-foot .q-safe-button { background: var(--pool); color: var(--on-pool); box-shadow: none; }
+.q-foot .q-danger { background: transparent; box-shadow: inset 0 0 0 1px #4a2e2c; color: var(--red); }
+.q-foot .q-quiet { min-height: 44px; background: transparent; box-shadow: none; color: var(--link); font-size: 15px; font-weight: 500; }
+.q-rows a { display: inline-flex; flex: none; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--control); font-size: 14px; font-weight: 600; text-decoration: none; }
+.q-foot button:disabled { opacity: .4; }
+.question .q-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; color: var(--ink); }
+/* The drawn tick box: an outline, white with a black tick once ticked. The tick is a shape, not only a colour. */
+.q-tick input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 24px; height: 24px; margin: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: inset 0 0 0 1.5px #5a5d66; }
+.q-tick input:checked { background: #fff; box-shadow: none; }
+.q-tick input:checked::after { content: ""; position: absolute; left: 9px; top: 5px; width: 6px; height: 11px; border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.q-tick input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.q-tick input:disabled { opacity: .45; }
+@media (forced-colors: active) { .q-tick input { appearance: auto; -webkit-appearance: auto; } .q-tick input::after { display: none; } }
+.q-checking { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.q-checking i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--link); animation: q-breathe 1.6s var(--move) infinite; }
+@keyframes q-breathe { 50% { opacity: .25; transform: scale(.7); } }
+
+/* The quiet line under the members, and on one's own sheet. */
+button.leave-line { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; box-shadow: none; color: var(--link); font-size: 15px; font-weight: 500; }
+.said { margin: 8px auto; padding: 12px 20px; width: fit-content; max-width: 100%; border-radius: 999px; background: #1b1c21; font-size: 14px; text-align: center; }
+.said:empty { display: none; }
+
+/* What is left of a group's page once one is out of it. */
+.departed { display: flex; flex-direction: column; flex: 1; align-items: center; justify-content: center; gap: 12px; min-height: 60vh; padding: 24px; text-align: center; color: var(--muted); }
+.departed h1 { font-size: 22px; color: var(--ink); }
+.departed p { margin: 0; }
+
+/* A message and what can be done with it. */
+.message .bubble { position: relative; grid-column: 2; justify-self: start; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.mine .bubble { grid-column: 1; grid-row: 1; justify-self: end; }
+.message .bubble .text { min-width: 0; }
+.bubble .text.erased { background: transparent; box-shadow: inset 0 0 0 1px var(--edge); color: var(--muted); font-style: italic; }
+.bubble[data-open] .text { box-shadow: 0 0 0 1.5px #fff; }
+button.more { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--muted); opacity: 0; transition: opacity .3s; }
+.bubble:hover .more, .bubble:focus-within .more, .bubble[data-open] .more { opacity: 1; }
+.bubble-menu { position: absolute; z-index: 4; left: 0; bottom: calc(100% + 8px); display: flex; flex-direction: column; width: 180px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge), 0 12px 30px #000; animation: menu-in .35s var(--move); }
+.mine .bubble-menu { left: auto; right: 0; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(8px); } }
+.bubble-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; font-size: 15px; font-weight: 400; text-align: left; }
+.bubble-menu button:hover, .bubble-menu button:focus-visible { background: var(--raised); }
+.bubble-menu .bad { color: var(--red); }
+/* A finger holds a message to open its menu, so holding must not start selecting its words. */
+@media (pointer: coarse) {
+  .bubble .text { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button.more { display: none; }
+}
+
+@media (max-width: 900px) {
+  .question { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; max-height: 90dvh; border-radius: 28px 28px 0 0; animation-name: question-up; }
+}
+@keyframes question-up { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .question, .bubble-menu, .q-checking i { animation: none; } button.more { transition: none; } }

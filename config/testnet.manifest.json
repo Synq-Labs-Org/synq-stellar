@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "network": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472"
+  },
+  "plugins": [
+    {
+      "pluginId": "stellar-assets",
+      "contracts": [
+        {
+          "role": "xlm",
+          "address": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "wasmHash": null,
+          "asset": "native",
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+        },
+        {
+          "role": "usdc",
+          "address": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "wasmHash": null,
+          "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+        }
+      ]
+    },
+    {
+      "pluginId": "blend",
+      "contracts": [
+        {
+          "role": "pool",
+          "address": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "wasmHash": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW"
+        },
+        {
+          "role": "pool-oracle",
+          "address": "CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE",
+          "wasmHash": "66c0b87b5eb481be594175d59e66ec9a9ac8945be0fec4e09f6c28bf7a1708be",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE"
+        }
+      ]
+    },
+    {
+      "pluginId": "sync-vault",
+      "contracts": [
+        {
+          "role": "vault",
+          "address": "CBAV2ZQNQUOU7QDPJ4T77UKL6SMIPPY3FKOLQIZJ4H3YKO5QV2P5LRBS",
+          "wasmHash": "2a61566d83b45f449fa01ac349ae0fd9bbf2d4fa12819423be9d9dc5de23484d",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CBAV2ZQNQUOU7QDPJ4T77UKL6SMIPPY3FKOLQIZJ4H3YKO5QV2P5LRBS"
+        },
+        {
+          "role": "mandate",
+          "address": "CA3PI5W722GLSAA5UAGD5D7U5IBMYLH45RNPRWDRM2WTC3ULXNMHWZ6U",
+          "wasmHash": "fedb4b1e9c741d5fc2e4bd22f44a98f21e63cb057e4b068e64c4fa26b6bfb537",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CA3PI5W722GLSAA5UAGD5D7U5IBMYLH45RNPRWDRM2WTC3ULXNMHWZ6U"
+        },
+        {
+          "role": "authority",
+          "address": "CDZKE6LRFMMGPCDPN2EFUXCQZ4PQDF3QEFDKWA7IVQ5U4C2KURENSM7U",
+          "wasmHash": "1598aa8a59657d47ff31c56c3bff93b7013a3691a60a3070db07c33f28833245",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CDZKE6LRFMMGPCDPN2EFUXCQZ4PQDF3QEFDKWA7IVQ5U4C2KURENSM7U"
+        }
+      ]
+    },
+    {
+      "pluginId": "sync-vault-debt",
+      "contracts": [
+        {
+          "role": "vault",
+          "address": "CBWOVI7MJ3XXYM3NLJ2RDS2GG36KOCC4YVBMVEJC7UJ4NL5GURNCN6VS",
+          "wasmHash": "2a61566d83b45f449fa01ac349ae0fd9bbf2d4fa12819423be9d9dc5de23484d",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CBWOVI7MJ3XXYM3NLJ2RDS2GG36KOCC4YVBMVEJC7UJ4NL5GURNCN6VS"
+        },
+        {
+          "role": "mandate",
+          "address": "CBN5XAPK42ZKBD37SIEH43YISSC7ASNFVYQVDXOCIIGW7HEY7VYHSDZO",
+          "wasmHash": "fedb4b1e9c741d5fc2e4bd22f44a98f21e63cb057e4b068e64c4fa26b6bfb537",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CBN5XAPK42ZKBD37SIEH43YISSC7ASNFVYQVDXOCIIGW7HEY7VYHSDZO"
+        },
+        {
+          "role": "authority",
+          "address": "CAJSSQS6T42ZOT76HPIZD4I7PKV75WCOJSBTB6KNCXNWQOM4ZSPSIPQO",
+          "wasmHash": "1598aa8a59657d47ff31c56c3bff93b7013a3691a60a3070db07c33f28833245",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CAJSSQS6T42ZOT76HPIZD4I7PKV75WCOJSBTB6KNCXNWQOM4ZSPSIPQO"
+        }
+      ]
+    },
+    {
+      "pluginId": "sync-deposit-receiver",
+      "contracts": [
+        {
+          "role": "receiver-p05-t07",
+          "address": "CBJNCQ3S6QTEYFRJ6FNVFEPM77DUYSCDYOUS74BIKA2CR3KW3J5OJRCG",
+          "wasmHash": "babfcdd4ff21b052bb7502c3538b6b69ba92881c46cb83560b299cd8212f04bf",
+          "asset": null,
+          "status": "PINNED",
+          "source": "https://stellar.expert/explorer/testnet/contract/CBJNCQ3S6QTEYFRJ6FNVFEPM77DUYSCDYOUS74BIKA2CR3KW3J5OJRCG"
+        }
+      ]
+    }
+  ]
+}

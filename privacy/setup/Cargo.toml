@@ -1,0 +1,14 @@
+[package]
+name = "private-setup"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+private-circuit = { path = "../circuit" }
+ark-bls12-381 = "0.5"
+ark-groth16 = { version = "0.5", features = ["parallel"] }
+ark-serialize = "0.5"
+ark-relations = "0.5"
+ark-std = { version = "0.5", features = ["std"] }
+getrandom = "0.2"

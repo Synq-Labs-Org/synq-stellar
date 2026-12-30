@@ -1,0 +1,229 @@
+/*
+ * A group's page and its orbit. Only transform, opacity and filter move. Easing: --move from place to place, --arrive
+ * onto the page. `data-still` holds everything where it belongs when the page arrives or is resized.
+ */
+
+/*
+ * The group's frame: one header over every section. Under chat and map the page takes the whole height beside the list
+ * and does not scroll; its messages and panel do.
+ */
+.shell[data-group] main:has(> .group-frame:not([data-view="section"])) { padding: 0; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.group-frame { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.group-frame:not([data-view="section"]) { flex: 1; min-height: 0; height: 100%; overflow: hidden; }
+.room { position: relative; flex: 1; width: 100%; min-height: 0; height: 100%; overflow: hidden; }
+
+/* Header: the name and the sections, over everything. */
+.group-frame .group-head { min-height: 70px; margin: 0; border: 0; gap: 4px 22px; flex-wrap: nowrap; width: fit-content; max-width: 100%; }
+.group-frame:not([data-view="section"]) > .room-head { position: absolute; z-index: 4; left: 0; top: 0; right: 0; padding: 0 24px 0 36px; pointer-events: none; transition: opacity .3s; }
+.group-frame > .room-head > * { pointer-events: auto; }
+.group-frame[data-view="section"] > .room-head { margin-bottom: 24px; }
+.group-frame[data-view="rest"] .group-head { max-width: calc(100% - clamp(260px, 36%, 343px)); }
+.group-frame .group-tabs { gap: 0 18px; }
+.group-frame .group-head h1 { flex: 0 100 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-frame .group-actions { order: 3; flex: none; }
+/* While it is live the green dot says so; the word is kept for those who listen. Anything else is written out. */
+.group-frame .stream-live, .group-frame .group-head[data-tight] .stream { position: relative; gap: 0; font-size: 0; }
+.group-frame .page-head h2 { font-size: 22px; letter-spacing: -.02em; }
+
+/* Where the column is too narrow for one row, the sections go under the name, in every section alike. */
+@media (min-width: 901px) and (max-width: 1399px) {
+  .group-frame .group-head { flex-wrap: wrap; gap: 0 10px; width: auto; padding-top: 6px; }
+  .group-frame .group-head h1 { flex: 0 1 auto; }
+  .group-frame .group-tabs { order: 4; flex: 0 0 100%; gap: 0 10px; font-size: 13px; }
+  .group-frame .group-tabs a { min-height: 40px; }
+}
+
+/* The conversation, in the column left of the panel, and the message box that glides to the middle. */
+.room-chat { position: absolute; left: 0; top: calc(var(--header) + var(--row)); bottom: 0; width: var(--column); display: flex; flex-direction: column; }
+.room-chat > .chat { min-height: 0; }
+/* The messages keep to the message box's width, and fade out before they reach it. */
+.room-chat .messages { overflow-y: auto; padding: 8px max(28px, calc((100% - var(--composer)) / 2)) 18px; mask-image: linear-gradient(#000 calc(100% - 16px), transparent); transition: opacity .4s, transform .7s var(--move), filter .4s, visibility 0s; transform-origin: 50% 50%; }
+.room-chat .chat-end { display: none; }
+.room-chat .composer { position: relative; z-index: 3; flex: none; bottom: 0; width: var(--composer); margin: 0 auto 36px; transition: transform .9s var(--move); }
+.room-chat > .chat > .notice { width: var(--composer); margin: 0 auto 8px; }
+.room[data-state="open"] .messages { opacity: 0; transform: translateY(40px) scale(.98); filter: blur(6px); visibility: hidden; pointer-events: none;
+  transition: opacity .4s, transform .7s var(--move), filter .4s, visibility 0s .5s; }
+.room[data-state="open"] .composer { transform: translateX(var(--cdx)); }
+
+/* Panel: who the money belongs to, at rest. */
+.room-hair { position: absolute; left: var(--column); top: 0; bottom: 0; width: 1px; background: var(--line); transition: opacity .4s; }
+.room-side { position: absolute; right: 0; bottom: 0; width: var(--panel); display: flex; flex-direction: column; gap: 10px; padding: 0 28px 24px; overflow-y: auto; overflow-x: hidden;
+  transition: opacity .35s, transform .7s var(--move), visibility 0s; }
+.room-side > * { flex: none; }
+.room[data-state="open"] .room-hair { opacity: 0; }
+.room[data-state="open"] .room-side { opacity: 0; transform: translateX(48px); visibility: hidden; pointer-events: none; transition: opacity .35s, transform .7s var(--move), visibility 0s .5s; }
+.holders { list-style: none; margin: 0; padding: 0; }
+.holders li a, .holders > div { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); text-decoration: none; }
+.holder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holder-part { color: var(--muted); white-space: nowrap; }
+.holder-amount { min-width: 74px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.facts-short { margin: 0; }
+.facts-short > div { justify-content: space-between; font-size: 14px; }
+.facts-short dt { color: var(--muted); }
+.facts-short dd { margin: 0; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.money-buttons { display: flex; gap: 8px; }
+.money-buttons .pill { flex: 1; min-height: 44px; padding: 6px 18px; font-size: 14px; white-space: nowrap; }
+.room-side .money-buttons { margin-top: 6px; }
+.room-waits { margin-top: auto; }
+.room-waits:empty { display: none; }
+
+.serious { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--warn-bg); color: var(--amber); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.serious .notice { margin: 0; padding: 0; border: 0; background: transparent; }
+.quiet { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.quiet p { margin: 0 0 4px; }
+.quiet .notice { margin: 0; padding: 8px 12px; }
+.quiet .status { margin-right: 6px; }
+.room .notice { margin: 0; }
+
+/* What waits for this member: quiet rows with their action. */
+.waiting ul { list-style: none; margin: 0; padding: 0; }
+.waiting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+.waiting-row > div { flex: 1 1 170px; min-width: 0; }
+.waiting-row h2 { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.waiting-row p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.waiting-row .pill { flex: none; font-size: 14px; padding: 6px 16px; }
+.waiting summary { min-height: 44px; font-size: 14px; color: var(--muted); }
+
+/* The big orb: one element, which lifts, glides to the middle and settles. */
+.pot { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; transform: translate(var(--rx), var(--ry)); transition: transform 1s var(--move); }
+.room[data-state="open"] .pot { transform: translate(var(--cx), var(--cy)); }
+.lift { width: 0; height: 0; }
+.orb-button { position: absolute; left: -136px; top: -136px; width: 272px; height: 272px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; display: grid; place-items: center; cursor: pointer; }
+.orb-button:hover:not(:disabled), .orb-button:active:not(:disabled) { opacity: 1; transform: none; }
+.orb-button > .orb { position: absolute; left: -34px; top: -34px; width: 340px; height: 340px; max-width: none; }
+.orb-button[data-none] > .orb { opacity: .45; }
+.glow { position: absolute; inset: -26px; border-radius: 50%; opacity: 0; transition: opacity .4s; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(255 190 130 / 0) 74%, rgb(255 190 130 / .34) 84%, rgb(120 120 255 / 0) 100%); }
+.orb-button:hover .glow, .orb-button:focus-visible .glow { opacity: 1; }
+.orb-figure { position: relative; display: flex; flex-direction: column; gap: 10px; max-width: 220px; text-align: center; }
+.orb-figure > span { display: block; }
+.orb-number { display: block; font-weight: 400; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.orb-unit { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.orb-figure > .orb-coins { display: flex; justify-content: center; }
+.orb-coins > * + * { margin-left: -22px; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg); }
+.hint { position: absolute; width: 200px; margin: 0; text-align: center; font-size: 13px; color: var(--muted); transition: opacity .3s; pointer-events: none; }
+.room[data-state="open"] .hint { opacity: 0; }
+
+/* The orbit: its own layer over the page, which takes no clicks except on what is in it. */
+.orbit { position: absolute; inset: 0; z-index: 1; pointer-events: none; outline: none; }
+.room[data-state="open"] .orbit { pointer-events: none; }
+.rings { position: absolute; left: 0; top: 0; opacity: 0; transform: scale(.25); transition: opacity .4s, transform .6s var(--move); pointer-events: none; }
+.room[data-state="open"] .rings { opacity: 1; transform: none; transition: opacity .7s .55s, transform 1.1s .5s var(--arrive); }
+.ring-a { stop-color: var(--control); } .ring-b { stop-color: var(--edge); } .ring-c { stop-color: var(--muted); }
+
+.places { list-style: none; margin: 0; padding: 0; }
+.sw, .pl, .un, .dr { position: absolute; width: 0; height: 0; }
+.pl, .un, .dr { left: 0; top: 0; }
+.sw { transform: rotate(-85deg); transition: transform .6s var(--move); }
+.un { transform: rotate(85deg); transition: transform .6s var(--move); }
+.pl { opacity: 0; visibility: hidden; transform: translate(0, 0) scale(.15); transition: transform .6s var(--move), opacity .3s, visibility 0s .6s; }
+.room[data-state="open"] .sw, .room[data-state="open"] .un { transform: rotate(0); transition: transform 1.2s var(--arrive) var(--d); }
+.room[data-state="open"] .pl { opacity: 1; visibility: visible; transform: translate(var(--x), var(--y)) scale(1); transition: transform 1.2s var(--arrive) var(--d), opacity .4s var(--d), visibility 0s; }
+.room[data-state="open"] .dr { animation: drift 9s ease-in-out var(--e) infinite alternate; }
+@keyframes drift { from { translate: 0 -4px; } to { translate: 0 5px; } }
+.dimw { transition: filter .4s; }
+.dimw.dim { filter: brightness(.42); }
+.room[data-state="open"] .dimw button, .room[data-state="open"] .dimw a { pointer-events: auto; }
+
+.place { position: absolute; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; box-shadow: none; cursor: pointer;
+  background: radial-gradient(closest-side, var(--bg) 91%, transparent 93%); }
+.place:hover:not(:disabled), .place:active:not(:disabled) { opacity: 1; transform: none; }
+.place > .orb { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; max-width: none; }
+.place-figure { position: relative; font-weight: 400; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.proposal { position: absolute; border: 1.3px dashed var(--amber); border-radius: 50%; background: var(--bg); }
+.lbl { position: absolute; overflow: hidden; padding: 0; line-height: 17px; overflow-wrap: anywhere; opacity: 0; transition: opacity .25s; }
+.room[data-state="open"] .lbl { opacity: 1; transition: opacity .5s 1.45s; }
+.lbl > span { display: block; }
+/* Backed in the page's black, so a ring breaks around the words and not through them. */
+.ink { padding: 0 4px; background: var(--bg); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.lbl-name { font-size: 14px; font-weight: 500; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lbl-figure { font-size: 13px; font-variant-numeric: tabular-nums; }
+.lbl-sub { font-size: 12px; color: var(--muted); }
+.lbl .tag { display: inline-block; background: var(--bg); padding: 0 4px; border: 0; font-size: 12px; line-height: 17px; }
+.lbl-proposed .lbl-name { color: var(--amber); }
+.lbl-proposed .lbl-figure { color: var(--muted); }
+
+/* Buttons and details, last of all to arrive. */
+.fadein { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.room[data-state="open"] .fadein { opacity: 1; visibility: visible; transition: opacity .5s 1.45s, visibility 0s; }
+.bar { position: absolute; z-index: 3; left: 36px; right: 24px; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; }
+.room[data-state="open"] .bar > * { pointer-events: auto; }
+.bar .money-buttons .pill { flex: none; }
+.bar .back { flex: none; font-size: 14px; gap: 8px; background: var(--bg); }
+.tray { position: absolute; left: 50%; translate: -50% 0; z-index: 3; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 16px; mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
+.room[data-state="open"] .tray { pointer-events: auto; }
+.tray > * { flex: none; }
+.quiet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.quiet-row > :empty { display: none; }
+.tray > .peek { margin-top: auto; }
+.note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.note-place { color: var(--ink); }
+.note .tag { display: inline-block; }
+.note-proposed a { color: var(--amber); }
+
+.peek { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; transition: opacity .25s; }
+.peek .text { font-size: 14px; }
+.peek .text > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.peek .message { max-width: 90%; }
+.room[data-state="open"] .peek { transition: opacity .5s 1.5s; }
+@starting-style { .room[data-state="open"]:not([data-still]) .peek { opacity: 0; } }
+
+.card-place { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 16px 20px 14px 24px; border: 1px solid var(--edge); border-radius: 24px; background: var(--surface); transition: opacity .4s .1s, transform .5s .1s var(--move); }
+@starting-style { .card-place { opacity: 0; transform: translateY(16px); } }
+.card-main { flex: 1.5 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.card-name { font-weight: 500; }
+.card-figure { font-size: 30px; line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.card-fact { flex: 1 1 100px; display: flex; flex-direction: column; gap: 6px; padding-left: 18px; border-left: 1px solid var(--edge); }
+.card-fact span:first-child { color: var(--muted); font-size: 13px; }
+.card-fact span:last-child { font-size: 19px; letter-spacing: -.02em; }
+.card-more { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.card-more p { margin: 0; }
+.card-more .link { margin-left: auto; min-height: 44px; }
+
+/* Layers are kept only while something moves. */
+.room[data-moving] :is(.pot, .lift, .sw, .pl, .un, .rings, .room-side, .composer, .messages) { will-change: transform, opacity; }
+.room[data-still] :is(.room-hair, .room-side, .messages, .composer, .pot, .lift, .hint, .rings, .sw, .pl, .un, .lbl, .fadein, .peek, .card-place) { transition: none !important; }
+
+/* The orb's own row and the narrow page. */
+.room-row { display: none; }
+@media (max-width: 900px) {
+  /* The bottom bar of the list, where there is one, stays below the page. */
+  .shell[data-group]:has(.group-frame:not([data-view="section"])) { padding-bottom: 0; }
+  .shell[data-group] main:has(> .group-frame:not([data-view="section"])) { height: 100vh; height: 100dvh; }
+  .shell[data-group]:has(.group-frame:not([data-view="section"])):has(.side-foot) main { height: calc(100dvh - 84px); }
+  .group-frame:not([data-view="section"]) > .room-head { padding: 0 16px; }
+  .group-frame[data-view="section"] > .room-head { margin: 0 -4px 18px; }
+  .group-frame .group-head { flex-wrap: wrap; width: auto; max-width: none; min-height: 0; gap: 0 10px; }
+  .group-frame[data-view="rest"] .group-head { max-width: none; }
+  .group-frame .group-head h1 { flex: 1 1 0; }
+  .group-frame .group-actions { order: 0; }
+  .group-frame[data-view="open"] > .room-head { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s, visibility 0s .3s; }
+  .group-frame[data-view="open"] > .room-head > * { pointer-events: none; }
+  .room-row { position: absolute; left: 0; right: 0; top: var(--header); display: flex; flex-direction: column; gap: 6px; min-height: 72px; padding: 8px 16px 0; transition: opacity .35s; }
+  .room[data-state="open"] .room-row { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+  .row-figure { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; margin: 0 0 0 68px; }
+  .row-figure strong { font-size: 20px; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .row-figure small { color: var(--muted); font-size: 13px; }
+  .room-row .waiting-row { padding: 8px 0; }
+  .room-row .waiting summary { min-height: 44px; }
+  .room-chat { width: 100%; }
+  .room-chat .messages { padding: 8px 14px 18px; }
+  .room-chat .composer { margin-bottom: 10px; }
+  .orb-button .orb-figure, .glow { opacity: 0; }
+  .orb-figure { transition: opacity .4s; }
+  .room[data-state="open"] .orb-button .orb-figure { opacity: 1; transition: opacity .5s .5s; }
+  .room[data-state="open"] .orb-button:focus-visible .glow { opacity: 1; }
+  .bar { left: 12px; right: 12px; gap: 6px; }
+  .bar .money-buttons { gap: 6px; }
+  .bar .pill { padding: 6px 12px; font-size: 13px; }
+  .card-place { padding: 14px 16px; border-radius: 20px; gap: 8px 14px; }
+  .card-figure { font-size: 24px; }
+  .card-fact { flex-basis: 80px; padding-left: 12px; }
+  .card-fact span:last-child { font-size: 16px; }
+}
+@media (max-width: 360px) {
+  .bar .pill { padding: 6px 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room[data-state="open"] .pl, .room[data-state="open"] .lbl, .room[data-state="open"] .fadein { transition: none !important; }
+}

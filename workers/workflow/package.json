@@ -1,0 +1,6 @@
+{ "name": "@sync-stellar/workflow-worker", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts" },
+  "scripts": { "start": "node src/main.ts", "start:asset-agent": "node src/asset-main.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/asset-agent": "workspace:*", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*",
+    "@sync-stellar/execution-worker": "workspace:*", "@sync-stellar/funding": "workspace:*", "@sync-stellar/identity": "workspace:*", "@sync-stellar/ledger": "workspace:*", "@sync-stellar/registry": "workspace:*",
+    "@sync-stellar/plugin-cctp": "workspace:*", "@temporalio/activity": "1.28.0", "@temporalio/client": "1.28.0",
+    "@temporalio/worker": "1.28.0", "@temporalio/workflow": "1.28.0", "pg": "8.18.0", "zod": "4.6.7" } }

@@ -1,0 +1,26 @@
+# The agent's refusals asked of the asset contracts themselves, on the local Soroban host with the fixture Blend pool and
+# feeds of contracts/tests. Not chain evidence. Its own workspace: the contracts' one is not changed. Run ./run.sh.
+[package]
+name = "asset-agent-refusals"
+version = "0.0.0"
+edition = "2021"
+publish = false
+autotests = false
+
+[workspace]
+
+[dependencies]
+soroban-sdk = { version = "=30.1.0", features = ["testutils"] }
+sync-common = { path = "../../../../contracts/common", features = ["testutils"] }
+sync-tests = { path = "../../../../contracts/tests" }
+asset-common = { path = "../../../../contracts/asset-common" }
+sync-asset-mandate = { path = "../../../../contracts/asset-mandate" }
+sync-asset-authority = { path = "../../../../contracts/asset-authority" }
+sync-asset-vault = { path = "../../../../contracts/asset-vault" }
+
+[profile.test]
+opt-level = 1
+
+[[test]]
+name = "refusals"
+path = "refusals.rs"

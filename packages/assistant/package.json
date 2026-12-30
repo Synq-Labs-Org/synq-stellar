@@ -1,0 +1,4 @@
+{ "name": "@sync-stellar/assistant", "version": "0.1.0", "private": true, "type": "module",
+  "exports": { ".": "./src/shapes/index.ts", "./shapes": "./src/shapes/index.ts",
+    "./clean": "./src/clean/index.ts", "./pack": "./src/pack/index.ts", "./check": "./src/check/index.ts", "./knowledge": "./src/knowledge/index.ts", "./postgres": "./src/postgres/index.ts", "./words": "./src/words/index.ts", "./words/drafting": "./src/words/drafting/index.ts", "./level": "./src/level/index.ts" },
+  "dependencies": { "@sync-stellar/domain": "workspace:*", "@sync-stellar/schemas": "workspace:*", "zod": "4.6.7" } }

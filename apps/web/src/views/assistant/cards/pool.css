@@ -1,0 +1,121 @@
+/* The pool card, "Aperture": glass bodies on black, the answer beside them. Nothing under 13 px; amber only warns. */
+.sync-picture.pool-card { overflow-wrap: anywhere; transition: border-color .48s var(--card-ease); }
+.sync-picture.pool-card.is-amber { border-color: rgba(229, 190, 115, .45); }
+
+.pool-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px 26px;
+  min-width: 0;
+}
+.pool-picture { width: 100%; max-width: 330px; min-width: 0; margin: 0 auto; }
+.pool-stage { position: relative; width: 100%; aspect-ratio: 310 / 164; }
+.pool-rings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pool-rings :is(ellipse, circle) { fill: none; vector-effect: non-scaling-stroke; }
+.pool-orbit { stroke: #262930; stroke-width: 1; transform: rotate(-9deg); transform-origin: 50% 50%; }
+.pool-whole { stroke: #565963; stroke-width: 1.15; stroke-dasharray: 3 6; stroke-linecap: round; }
+.pool-empty { stroke: var(--amber); stroke-width: 1.5; stroke-dasharray: 4 6; stroke-linecap: round; }
+.pool-unread { stroke: #565963; stroke-width: 1.15; stroke-dasharray: 3 6; stroke-linecap: round; }
+
+.pool-body { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.pool-body > .orb,
+.pool-body > .orb-live { display: block; width: 100%; height: 100%; max-width: none; }
+
+.pool-in {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  text-align: center;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.pool-in b {
+  font-weight: 300;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, .85);
+}
+.pool-in.is-amber b { color: var(--amber); }
+.pool-in .pool-unread-word { font-size: 17px; font-weight: 400; letter-spacing: -.01em; }
+
+.pool-under {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 8px;
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.pool-under.is-long { grid-template-columns: minmax(0, 1fr); gap: 8px 0; }
+.pool-under > * { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+.pool-under :is(b, dd) { order: -1; margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pool-under b.is-amber { color: var(--amber); }
+.pool-under :is(span, dt) { color: var(--muted); }
+.sync-picture p.pool-scale { margin-top: 10px; text-align: center; font-size: 13px; line-height: 1.35; color: var(--muted); }
+
+.pool-info { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-width: 0; }
+.pool-info > :is(.pool-rows, .pool-more) { align-self: stretch; }
+.pool-eyebrow { font-size: 13px; line-height: 1.3; color: var(--muted); }
+.pool-status {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -.025em;
+  color: var(--ink);
+}
+.pool-status.is-amber { color: var(--amber); }
+.pool-say { font-size: 14px; line-height: 1.45; color: #b5b8c0; }
+.pool-say:empty { display: none; }
+.pool-yours { font-size: 14px; line-height: 1.45; color: var(--ink); }
+.pool-note { font-size: 13px; line-height: 1.45; color: var(--muted); }
+
+.pool-cue { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--amber); }
+.pool-cue > span {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px dashed var(--amber);
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.pool-rows { margin: 0; border-top: 1px solid #17181d; font-size: 13px; line-height: 1.35; }
+.pool-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid #17181d;
+}
+.pool-rows dt { color: var(--muted); }
+.pool-rows dd { margin: 0 0 0 auto; min-width: 0; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pool-rows dd.is-muted { color: var(--muted); }
+.pool-rows dd.is-amber { color: var(--amber); }
+
+.pool-norecord { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.pool-loss { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid #17181d; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.pool-loss .pool-loss-asked { color: var(--ink); }
+
+@container (max-width: 520px) {
+  .pool-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pool-picture { animation: pool-in .52s var(--card-ease) both; }
+}
+@keyframes pool-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .sync-picture.pool-card { transition: none; }
+}

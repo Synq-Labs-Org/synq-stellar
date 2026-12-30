@@ -1,0 +1,111 @@
+[package]
+name = "sync-tests"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+autotests = false
+
+[features]
+# Needs the WASM fetched by tests/wasm/fetch-wasm.sh.
+upstream = []
+# Runs the release build of the asset-* contracts (`stellar contract build` first).
+asset-wasm = []
+# Reads testnet (tests/fork); needs the release WASM and `node`.
+fork = []
+
+[lib]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+sync-common = { workspace = true, features = ["testutils"] }
+sync-mandate = { path = "../mandate" }
+sync-authority = { path = "../authority" }
+sync-group-vault = { path = "../group-vault" }
+ed25519-dalek = "2"
+
+[dev-dependencies]
+sync-deposit-receiver = { path = "../deposit-receiver" }
+sync-arrival-receiver = { path = "../arrival-receiver" }
+serde_json = "1"
+asset-common = { path = "../asset-common" }
+sync-asset-mandate = { path = "../asset-mandate" }
+sync-asset-authority = { path = "../asset-authority" }
+sync-asset-vault = { path = "../asset-vault" }
+base64 = "0.22"
+p256 = { version = "0.13", features = ["ecdsa"] }
+sha2 = "0.10"
+sync-account-factory = { path = "../account-factory" }
+sync-payment-router = { path = "../payment-router" }
+sync-venue-defindex = { path = "../venue-defindex" }
+sync-venue-soroswap = { path = "../venue-soroswap" }
+sync-venue-spectra = { path = "../venue-spectra" }
+sync-asset-swap = { path = "../asset-swap" }
+# The same host the SDK uses; `e2e_invoke` is what an RPC simulation runs.
+soroban-env-host = { version = "=30.0.1", features = ["recording_mode", "testutils"] }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[[test]]
+name = "asset_swap"
+path = "tests/asset_swap.rs"
+
+[[test]]
+name = "asset"
+path = "tests/asset.rs"
+
+[[test]]
+name = "archival_marks"
+path = "tests/archival_marks.rs"
+
+[[test]]
+name = "asset_wasm"
+path = "tests/asset_wasm.rs"
+required-features = ["asset-wasm"]
+
+[[test]]
+name = "upstream_asset"
+path = "tests/upstream_asset.rs"
+required-features = ["upstream"]
+
+[[test]]
+name = "upstream_payable"
+path = "tests/upstream_payable.rs"
+required-features = ["upstream"]
+
+[[test]]
+name = "arrival_receiver"
+path = "tests/arrival_receiver.rs"
+
+[[test]]
+name = "upstream_blend"
+path = "tests/upstream_blend.rs"
+required-features = ["upstream"]
+
+[[test]]
+name = "upstream_in_kind"
+path = "tests/upstream_in_kind.rs"
+required-features = ["upstream"]
+
+[[test]]
+name = "upstream_router"
+path = "tests/upstream_router.rs"
+required-features = ["upstream"]
+
+[[test]]
+name = "upstream_asset_swap"
+path = "tests/upstream_asset_swap.rs"
+required-features = ["fork"]
+
+[[test]]
+name = "fork_budget"
+path = "tests/fork_budget.rs"
+required-features = ["fork"]
+
+# Footprint and resources of one call from the local host (scripts/live/resources.ts).
+[[example]]
+name = "estimate"
+path = "fork/estimate.rs"
+required-features = ["fork"]

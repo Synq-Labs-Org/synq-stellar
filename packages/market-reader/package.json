@@ -1,0 +1,11 @@
+{
+  "name": "@sync-stellar/market-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "label": "ILLUSTRATIVE_LOCAL_FIXTURE_NOT_LIVE",
+  "unit": "stroop (1e-7 USDC)",
+  "examples": [
+    {
+      "case": "unequal_initial",
+      "a_deposit": "1000000000",
+      "b_deposit": "2000000000",
+      "total_nav": "3000000000",
+      "a_shares": "1000000000",
+      "b_shares": "2000000000"
+    },
+    {
+      "case": "late_join",
+      "pre_nav": "3300000000",
+      "pre_shares": "3000000000",
+      "deposit": "1100000000",
+      "new_shares": "1000000000",
+      "post_nav": "4400000000",
+      "post_shares": "4000000000"
+    },
+    {
+      "case": "loss",
+      "nav": "2700000000",
+      "shares": "3000000000",
+      "a_claim": "900000000",
+      "b_claim": "1800000000"
+    }
+  ]
+}

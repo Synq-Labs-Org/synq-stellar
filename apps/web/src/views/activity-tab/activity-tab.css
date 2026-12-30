@@ -1,0 +1,39 @@
+/* The group's story by day (Activity.tsx). One centred column; a line opens in place. */
+.group-activity { display: flex; flex-direction: column; width: 100%; max-width: 720px; margin: 0 auto; padding-bottom: 40px; }
+.act-filters { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.act-filters > button { min-height: 44px; padding: 0 18px; box-shadow: none; background: transparent; color: var(--muted); font-size: 14px; }
+.act-filters > button[aria-pressed="true"] { background: #17181c; color: var(--ink); }
+.group-activity section > h2 { margin: 0; padding: 18px 8px 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.group-activity .line-row { min-height: 56px; padding: 6px 8px; }
+.group-activity .line-more { padding: 0 8px 12px 62px; }
+.group-activity .line-end { max-width: none; gap: 10px; font-weight: 400; }
+.group-activity .line-end time { font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+.act-face { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); color: var(--muted); }
+.act-face > .avatar { width: 40px; height: 40px; }
+.act-agent { background: radial-gradient(circle at 35% 28%, #3d3670, #14122a 70%); }
+.act-agent::before, .act-agent::after { content: ""; position: absolute; width: 4px; height: 9px; border-radius: 4px; background: #fff; box-shadow: 0 0 6px #fff; }
+.act-agent { position: relative; }
+.act-agent::before { transform: translateX(-5px); }
+.act-agent::after { transform: translateX(5px); }
+
+.act-warning { color: var(--amber); }
+
+/* A mark only for what is not settled well: a word, with an amber dot while it is not certain and a red one where it failed. */
+.act-state { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.act-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+.act-state[data-tone="failed"] > .act-dot { background: var(--red); }
+
+.act-facts { margin: 0; }
+.act-facts > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; }
+.act-facts dt { color: var(--muted); flex: none; }
+.act-facts dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.act-facts dd a { display: inline-block; min-height: 24px; }
+.act-signed { margin-bottom: 4px; }
+
+@media (max-width: 600px) {
+  .group-activity .line-row { gap: 10px; padding: 6px 4px; font-size: 14px; }
+  .group-activity .line-more { padding-left: 54px; }
+  .group-activity .line-end { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .act-filters > button { padding: 0 14px; }
+}

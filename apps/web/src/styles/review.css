@@ -1,0 +1,39 @@
+/* Services. */
+.service > .grow { display: flex; flex-direction: column; }
+.service-state { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; }
+/* Review before signing: the act, every term as a hairline row in order, the risks, then the button. */
+.review { width: 100%; max-width: 680px; margin: 0 0 52px; min-width: 0; }
+.review .group-header { flex-wrap: nowrap; align-items: flex-start; margin-bottom: 14px; }
+.review h2 { min-width: 0; padding-top: 4px; font-size: 28px; font-weight: 500; line-height: 1.2; letter-spacing: -.03em; text-wrap: balance; }
+.review button.close { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.review > h2 + .pad, .review > .group-header + .pad { max-width: 62ch; margin-bottom: 16px; font-size: 17px; line-height: 1.55; }
+.review .facts { border-top: 1px solid var(--line); }
+.review .facts + .facts { border-top: 1px solid var(--line); }
+.review .facts > div { grid-template-columns: minmax(110px, 200px) minmax(0, 1fr); gap: 18px; }
+.review .facts dd { text-align: left; }
+.review .sub { padding-top: 24px; font-size: 15px; letter-spacing: 0; }
+/* A second-level heading in the order of the page, in the small look of the other headings inside a review. */
+.review h2.sub { line-height: inherit; text-wrap: wrap; }
+.review pre.summary { font-size: 13px; line-height: 1.65; }
+.review .exact { margin-top: 10px; border-block: 1px solid var(--line); }
+.review .notice { margin: 20px 0 0; }
+.review .notice:has(+ :not(.actions)) { margin-bottom: 16px; }
+.review .notice ul { margin-bottom: 10px; }
+.review > button { margin-top: 10px; }
+/* Not sticky: the button comes after everything that is being signed. */
+.review > .actions { flex-wrap: wrap; padding-top: 24px; }
+.review > .actions button { min-height: 52px; }
+.review > .actions .pill-pri { flex: 1 1 240px; font-size: 16px; }
+.review > .actions .link { padding: 0 8px; }
+/* A payment's review: the terms that matter and the button first, the exact signed details folded away below. */
+.pay-review h1 { min-width: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.03em; text-wrap: balance; }
+.pay-review .arrives { margin-bottom: 14px; }
+.pay-review > .actions { padding-top: 22px; }
+.signed-details { margin-top: 16px; border-top: 1px solid var(--line); }
+.signed-details summary { min-height: 48px; align-content: center; cursor: pointer; font-weight: 500; }
+.signed-details .decoded { margin: 8px 0 0; white-space: pre-wrap; }
+@media (max-width: 900px) {
+  .review .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+/* The way out stays beside the button on a phone as well. */
+.wallet-page .pay-review.review > .actions button.pill { flex: 1 1 200px; }

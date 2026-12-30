@@ -1,0 +1,25 @@
+[package]
+name = "sync-venue-soroswap"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+sync-common = { workspace = true }
+
+[features]
+# Needs the WASM fetched by testdata/fetch-wasm.sh.
+upstream = []
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+sync-common = { workspace = true, features = ["testutils"] }
+
+[[test]]
+name = "upstream"
+required-features = ["upstream"]

@@ -1,0 +1,98 @@
+/* The exit check in the orbit. Black, thin lines, and motion that stops for whoever asks for less of it. */
+.exit-pill { display: inline-flex; align-self: center; align-items: center; gap: 10px; max-width: 100%; min-height: 48px; padding: 6px 18px 6px 20px; border: 0; border-radius: 999px;
+  background: #0f1013; box-shadow: inset 0 0 0 1px #2c2e35; color: var(--ink); font-size: 15px; font-weight: 500; cursor: pointer; }
+.exit-pill b { font-weight: 400; }
+.exit-pill i { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--muted); }
+.exit-pill[data-tone="fine"] i { background: var(--ink); box-shadow: none; }
+.exit-pill[data-tone="warn"] i { background: var(--amber); box-shadow: none; }
+.exit-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exit-pill small { flex: none; color: var(--muted); font-size: 13px; font-weight: 400; }
+.exit-pill svg { flex: none; color: var(--muted); }
+/* A read that is quick shows nothing on its way. */
+.exit-pill[data-state="reading"] { animation: exit-in .3s .8s backwards; }
+
+.exit-orbit { position: absolute; inset: 0; z-index: 3; pointer-events: none; animation: exit-in .5s var(--arrive); }
+.exit-orbit button, .exit-orbit a, .exit-say { pointer-events: auto; }
+@keyframes exit-in { from { opacity: 0; } }
+.exit-back { position: absolute; left: 14px; top: 10px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; box-shadow: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+.exit-orbit:not([data-narrow]) .exit-back { left: 24px; top: 74px; }
+
+.exit-lines { position: absolute; left: 0; top: 0; overflow: visible; fill: none; pointer-events: none; }
+.exit-lines ellipse { stroke: #17181d; stroke-width: 1; }
+.exit-lines line { stroke-width: 2; stroke-linecap: round; }
+.exit-lines g[data-kind="could"] line { stroke: rgb(242 243 245 / .75); }
+.exit-lines g[data-kind="cant"] line { stroke: var(--amber); }
+.exit-lines g[data-kind="unknown"] line { stroke: #6d7079; stroke-linecap: butt; stroke-dasharray: 5 6; }
+.exit-lines g[data-kind="old"] line { stroke: rgb(242 243 245 / .18); }
+.exit-lines g[data-kind="checking"] line { stroke: rgb(109 112 121 / .45); stroke-linecap: butt; stroke-dasharray: 5 6; }
+.exit-run { fill: #fff; filter: drop-shadow(0 0 5px rgb(255 255 255 / .8)); opacity: 0; animation: exit-run 2.2s cubic-bezier(.66, 0, .16, 1) var(--at) infinite; }
+@keyframes exit-run { 0% { translate: 0 0; opacity: 0; } 20%, 80% { opacity: 1; } 100% { translate: var(--dx) var(--dy); opacity: 0; } }
+
+.exit-people { list-style: none; margin: 0; padding: 0; }
+.exit-people li { position: absolute; width: 0; height: 0; animation: exit-out .7s var(--arrive); }
+@keyframes exit-out { from { scale: .7; opacity: 0; } }
+.exit-people button { position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--ink); cursor: pointer; }
+.exit-people button:hover:not(:disabled), .exit-people button:active:not(:disabled) { opacity: 1; transform: none; }
+.exit-people .exit-face { width: 100%; height: 100%; }
+.exit-name { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; width: var(--room); display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.3; }
+.exit-people li[data-beside] .exit-name { left: calc(100% + 12px); top: 50%; translate: 0 -50%; align-items: flex-start; text-align: left; }
+.exit-name bdi { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exit-name small, .exit-rows small { color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.exit-orbit small[data-kind="cant"], .exit-rows small[data-kind="cant"] { color: var(--amber); }
+.exit-orbit[data-narrow] .exit-mine { font-size: 13px; }
+.exit-mine { max-width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.exit-face { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #141518; color: var(--ink); font-size: 16px; font-weight: 600; }
+.exit-face svg { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; fill: none; }
+.exit-face circle { stroke: #2c2e35; stroke-width: 1; }
+.exit-face[data-kind="could"] circle { stroke: var(--ink); }
+.exit-face[data-kind="cant"] circle { stroke: var(--amber); stroke-width: 1.5; }
+.exit-face[data-kind="unknown"] circle { stroke: #6d7079; stroke-dasharray: 3 3; }
+.exit-face[data-kind="old"] circle { stroke: #3a3c43; }
+.exit-face[data-kind="checking"] circle { stroke: #c9ccd6; animation: exit-breathe 2.2s ease-in-out infinite; }
+.exit-face[data-kind="empty"] > span { color: var(--muted); }
+/* The initial is a picture of the name beside it, not words of its own. */
+.exit-face > span::before { content: attr(data-initial); }
+@keyframes exit-breathe { 50% { opacity: .25; } }
+.exit-more .exit-face { box-shadow: inset 0 0 0 1px #34363d; font-size: 14px; }
+
+.exit-say { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-y: auto; padding: 0 20px 14px; text-align: center; }
+.exit-say > * { flex: none; }
+.exit-say h2 { margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -.035em; line-height: 1.15; outline: none; overflow-wrap: anywhere; }
+.exit-orbit[data-narrow] .exit-say h2 { font-size: 25px; }
+.exit-say h2[data-tone="warn"], .exit-head[data-kind="cant"] { color: var(--amber); }
+.exit-say p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.exit-say .exit-failed { color: var(--amber); font-size: 13px; }
+.exit-say .pill { min-width: 168px; min-height: 46px; justify-content: center; }
+.exit-quiet { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+.exit-quiet:disabled { cursor: default; }
+.exit-say .exit-truth, .exit-truth { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+
+.exit-head { margin: 4px 0 0; font-size: 22px; font-weight: 500; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; }
+.exit-amounts { margin: 0; font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.exit-text, .exit-lead { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.exit-lead { font-weight: 500; }
+.exit-muted { color: var(--muted); }
+.exit-foot { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 8px; }
+.exit-foot .pill, .money-sheet > .pill { justify-content: center; min-height: 46px; }
+.exit-rows { list-style: none; margin: 0; padding: 0; }
+.exit-rows button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 4px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; color: var(--ink); text-align: left; cursor: pointer; }
+.exit-rows .exit-face { width: 34px; height: 34px; margin: 0 4px; font-size: 13px; }
+.exit-rows bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* In the room: the places make way, and the orb goes to stand among the people.
+   These name the open state too, so that they win over styles/orbit.css whichever of the two is loaded last. */
+.room .places, .room .rings { transition-property: opacity, transform, visibility; }
+.room[data-state="open"][data-exit="on"] :is(.places, .rings, .tray, .bar, .composer) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .35s, visibility 0s .35s; }
+.room[data-state="open"][data-exit="off"] :is(.tray, .bar) { transition: opacity .35s .25s, visibility 0s; }
+/* The orb is small here: its units are kept at a readable size, and a very small orb carries no figure. */
+.room[data-state="open"][data-exit="on"] .orb-unit { margin-top: 2px; font-size: calc(12px / var(--orb-scale)); line-height: 1.2; }
+.room[data-state="open"][data-exit="on"] .orb-figure { gap: 6px; }
+.room[data-state="open"][data-exit="on"][data-exit-small] .orb-figure { visibility: hidden; }
+.room[data-state="open"][data-exit] .lift { transition: transform .8s var(--move); }
+
+@media (prefers-reduced-motion: reduce) {
+  .exit-orbit, .exit-people li, .exit-face circle, .exit-pill[data-state="reading"] { animation: none !important; }
+  .exit-run { display: none; }
+  .room[data-state="open"][data-exit] :is(.pot, .lift, .places, .rings, .tray, .bar, .composer) { transition: none !important; }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@sync-stellar/swaps",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@sync-stellar/domain": "workspace:*",
+    "@sync-stellar/plugin-aquarius": "workspace:*"
+  }
+}

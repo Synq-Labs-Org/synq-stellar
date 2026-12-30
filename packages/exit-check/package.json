@@ -1,0 +1,2 @@
+{ "name": "@sync-stellar/exit-check", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/asset-groups": "workspace:*", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*", "@sync-stellar/identity": "workspace:*", "@sync-stellar/schemas": "workspace:*" } }

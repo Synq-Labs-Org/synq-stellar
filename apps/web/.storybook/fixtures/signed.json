@@ -1,0 +1,920 @@
+{
+ "now": 1798027200000,
+ "member": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+ "vault": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+ "pool": "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U",
+ "contracts": {
+  "vault": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+  "mandate": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+  "authority": "CACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAINCW"
+ },
+ "nodeEntries": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+   "entries": [
+    {
+     "xdr": "AAAABgAAAAAAAAABAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIAAAAUAAAAAQAAABMAAAAAKmFWbYO0X0SfoBrDSa4P2bvy1PoSgZQjvp2dxd4jSE0AAAABAAAAAQAAABAAAAABAAAAAQAAAA8AAAAGQ29uZmlnAAAAAAARAAAAAQAAAAMAAAAPAAAABWFzc2V0AAAAAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAAA8AAAAJYXV0aG9yaXR5AAAAAAAAEgAAAAEEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAAA8AAAAHbWFuZGF0ZQAAAAASAAAAAQMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMD"
+    },
+    {
+     "xdr": "AAAABgAAAAAAAAABAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAUAAAAAQAAABMAAAAA/ttLHpx0HV/C5L0i9EqY8h5jywV+SwaOZMT6Jra/tTcAAAABAAAAAQAAABAAAAABAAAAAQAAAA8AAAAGQ29uZmlnAAAAAAARAAAAAQAAAAMAAAAPAAAABWFzc2V0AAAAAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAAA8AAAAJYXV0aG9yaXR5AAAAAAAAEgAAAAEEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAAA8AAAAFdmF1bHQAAAAAAAASAAAAAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC"
+    },
+    {
+     "xdr": "AAAABgAAAAAAAAABBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAUAAAAAQAAABMAAAAAFZiqilllfUf/McVsO/+TtwE6NpGmCjBw2wfDPyiDMkUAAAABAAAAAgAAABAAAAABAAAAAQAAAA8AAAAHTWFuZGF0ZQAAAAASAAAAAQMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAEAAAAAEAAAABAAAADwAAAAVWYXVsdAAAAAAAABIAAAABAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+    }
+   ]
+  }
+ },
+ "mandate": {
+  "id": "abababababababababababababababababababababababababababababababab",
+  "groupId": "11111111-1111-4111-8111-111111111111",
+  "version": 3,
+  "state": "AWAITING_APPROVAL",
+  "summary": "Mandate version 3\nMandate hash: abababababababababababababababababababababababababababababababab",
+  "createdAt": "2026-12-23T10:00:00.000Z",
+  "params": {
+   "version": 3,
+   "groupId": "abababababababababababababababababababababababababababababababab",
+   "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+   "vault": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+   "authority": "CACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAINCW",
+   "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "members": [
+    "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526"
+   ],
+   "pools": [
+    {
+     "pool": "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U",
+     "wasmHash": "abababababababababababababababababababababababababababababababab",
+     "maxExposureBps": 5000
+    }
+   ],
+   "debt": null,
+   "minLiquidBps": 2000,
+   "maxAction": "1000000001",
+   "maxPeriodSpend": "5000000000",
+   "periodSecs": "86400",
+   "agentBudget": "50000000",
+   "agent": "GAMX62ZD4FWIKMWGVPEDR6WNL2TYTPQMO2ZJEAZUAON7VCZ5G2GWDF7W",
+   "agentExpiresAt": "4070908800",
+   "oracleMaxAge": "300",
+   "oracleMaxDevBps": 200,
+   "approvalDeadline": "4070908800",
+   "expiresAt": "4070908800",
+   "termsHash": "abababababababababababababababababababababababababababababababab"
+  },
+  "terms": {
+   "schema": 1,
+   "objective": "INCOME",
+   "horizonDays": 90,
+   "maxExitDays": 7,
+   "assets": [
+    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+   ],
+   "protocols": [
+    "blend"
+   ],
+   "sourceMessageIds": []
+  }
+ },
+ "mandateApproval": {
+  "operationId": "33333333-3333-4333-8333-333333333333",
+  "kind": "MANDATE_APPROVAL",
+  "groupId": "11111111-1111-4111-8111-111111111111",
+  "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+  "invocation": {
+   "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+   "function": "approve",
+   "subInvocations": [],
+   "args": [
+    {
+     "name": "member",
+     "type": "address",
+     "value": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526"
+    },
+    {
+     "name": "hash",
+     "type": "bytes32",
+     "value": "abababababababababababababababababababababababababababababababab"
+    }
+   ]
+  },
+  "summary": "Approve as CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526\nMandate hash: abababababababababababababababababababababababababababababababab\nLargest single action: 100.0000001 (1000000001 atoms at 7 decimals)",
+  "signingPayload": "mOBX6Gx7_cioOyzladw75ARFofUZYitUgvnCB6HAgho",
+  "expiresAt": "2099-01-01T00:00:00.000Z",
+  "authorization": {
+   "networkPassphrase": "Test SDF Network ; September 2015",
+   "unsignedEntry": "AAAAAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAHAAAH0AAAAAEAAAAAAAAAAQMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAB2FwcHJvdmUAAAAAAgAAABIAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAANAAAAIKurq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urAAAAAA==",
+   "contextRuleIds": [
+    0
+   ]
+  },
+  "rpId": "localhost",
+  "credentialId": "AQID",
+  "allowCredentials": [
+   {
+    "type": "public-key",
+    "id": "AQID"
+   }
+  ]
+ },
+ "pause": {
+  "operationId": "33333333-3333-4333-8333-333333333333",
+  "kind": "PAUSE",
+  "groupId": "11111111-1111-4111-8111-111111111111",
+  "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+  "invocation": {
+   "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+   "function": "pause",
+   "args": [
+    {
+     "name": "member",
+     "type": "address",
+     "value": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526"
+    }
+   ],
+   "subInvocations": []
+  },
+  "summary": "pause as CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+  "expiresAt": "2099-01-01T00:00:00.000Z",
+  "authorization": {
+   "networkPassphrase": "Test SDF Network ; September 2015",
+   "unsignedEntry": "AAAAAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAHAAAH0AAAAAEAAAAAAAAAAQMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAABXBhdXNlAAAAAAAAAQAAABIAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAAA",
+   "contextRuleIds": [
+    0
+   ]
+  },
+  "signingPayload": "zlTPwt7dmea3IXYBsEfR48tP9wC79fL_dA-E90Bk9F0",
+  "rpId": "localhost",
+  "credentialId": "AQID",
+  "allowCredentials": [
+   {
+    "type": "public-key",
+    "id": "AQID"
+   }
+  ]
+ },
+ "revoke": {
+  "operationId": "33333333-3333-4333-8333-333333333333",
+  "kind": "AGENT_REVOKE",
+  "groupId": "11111111-1111-4111-8111-111111111111",
+  "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+  "invocation": {
+   "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+   "function": "revoke_agent",
+   "args": [
+    {
+     "name": "member",
+     "type": "address",
+     "value": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526"
+    }
+   ],
+   "subInvocations": []
+  },
+  "summary": "revoke_agent as CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+  "expiresAt": "2099-01-01T00:00:00.000Z",
+  "authorization": {
+   "networkPassphrase": "Test SDF Network ; September 2015",
+   "unsignedEntry": "AAAAAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAHAAAH0AAAAAEAAAAAAAAAAQMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAADHJldm9rZV9hZ2VudAAAAAEAAAASAAAAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAAAA==",
+   "contextRuleIds": [
+    0
+   ]
+  },
+  "signingPayload": "5jNkhSlp6gNVgaRxAyqs5rDk42hIpQg80zMCkKrquV4",
+  "rpId": "localhost",
+  "credentialId": "AQID",
+  "allowCredentials": [
+   {
+    "type": "public-key",
+    "id": "AQID"
+   }
+  ]
+ },
+ "cancel": {
+  "operationId": "33333333-3333-4333-8333-333333333333",
+  "kind": "REDEEM_CANCEL",
+  "groupId": "11111111-1111-4111-8111-111111111111",
+  "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+  "invocation": {
+   "contract": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+   "function": "cancel_redeem",
+   "args": [
+    {
+     "name": "member",
+     "type": "address",
+     "value": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526"
+    },
+    {
+     "name": "id",
+     "type": "u64",
+     "value": "7"
+    }
+   ],
+   "subInvocations": []
+  },
+  "summary": "cancel_redeem as CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+  "expiresAt": "2099-01-01T00:00:00.000Z",
+  "authorization": {
+   "networkPassphrase": "Test SDF Network ; September 2015",
+   "unsignedEntry": "AAAAAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAHAAAH0AAAAAEAAAAAAAAAAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAAAADWNhbmNlbF9yZWRlZW0AAAAAAAACAAAAEgAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAUAAAAAAAAABwAAAAA=",
+   "contextRuleIds": [
+    0
+   ]
+  },
+  "signingPayload": "PrBY3fjw6aLkmJUnNHkFkY17J_mgxt7zOV-qen-f13s",
+  "rpId": "localhost",
+  "credentialId": "AQID",
+  "allowCredentials": [
+   {
+    "type": "public-key",
+    "id": "AQID"
+   }
+  ]
+ },
+ "paymentPins": {
+  "router": "CB2MSVQEAQ2CP4F64HIOC272KOX5KN7XG2WQA46EZRHBZSZ2QK25ZQEI",
+  "factory": "CAWF4E3HZKXR3Z6Z6Q25IBWYKPEKHLFLPME7URSTCVKJAOYWJQV7KBT2",
+  "feeRecipient": "GAVM3LNRJGJIEZH3TTTRUPKOJ22DSYFUKSROZ432YGQQYUECZZ4CQUSR"
+ },
+ "payments": {
+  "pay": {
+   "payload": {
+    "paymentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "intentHash": "abababababababababababababababababababababababababababababababab",
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "expiresLedger": 1024,
+    "ledger": 1000,
+    "shown": {
+     "signed": {
+      "action": "pay",
+      "payer": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+      "tokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "recipient": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+      "amountAtoms": "50000000",
+      "feeTokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "feeAtoms": "25000",
+      "expiresLedger": "1024",
+      "intentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922"
+     },
+     "notSigned": {
+      "quoteExpiresAt": "1798027320"
+     }
+    },
+    "signers": [
+     {
+      "type": "PASSKEY",
+      "address": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+      "contexts": 3,
+      "credentialId": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms",
+      "unsignedEntry": "AAAAAQAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAAAAAAAAHAAAEAAAAAAEAAAAAAAAAAXTJVgQENCfwvuHQ4Wv6U6/VN/c2rQBzxMxOHMs6grXcAAAAA3BheQAAAAAFAAAAEgAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAABIAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAASAAAAAc3khTfKLCgIT/Vggm0OY4i3xXpRSXpstW85conlL/QbAAAACgAAAAAAAAAAAAAAAAL68IAAAAARAAAAAQAAAAQAAAAPAAAABmFtb3VudAAAAAAACgAAAAAAAAAAAAAAAAAAYagAAAAPAAAADmV4cGlyZXNfbGVkZ2VyAAAAAAADAAAEAAAAAA8AAAACaWQAAAAAAA0AAAAgKCvLw/CjSopKxvAMJ2/PZs83V6MzLoPZIgjlB5r0aSIAAAAPAAAABXRva2VuAAAAAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAAAIAAAAAAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAACHRyYW5zZmVyAAAAAwAAABIAAAAB4xq2Q8RPeg7IJLWdEZTWDawzQgDYReYdLSidqg8IfqQAAAASAAAAAc3khTfKLCgIT/Vggm0OY4i3xXpRSXpstW85conlL/QbAAAACgAAAAAAAAAAAAAAAAL68IAAAAAAAAAAAAAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAAAh0cmFuc2ZlcgAAAAMAAAASAAAAAeMatkPET3oOyCS1nRGU1g2sM0IA2EXmHS0onaoPCH6kAAAAEgAAAAAAAAAAKs2tsUmSgmT7nOcaPU5OtDlgtFSi7PN6waEMUILOeCgAAAAKAAAAAAAAAAAAAAAAAABhqAAAAAA=",
+      "contextRuleIds": [
+       0,
+       0,
+       0
+      ],
+      "newAccount": null,
+      "expiresAt": "2026-12-23T12:02:00.000Z",
+      "publicKey": {
+       "rpId": "localhost",
+       "challenge": "IIBbXfSr30NpKg7d6UaoW6hMgtLsZbfr-OBBS27SCIs",
+       "allowCredentials": [
+        {
+         "type": "public-key",
+         "id": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "payment": {
+    "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "kind": "PAYMENT",
+    "activatesAccount": false,
+    "state": "QUOTED",
+    "reason": null,
+    "source": {
+     "type": "ACCOUNT",
+     "address": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR"
+    },
+    "payee": {
+     "type": "PERSON",
+     "address": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+     "personId": "99999999-1111-4111-8111-999999999999",
+     "groupId": null,
+     "name": "Ravi Example"
+    },
+    "asset": "USDC",
+    "amountAtoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "fee": {
+     "asset": "USDC",
+     "atoms": "25000"
+    },
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "createdAt": "2026-12-23T12:00:00.000Z",
+    "txHash": null,
+    "closed": false,
+    "next": [
+     "SIGN",
+     "CANCEL"
+    ]
+   },
+   "asked": {
+    "kind": "PAYMENT",
+    "asset": "USDC",
+    "atoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "wallet": null,
+    "personId": "99999999-1111-4111-8111-999999999999"
+   },
+   "context": {
+    "payment": {
+     "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+     "kind": "PAYMENT",
+     "activatesAccount": false,
+     "state": "QUOTED",
+     "reason": null,
+     "source": {
+      "type": "ACCOUNT",
+      "address": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR"
+     },
+     "payee": {
+      "type": "PERSON",
+      "address": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+      "personId": "99999999-1111-4111-8111-999999999999",
+      "groupId": null,
+      "name": "Ravi Example"
+     },
+     "asset": "USDC",
+     "amountAtoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "fee": {
+      "asset": "USDC",
+      "atoms": "25000"
+     },
+     "expiresAt": "2026-12-23T12:02:00.000Z",
+     "createdAt": "2026-12-23T12:00:00.000Z",
+     "txHash": null,
+     "closed": false,
+     "next": [
+      "SIGN",
+      "CANCEL"
+     ]
+    },
+    "asked": {
+     "kind": "PAYMENT",
+     "asset": "USDC",
+     "atoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "wallet": null,
+     "personId": "99999999-1111-4111-8111-999999999999"
+    },
+    "account": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+    "vault": null,
+    "now": 1798027200000
+   }
+  },
+  "create": {
+   "payload": {
+    "paymentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "intentHash": "abababababababababababababababababababababababababababababababab",
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "expiresLedger": 1024,
+    "ledger": 1000,
+    "shown": {
+     "signed": {
+      "action": "create_and_pay",
+      "keyData": "0426abe153a1c57db42a9c2fe307216c832a4bdede50fe230b7917a22f4fb66d74fad850bbf9e99fa1a0e395432e1116b9ed7979e7448d03ba28d2c7d5e79db29be265b6f564601a1fe8dc42785cd18a868bd8013eb5899560e79248767a683e6b",
+      "tokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "recipient": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+      "amountAtoms": "50000000",
+      "feeTokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "feeAtoms": "25000",
+      "expiresLedger": "1024",
+      "intentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922"
+     },
+     "notSigned": {
+      "quoteExpiresAt": "1798027320"
+     }
+    },
+    "signers": [
+     {
+      "type": "PASSKEY",
+      "address": "CDV3ARG6XJZKITZXXHQBHUMS7GIV2R6D74WL5CQAFHL5ARN3OI2EQ7CP",
+      "contexts": 3,
+      "credentialId": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms",
+      "unsignedEntry": "AAAAAQAAAAHrsETeunKkTze54BPRkvmRXUfD/yy+igAp19BFu3I0SAAAAAAAAAAHAAAEAAAAAAEAAAAAAAAAAXTJVgQENCfwvuHQ4Wv6U6/VN/c2rQBzxMxOHMs6grXcAAAADmNyZWF0ZV9hbmRfcGF5AAAAAAAFAAAADQAAAGEEJqvhU6HFfbQqnC/jByFsgypL3t5Q/iMLeReiL0+2bXT62FC7+emfoaDjlUMuERa57Xl550SNA7oo0sfV552ym+JltvVkYBof6NxCeFzRioaL2AE+tYmVYOeSSHZ6aD5rAAAAAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABIAAAABzeSFN8osKAhP9WCCbQ5jiLfFelFJemy1bzlyieUv9BsAAAAKAAAAAAAAAAAAAAAAAvrwgAAAABEAAAABAAAABAAAAA8AAAAGYW1vdW50AAAAAAAKAAAAAAAAAAAAAAAAAABhqAAAAA8AAAAOZXhwaXJlc19sZWRnZXIAAAAAAAMAAAQAAAAADwAAAAJpZAAAAAAADQAAACAoK8vD8KNKikrG8Awnb89mzzdXozMug9kiCOUHmvRpIgAAAA8AAAAFdG9rZW4AAAAAAAASAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAAAgAAAAAAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAHrsETeunKkTze54BPRkvmRXUfD/yy+igAp19BFu3I0SAAAABIAAAABzeSFN8osKAhP9WCCbQ5jiLfFelFJemy1bzlyieUv9BsAAAAKAAAAAAAAAAAAAAAAAvrwgAAAAAAAAAAAAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAACHRyYW5zZmVyAAAAAwAAABIAAAAB67BE3rpypE83ueAT0ZL5kV1Hw/8svooAKdfQRbtyNEgAAAASAAAAAAAAAAAqza2xSZKCZPuc5xo9Tk60OWC0VKLs83rBoQxQgs54KAAAAAoAAAAAAAAAAAAAAAAAAGGoAAAAAA==",
+      "contextRuleIds": [
+       0,
+       0,
+       0
+      ],
+      "newAccount": {
+       "factory": "CAWF4E3HZKXR3Z6Z6Q25IBWYKPEKHLFLPME7URSTCVKJAOYWJQV7KBT2",
+       "keyData": "0426abe153a1c57db42a9c2fe307216c832a4bdede50fe230b7917a22f4fb66d74fad850bbf9e99fa1a0e395432e1116b9ed7979e7448d03ba28d2c7d5e79db29be265b6f564601a1fe8dc42785cd18a868bd8013eb5899560e79248767a683e6b"
+      },
+      "expiresAt": "2026-12-23T12:02:00.000Z",
+      "publicKey": {
+       "rpId": "localhost",
+       "challenge": "79BpCYtUwwDTUD2noq0q__okI45uiugfshjgR6l32bs",
+       "allowCredentials": [
+        {
+         "type": "public-key",
+         "id": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "payment": {
+    "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "kind": "PAYMENT",
+    "activatesAccount": true,
+    "state": "QUOTED",
+    "reason": null,
+    "source": {
+     "type": "ACCOUNT",
+     "address": "CDV3ARG6XJZKITZXXHQBHUMS7GIV2R6D74WL5CQAFHL5ARN3OI2EQ7CP"
+    },
+    "payee": {
+     "type": "PERSON",
+     "address": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+     "personId": "99999999-1111-4111-8111-999999999999",
+     "groupId": null,
+     "name": "Ravi Example"
+    },
+    "asset": "USDC",
+    "amountAtoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "fee": {
+     "asset": "USDC",
+     "atoms": "25000"
+    },
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "createdAt": "2026-12-23T12:00:00.000Z",
+    "txHash": null,
+    "closed": false,
+    "next": [
+     "SIGN",
+     "CANCEL"
+    ]
+   },
+   "asked": {
+    "kind": "PAYMENT",
+    "asset": "USDC",
+    "atoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "wallet": null,
+    "personId": "99999999-1111-4111-8111-999999999999"
+   },
+   "context": {
+    "payment": {
+     "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+     "kind": "PAYMENT",
+     "activatesAccount": true,
+     "state": "QUOTED",
+     "reason": null,
+     "source": {
+      "type": "ACCOUNT",
+      "address": "CDV3ARG6XJZKITZXXHQBHUMS7GIV2R6D74WL5CQAFHL5ARN3OI2EQ7CP"
+     },
+     "payee": {
+      "type": "PERSON",
+      "address": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+      "personId": "99999999-1111-4111-8111-999999999999",
+      "groupId": null,
+      "name": "Ravi Example"
+     },
+     "asset": "USDC",
+     "amountAtoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "fee": {
+      "asset": "USDC",
+      "atoms": "25000"
+     },
+     "expiresAt": "2026-12-23T12:02:00.000Z",
+     "createdAt": "2026-12-23T12:00:00.000Z",
+     "txHash": null,
+     "closed": false,
+     "next": [
+      "SIGN",
+      "CANCEL"
+     ]
+    },
+    "asked": {
+     "kind": "PAYMENT",
+     "asset": "USDC",
+     "atoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "wallet": null,
+     "personId": "99999999-1111-4111-8111-999999999999"
+    },
+    "account": "CDV3ARG6XJZKITZXXHQBHUMS7GIV2R6D74WL5CQAFHL5ARN3OI2EQ7CP",
+    "vault": null,
+    "now": 1798027200000
+   }
+  },
+  "wallet": {
+   "payload": {
+    "paymentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "intentHash": "abababababababababababababababababababababababababababababababab",
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "expiresLedger": 1024,
+    "ledger": 1000,
+    "shown": {
+     "signed": {
+      "action": "pay",
+      "payer": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+      "tokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "recipient": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+      "amountAtoms": "50000000",
+      "feeTokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "feeAtoms": "25000",
+      "expiresLedger": "1024",
+      "intentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922"
+     },
+     "notSigned": {
+      "quoteExpiresAt": "1798027320"
+     }
+    },
+    "signers": [
+     {
+      "type": "WALLET",
+      "address": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+      "contexts": 3,
+      "unsignedEntry": "AAAAAQAAAAAAAAAA9aHD7BoW941F5eMU8g3j0RkHvSf7vYKx7FNS00djCjgAAAAAAAAABwAABAAAAAABAAAAAAAAAAF0yVYEBDQn8L7h0OFr+lOv1Tf3Nq0Ac8TMThzLOoK13AAAAANwYXkAAAAABQAAABIAAAAAAAAAAPWhw+waFveNReXjFPIN49EZB70n+72CsexTUtNHYwo4AAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABIAAAABzeSFN8osKAhP9WCCbQ5jiLfFelFJemy1bzlyieUv9BsAAAAKAAAAAAAAAAAAAAAAAvrwgAAAABEAAAABAAAABAAAAA8AAAAGYW1vdW50AAAAAAAKAAAAAAAAAAAAAAAAAABhqAAAAA8AAAAOZXhwaXJlc19sZWRnZXIAAAAAAAMAAAQAAAAADwAAAAJpZAAAAAAADQAAACAoK8vD8KNKikrG8Awnb89mzzdXozMug9kiCOUHmvRpIgAAAA8AAAAFdG9rZW4AAAAAAAASAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAAAgAAAAAAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAA9aHD7BoW941F5eMU8g3j0RkHvSf7vYKx7FNS00djCjgAAAASAAAAAc3khTfKLCgIT/Vggm0OY4i3xXpRSXpstW85conlL/QbAAAACgAAAAAAAAAAAAAAAAL68IAAAAAAAAAAAAAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAAAh0cmFuc2ZlcgAAAAMAAAASAAAAAAAAAAD1ocPsGhb3jUXl4xTyDePRGQe9J/u9grHsU1LTR2MKOAAAABIAAAAAAAAAACrNrbFJkoJk+5znGj1OTrQ5YLRUouzzesGhDFCCzngoAAAACgAAAAAAAAAAAAAAAAAAYagAAAAA",
+      "signatureExpirationLedger": 1024
+     }
+    ]
+   },
+   "payment": {
+    "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "kind": "PAYMENT",
+    "activatesAccount": false,
+    "state": "QUOTED",
+    "reason": null,
+    "source": {
+     "type": "WALLET",
+     "address": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU"
+    },
+    "payee": {
+     "type": "PERSON",
+     "address": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+     "personId": "99999999-1111-4111-8111-999999999999",
+     "groupId": null,
+     "name": "Ravi Example"
+    },
+    "asset": "USDC",
+    "amountAtoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "fee": {
+     "asset": "USDC",
+     "atoms": "25000"
+    },
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "createdAt": "2026-12-23T12:00:00.000Z",
+    "txHash": null,
+    "closed": false,
+    "next": [
+     "SIGN",
+     "CANCEL"
+    ]
+   },
+   "asked": {
+    "kind": "PAYMENT",
+    "asset": "USDC",
+    "atoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "wallet": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+    "personId": "99999999-1111-4111-8111-999999999999"
+   },
+   "context": {
+    "payment": {
+     "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+     "kind": "PAYMENT",
+     "activatesAccount": false,
+     "state": "QUOTED",
+     "reason": null,
+     "source": {
+      "type": "WALLET",
+      "address": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU"
+     },
+     "payee": {
+      "type": "PERSON",
+      "address": "CDG6JBJXZIWCQCCP6VQIE3IOMOELPRL2KFEXU3FVN44XFCPFF72BXTJ6",
+      "personId": "99999999-1111-4111-8111-999999999999",
+      "groupId": null,
+      "name": "Ravi Example"
+     },
+     "asset": "USDC",
+     "amountAtoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "fee": {
+      "asset": "USDC",
+      "atoms": "25000"
+     },
+     "expiresAt": "2026-12-23T12:02:00.000Z",
+     "createdAt": "2026-12-23T12:00:00.000Z",
+     "txHash": null,
+     "closed": false,
+     "next": [
+      "SIGN",
+      "CANCEL"
+     ]
+    },
+    "asked": {
+     "kind": "PAYMENT",
+     "asset": "USDC",
+     "atoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "wallet": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+     "personId": "99999999-1111-4111-8111-999999999999"
+    },
+    "account": null,
+    "vault": null,
+    "now": 1798027200000
+   }
+  },
+  "deposit": {
+   "payload": {
+    "paymentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "intentHash": "abababababababababababababababababababababababababababababababab",
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "expiresLedger": 1024,
+    "ledger": 1000,
+    "shown": {
+     "signed": {
+      "action": "fund_and_deposit",
+      "payer": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+      "member": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+      "vault": "CDTPBIP3WQ6ISGLNZ7F67BMQR4M2WTC7PTCPJRCSFBDJO5LWQPL67HTD",
+      "tokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "amountAtoms": "50000000",
+      "minSharesAtoms": "40000000",
+      "depositKey": "2c70e12b7a0646f92279f427c7b38e7334d8e5389cff167a1dc30e73f826b683",
+      "mandateHash": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+      "deadline": "1798027920",
+      "feeTokenContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "feeAtoms": "25000",
+      "expiresLedger": "1024",
+      "intentId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922"
+     },
+     "notSigned": {
+      "quoteExpiresAt": "1798027320"
+     }
+    },
+    "signers": [
+     {
+      "type": "WALLET",
+      "address": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+      "contexts": 3,
+      "unsignedEntry": "AAAAAQAAAAAAAAAA9aHD7BoW941F5eMU8g3j0RkHvSf7vYKx7FNS00djCjgAAAAAAAAABwAABAAAAAABAAAAAAAAAAF0yVYEBDQn8L7h0OFr+lOv1Tf3Nq0Ac8TMThzLOoK13AAAABBmdW5kX2FuZF9kZXBvc2l0AAAABAAAABIAAAAAAAAAAPWhw+waFveNReXjFPIN49EZB70n+72CsexTUtNHYwo4AAAAEgAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAABEAAAABAAAACAAAAA8AAAAGYW1vdW50AAAAAAAKAAAAAAAAAAAAAAAAAvrwgAAAAA8AAAAFYXNzZXQAAAAAAAASAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAADwAAAAhkZWFkbGluZQAAAAUAAAAAayu6kAAAAA8AAAADa2V5AAAAAA0AAAAgLHDhK3oGRvkiefQnx7OOczTY5Tic/xZ6HcMOc/gmtoMAAAAPAAAADG1hbmRhdGVfaGFzaAAAAA0AAAAg2Vm2OGY/mn3mY6G+N+Obxdgg49uzoxsK8brUPgw5/GkAAAAPAAAACm1pbl9zaGFyZXMAAAAAAAoAAAAAAAAAAAAAAAACYloAAAAADwAAAAVxdW90ZQAAAAAAABEAAAABAAAAAwAAAA8AAAAGbGVkZ2VyAAAAAAADAAAD6AAAAA8AAAALbGlhYmlsaXRpZXMAAAAACgAAAAAAAAAAAAAAAAAAAAAAAAAPAAAADHRvdGFsX3NoYXJlcwAAAAoAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAV2YXVsdAAAAAAAABIAAAAB5vCh+7Q8iRltz8vvhZCPGatMX3zE9MRSKEaXdXaD1+8AAAARAAAAAQAAAAQAAAAPAAAABmFtb3VudAAAAAAACgAAAAAAAAAAAAAAAAAAYagAAAAPAAAADmV4cGlyZXNfbGVkZ2VyAAAAAAADAAAEAAAAAA8AAAACaWQAAAAAAA0AAAAgKCvLw/CjSopKxvAMJ2/PZs83V6MzLoPZIgjlB5r0aSIAAAAPAAAABXRva2VuAAAAAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAAAIAAAAAAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAACHRyYW5zZmVyAAAAAwAAABIAAAAAAAAAAPWhw+waFveNReXjFPIN49EZB70n+72CsexTUtNHYwo4AAAAEgAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAAAoAAAAAAAAAAAAAAAAC+vCAAAAAAAAAAAAAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAA9aHD7BoW941F5eMU8g3j0RkHvSf7vYKx7FNS00djCjgAAAASAAAAAAAAAAAqza2xSZKCZPuc5xo9Tk60OWC0VKLs83rBoQxQgs54KAAAAAoAAAAAAAAAAAAAAAAAAGGoAAAAAA==",
+      "signatureExpirationLedger": 1024
+     },
+     {
+      "type": "PASSKEY",
+      "address": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+      "contexts": 3,
+      "credentialId": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms",
+      "unsignedEntry": "AAAAAQAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAAAAAAAAHAAAEAAAAAAEAAAAAAAAAAXTJVgQENCfwvuHQ4Wv6U6/VN/c2rQBzxMxOHMs6grXcAAAAEGZ1bmRfYW5kX2RlcG9zaXQAAAAEAAAAEgAAAAAAAAAA9aHD7BoW941F5eMU8g3j0RkHvSf7vYKx7FNS00djCjgAAAASAAAAAeMatkPET3oOyCS1nRGU1g2sM0IA2EXmHS0onaoPCH6kAAAAEQAAAAEAAAAIAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAC+vCAAAAADwAAAAVhc3NldAAAAAAAABIAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAPAAAACGRlYWRsaW5lAAAABQAAAABrK7qQAAAADwAAAANrZXkAAAAADQAAACAscOEregZG+SJ59CfHs45zNNjlOJz/Fnodww5z+Ca2gwAAAA8AAAAMbWFuZGF0ZV9oYXNoAAAADQAAACDZWbY4Zj+afeZjob4345vF2CDj27OjGwrxutQ+DDn8aQAAAA8AAAAKbWluX3NoYXJlcwAAAAAACgAAAAAAAAAAAAAAAAJiWgAAAAAPAAAABXF1b3RlAAAAAAAAEQAAAAEAAAADAAAADwAAAAZsZWRnZXIAAAAAAAMAAAPoAAAADwAAAAtsaWFiaWxpdGllcwAAAAAKAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAMdG90YWxfc2hhcmVzAAAACgAAAAAAAAAAAAAAAAAAAAAAAAAPAAAABXZhdWx0AAAAAAAAEgAAAAHm8KH7tDyJGW3Py++FkI8Zq0xffMT0xFIoRpd1doPX7wAAABEAAAABAAAABAAAAA8AAAAGYW1vdW50AAAAAAAKAAAAAAAAAAAAAAAAAABhqAAAAA8AAAAOZXhwaXJlc19sZWRnZXIAAAAAAAMAAAQAAAAADwAAAAJpZAAAAAAADQAAACAoK8vD8KNKikrG8Awnb89mzzdXozMug9kiCOUHmvRpIgAAAA8AAAAFdG9rZW4AAAAAAAASAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAAAQAAAAAAAAAB5vCh+7Q8iRltz8vvhZCPGatMX3zE9MRSKEaXdXaD1+8AAAAHZGVwb3NpdAAAAAAHAAAAEgAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAAAoAAAAAAAAAAAAAAAAC+vCAAAAACgAAAAAAAAAAAAAAAAJiWgAAAAANAAAAICxw4St6Bkb5Inn0J8ezjnM02OU4nP8Weh3DDnP4JraDAAAADQAAACDZWbY4Zj+afeZjob4345vF2CDj27OjGwrxutQ+DDn8aQAAAAUAAAAAayu6kAAAABEAAAABAAAAAwAAAA8AAAAGbGVkZ2VyAAAAAAADAAAD6AAAAA8AAAALbGlhYmlsaXRpZXMAAAAACgAAAAAAAAAAAAAAAAAAAAAAAAAPAAAADHRvdGFsX3NoYXJlcwAAAAoAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAABIAAAAB5vCh+7Q8iRltz8vvhZCPGatMX3zE9MRSKEaXdXaD1+8AAAAKAAAAAAAAAAAAAAAAAvrwgAAAAAA=",
+      "contextRuleIds": [
+       0,
+       0,
+       0
+      ],
+      "newAccount": null,
+      "expiresAt": "2026-12-23T12:02:00.000Z",
+      "publicKey": {
+       "rpId": "localhost",
+       "challenge": "nJz1Ip4zSmV_GwGSswKubIBVgfrTvURoP21-35nHHD4",
+       "allowCredentials": [
+        {
+         "type": "public-key",
+         "id": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "payment": {
+    "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+    "kind": "GROUP_DEPOSIT",
+    "activatesAccount": false,
+    "state": "QUOTED",
+    "reason": null,
+    "source": {
+     "type": "WALLET",
+     "address": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU"
+    },
+    "payee": {
+     "type": "GROUP",
+     "address": "CDTPBIP3WQ6ISGLNZ7F67BMQR4M2WTC7PTCPJRCSFBDJO5LWQPL67HTD",
+     "personId": null,
+     "groupId": "11111111-1111-4111-8111-111111111111",
+     "name": "Lisbon trip fund"
+    },
+    "asset": "USDC",
+    "amountAtoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "fee": {
+     "asset": "USDC",
+     "atoms": "25000"
+    },
+    "expiresAt": "2026-12-23T12:02:00.000Z",
+    "createdAt": "2026-12-23T12:00:00.000Z",
+    "txHash": null,
+    "closed": false,
+    "next": [
+     "SIGN",
+     "CANCEL"
+    ]
+   },
+   "asked": {
+    "kind": "GROUP_DEPOSIT",
+    "asset": "USDC",
+    "atoms": "50000000",
+    "feeMode": "USDC",
+    "maxFeeAtoms": "10000000",
+    "wallet": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+    "groupId": "11111111-1111-4111-8111-111111111111"
+   },
+   "context": {
+    "payment": {
+     "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+     "kind": "GROUP_DEPOSIT",
+     "activatesAccount": false,
+     "state": "QUOTED",
+     "reason": null,
+     "source": {
+      "type": "WALLET",
+      "address": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU"
+     },
+     "payee": {
+      "type": "GROUP",
+      "address": "CDTPBIP3WQ6ISGLNZ7F67BMQR4M2WTC7PTCPJRCSFBDJO5LWQPL67HTD",
+      "personId": null,
+      "groupId": "11111111-1111-4111-8111-111111111111",
+      "name": "Lisbon trip fund"
+     },
+     "asset": "USDC",
+     "amountAtoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "fee": {
+      "asset": "USDC",
+      "atoms": "25000"
+     },
+     "expiresAt": "2026-12-23T12:02:00.000Z",
+     "createdAt": "2026-12-23T12:00:00.000Z",
+     "txHash": null,
+     "closed": false,
+     "next": [
+      "SIGN",
+      "CANCEL"
+     ]
+    },
+    "asked": {
+     "kind": "GROUP_DEPOSIT",
+     "asset": "USDC",
+     "atoms": "50000000",
+     "feeMode": "USDC",
+     "maxFeeAtoms": "10000000",
+     "wallet": "GD22DQ7MDILPPDKF4XRRJ4QN4PIRSB55E7533AVR5RJVFU2HMMFDRBJU",
+     "groupId": "11111111-1111-4111-8111-111111111111"
+    },
+    "account": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+    "vault": "CDTPBIP3WQ6ISGLNZ7F67BMQR4M2WTC7PTCPJRCSFBDJO5LWQPL67HTD",
+    "now": 1798027200000
+   }
+  }
+ },
+ "swapPins": {
+  "contract": "CDZKPBKHZ2H7S7MI45TYNNQRPGPHEJSXHIVA3NE65ZFO5TKRITIUIVSD",
+  "feeRecipient": "GAVM3LNRJGJIEZH3TTTRUPKOJ22DSYFUKSROZ432YGQQYUECZZ4CQUSR"
+ },
+ "swap": {
+  "swap": {
+   "id": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+   "state": "QUOTED",
+   "reason": null,
+   "account": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+   "contract": "CDZKPBKHZ2H7S7MI45TYNNQRPGPHEJSXHIVA3NE65ZFO5TKRITIUIVSD",
+   "pool": "CAQ2BULFOKLF6676LGFYRZ6RQK2QCCHZOW5K7UJEXZOJ5RGECDUAITGL",
+   "sell": "XLM",
+   "buy": "USDC",
+   "amountAtoms": "100000000",
+   "quotedOutputAtoms": "11350000",
+   "minOutputAtoms": "11300000",
+   "maxOutputAtoms": "11600000",
+   "slippageBps": 50,
+   "fee": {
+    "asset": "XLM",
+    "atoms": "7900000"
+   },
+   "feeRecipient": "GAVM3LNRJGJIEZH3TTTRUPKOJ22DSYFUKSROZ432YGQQYUECZZ4CQUSR",
+   "totalLeaving": [
+    {
+     "asset": "XLM",
+     "atoms": "107900000"
+    }
+   ],
+   "price": {
+    "quoted": {
+     "num": "11350000",
+     "den": "100000000"
+    },
+    "reflector": {
+     "num": "114",
+     "den": "1000"
+    },
+    "chainlink": {
+     "num": "1141",
+     "den": "10000"
+    }
+   },
+   "expiresAt": "2026-12-23T12:02:00.000Z",
+   "createdAt": "2026-12-23T12:00:00.000Z",
+   "receivedAtoms": null,
+   "txHash": null,
+   "closed": false,
+   "next": [
+    "SIGN",
+    "CANCEL"
+   ]
+  },
+  "asked": {
+   "sell": "XLM",
+   "amountAtoms": "100000000",
+   "slippageBps": 50,
+   "feeAsset": "XLM",
+   "maxFeeAtoms": "20000000"
+  },
+  "payload": {
+   "swapId": "282bcbc3f0a34a8a4ac6f00c276fcf66cf3757a3332e83d92208e5079af46922",
+   "intentHash": "abababababababababababababababababababababababababababababababab",
+   "networkPassphrase": "Test SDF Network ; September 2015",
+   "expiresAt": "2026-12-23T12:02:00.000Z",
+   "expiresLedger": 1024,
+   "signers": [
+    {
+     "type": "PASSKEY",
+     "address": "CDRRVNSDYRHXUDWIES2Z2EMU2YG2YM2CADMELZQ5FUUJ3KQPBB7KJ6NR",
+     "contexts": 3,
+     "credentialId": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms",
+     "unsignedEntry": "AAAAAQAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAAAAAAAAHAAAEAAAAAAEAAAAAAAAAAfKnhUfOj/l9iOdnhrYReZ5yJlc6Kg20nu5K7s1RRNFEAAAABHN3YXAAAAALAAAAEgAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAABIAAAAB4xq2Q8RPeg7IJLWdEZTWDawzQgDYReYdLSidqg8IfqQAAAANAAAAICgry8Pwo0qKSsbwDCdvz2bPN1ejMy6D2SII5Qea9GkiAAAAAwAAAAEAAAADAAAAAAAAAAoAAAAAAAAAAAAAAAAF9eEAAAAACgAAAAAAAAAAAAAAAACsbKAAAAAKAAAAAAAAAAAAAAAAALEAgAAAAAUAAAAAayu4OAAAAAMAAAABAAAACgAAAAAAAAAAAAAAAAB4i2AAAAACAAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAh0cmFuc2ZlcgAAAAMAAAASAAAAAeMatkPET3oOyCS1nRGU1g2sM0IA2EXmHS0onaoPCH6kAAAAEgAAAAHyp4VHzo/5fYjnZ4a2EXmeciZXOioNtJ7uSu7NUUTRRAAAAAoAAAAAAAAAAAAAAAAF9eEAAAAAAAAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAHjGrZDxE96DsgktZ0RlNYNrDNCANhF5h0tKJ2qDwh+pAAAABIAAAAAAAAAACrNrbFJkoJk+5znGj1OTrQ5YLRUouzzesGhDFCCzngoAAAACgAAAAAAAAAAAAAAAAB4i2AAAAAA",
+     "contextRuleIds": [
+      0,
+      0,
+      0
+     ],
+     "newAccount": null,
+     "expiresAt": "2026-12-23T12:02:00.000Z",
+     "publicKey": {
+      "rpId": "localhost",
+      "challenge": "FRGdGdRNIjXaos40oFrnNrR2NGD_O3lNR5laBGI3QAA",
+      "allowCredentials": [
+       {
+        "type": "public-key",
+        "id": "4mW29WRgGh_o3EJ4XNGKhovYAT61iZVg55JIdnpoPms"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "tokens": {
+   "XLM": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "USDC": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  }
+ },
+ "walletSend": {
+  "source": "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR",
+  "destination": "GCATS5YOVB6ROX2WUNKGNQ2MP3GMXDMKSG2O4N5CLX3A6W4PZGZZI55U",
+  "unsignedXdr": "AAAAAgAAAACKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXAAAJxAAAAAAAAAABQAAAAEAAAAAayu3wAAAAABrK7jsAAAAAAAAAAEAAAAAAAAAAQAAAACBOXcOqH0XX1ajVGbDTH7My42KkbTuN6Jd9g9bj8mzlAAAAAAAAAAAAOThwAAAAAAAAAAA"
+ },
+ "walletSendOther": {
+  "source": "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR",
+  "destination": "GCATS5YOVB6ROX2WUNKGNQ2MP3GMXDMKSG2O4N5CLX3A6W4PZGZZI55U",
+  "unsignedXdr": "AAAAAgAAAACKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXAAAJxAAAAAAAAAABQAAAAEAAAAAayu3wAAAAABrK7jsAAAAAAAAAAEAAAAAAAAAAQAAAACBOXcOqH0XX1ajVGbDTH7My42KkbTuN6Jd9g9bj8mzlAAAAAAAAAAAOwIzgAAAAAAAAAAA"
+ }
+}

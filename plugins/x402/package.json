@@ -1,0 +1,3 @@
+{ "name": "@sync-stellar/plugin-x402", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./server": "./src/server.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/domain": "workspace:*", "@x402/core": "2.35.0", "@x402/stellar": "2.35.0", "zod": "4.6.7" },
+  "devDependencies": { "@sync-stellar/intelligence": "workspace:*", "@sync-stellar/research-purse": "workspace:*" } }

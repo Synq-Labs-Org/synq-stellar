@@ -1,0 +1,29 @@
+[package]
+name = "sync-venue-spectra"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+sync-common = { workspace = true }
+
+[features]
+# Real upstream WASM. Needs tests/integration/spectra/build-upstream.sh (SPECTRA_WASM_DIR) and
+# ../tests/wasm/fetch-wasm.sh (Blend).
+upstream = []
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+sync-common = { workspace = true, features = ["testutils"] }
+sync-tests = { path = "../tests" }
+sync-group-vault = { path = "../group-vault" }
+
+[[test]]
+name = "upstream_spectra"
+path = "tests/upstream.rs"
+required-features = ["upstream"]

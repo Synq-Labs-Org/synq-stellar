@@ -1,0 +1,12 @@
+{
+ "updatedAt": "2026-12-25T21:21:04.683Z",
+ "originalSupply": "100000000000",
+ "inflationLumens": "5443902087.3472865",
+ "burnedLumens": "55442115388.1502171",
+ "totalSupply": "50001786699.1970694",
+ "upgradeReserve": "258885847.5156008",
+ "feePool": "11330673.9506331",
+ "sdfMandate": "13951923168.1622489",
+ "circulatingSupply": "35779647009.5685866",
+ "_details": "https://www.stellar.org/developers/guides/lumen-supply-metrics.html"
+}

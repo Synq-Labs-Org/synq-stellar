@@ -1,0 +1,2 @@
+{ "name": "@sync-stellar/ledger", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./db": "./src/db.ts", "./migrate": "./src/migrate.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*", "@sync-stellar/kernel": "workspace:*", "pg": "8.18.0" } }

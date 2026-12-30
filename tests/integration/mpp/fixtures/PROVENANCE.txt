@@ -1,0 +1,3 @@
+channel.wasm: built from https://github.com/stellar-experimental/one-way-channel commit 25dea1b303495a7a4184af7605bbb7671ff08da6 (Apache-2.0, unaudited)
+with `stellar contract build --locked --optimize` (Stellar CLI 30.1.0).
+sha256 aa38b94f6856ea32046e2cfaf60cffdb3a7cd907b3d5347d48d47eeb10505a26

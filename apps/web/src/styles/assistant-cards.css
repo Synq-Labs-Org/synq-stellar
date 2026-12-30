@@ -1,0 +1,134 @@
+/* The frame every card of Sync's shares (Orbit look: pure black, quiet hairlines, nothing under 13 px). */
+.sync-picture {
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 20px 28px 14px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: #000;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  --card-ease: cubic-bezier(.16, .9, .3, 1);
+}
+
+.sync-picture p { margin: 0; }
+
+.sync-picture-top,
+.sync-picture-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.sync-picture-top { min-height: 28px; }
+.sync-src { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+
+.sync-picture-foot {
+  border-top: 1px solid #17181d;
+  padding-top: 11px;
+  margin-top: 2px;
+}
+
+.sync-foot-main { color: #b5b8c0; }
+.sync-foot-closing { margin-left: auto; color: var(--muted); text-align: right; }
+
+.sync-net {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #2c2e35;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.sync-more { min-width: 0; }
+.sync-more > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px #2c2e35;
+  color: #c9ccd3;
+  font-size: 14px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  width: max-content;
+  transition: color .4s var(--card-ease), box-shadow .4s var(--card-ease);
+}
+.sync-more > summary::-webkit-details-marker { display: none; }
+.sync-more > summary::before { content: none; width: 0; }
+.sync-more[open] > summary::before { content: none; width: 0; }
+.sync-more > summary:hover { color: var(--ink); box-shadow: inset 0 0 0 1px #484b54; }
+.sync-more > summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sync-more[open] > summary { color: var(--ink); box-shadow: inset 0 0 0 1px #484b54; }
+
+.sync-more-body,
+.sync-more > p {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #17181d;
+  color: #b5b8c0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sync-more-body > p,
+.sync-more > p { margin: 0; }
+
+.sync-between { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+
+/*
+ * In the chat a turn is as wide as its words, and a card has no width of its own to give it: it asks how wide it is.
+ * So a turn with a card takes the whole column, and the card with it.
+ */
+.sync-turn:has(.sync-picture) { width: 100%; max-width: 100%; }
+.sync-turn:has(.sync-picture) :is(.sync-col, .sync-answer) { flex: 1 1 auto; width: 100%; }
+.sync-turn:has(.sync-picture) .sync-answer > :is(.sync-sentence, .sync-say, .sync-quote, .sync-help, .sync-note) { max-width: 524px; }
+
+/* By the screen, since a container cannot be asked about itself. */
+@media (max-width: 560px) {
+  .sync-picture {
+    gap: 10px;
+    padding: 14px 15px 12px;
+    border-radius: 20px;
+  }
+  /* The card starts under the pearl, so that it has the whole screen. */
+  .sync-turn:has(.sync-picture) .sync-who { min-height: 28px; line-height: 28px; }
+  .sync-turn:has(.sync-picture) .sync-answer > .sync-picture { width: calc(100% + 40px); margin-left: -40px; }
+}
+
+@container (max-width: 520px) {
+  .sync-picture-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .sync-foot-closing {
+    margin-left: 0;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-more > summary { transition: none; }
+}

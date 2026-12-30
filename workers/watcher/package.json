@@ -1,0 +1,18 @@
+{
+  "name": "@sync-stellar/watcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@sync-stellar/market-reader": "workspace:*",
+    "@sync-stellar/registry": "workspace:*",
+    "pg": "8.18.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}

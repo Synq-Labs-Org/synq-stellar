@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "passphrase": {
+          "type": "string",
+          "const": "Test SDF Network ; September 2015"
+        },
+        "networkId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "passphrase",
+        "networkId"
+      ],
+      "additionalProperties": false
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contracts": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^C[A-Z2-7]{55}$"
+                },
+                "wasmHash": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "asset": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(native|[A-Za-z0-9]{1,12}:G[A-Z2-7]{55})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PINNED",
+                    "BLOCKED_PROVIDER",
+                    "NOT_RUN"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "deployedLedger": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "role",
+                "address",
+                "wasmHash",
+                "asset",
+                "status",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "pluginId",
+          "contracts"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "network",
+    "plugins"
+  ],
+  "additionalProperties": false
+}

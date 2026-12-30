@@ -1,0 +1,31 @@
+[package]
+name = "sync-venue-defindex"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[features]
+# Needs the WASM fetched by tests/wasm/fetch-wasm.sh.
+upstream = []
+
+[dependencies]
+soroban-sdk = { workspace = true }
+sync-common = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+sync-common = { workspace = true, features = ["testutils"] }
+
+# A TEST-ONLY vault owner for local and testnet proofs. It is not the Sync group vault.
+[[example]]
+name = "test_vault_owner"
+crate-type = ["cdylib"]
+
+[[test]]
+name = "upstream"
+path = "tests/upstream.rs"
+required-features = ["upstream"]

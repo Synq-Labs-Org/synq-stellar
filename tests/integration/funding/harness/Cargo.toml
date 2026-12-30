@@ -1,0 +1,12 @@
+# Local Soroban host running the built mandate, group-vault and deposit-receiver Wasm for the funding tests.
+[package]
+name = "sync-funding-harness"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+soroban-sdk = { version = "=30.1.0", features = ["testutils"] }
+sync-common = { path = "../../../../contracts/common", features = ["testutils"] }
+
+[workspace]

@@ -1,0 +1,70 @@
+/* The Decisions tab: styles of its own (DecisionsTab.tsx and its folder decisions-tab/). Also used by Strategies. */
+.decide { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 720px; margin: 20px auto 40px; padding: 0 16px; }
+.decide > .notice, .decide > p { margin: 0; }
+.decide h2 { margin: 0; font-weight: 500; letter-spacing: -.02em; overflow-wrap: anywhere; }
+
+.decide-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 24px; border-radius: 24px; box-shadow: inset 0 0 0 1px var(--edge); text-align: center; animation: decide-in .5s var(--arrive) both; }
+.decide-card h2 { font-size: 22px; }
+.decide-card p { margin: 0; max-width: 56ch; overflow-wrap: anywhere; }
+.decide-card .notice { width: 100%; margin: 0; text-align: left; }
+.decide-kick { font-size: 13px; color: var(--muted); }
+.decide-card[data-mine] .decide-kick { color: var(--amber); }
+.decide-change { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 30px; font-variant-numeric: tabular-nums; }
+.decide-what { font-size: 14px; color: var(--muted); }
+.decide-change[data-long] { font-size: 16px; }
+.decide-change s { color: var(--muted); text-decoration-thickness: 1px; }
+.decide-changes { width: 100%; max-width: 480px; margin: 0; padding: 0; list-style: none; font-size: 14px; text-align: left; }
+.decide-changes li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.decide-changes li > span:first-child { color: var(--muted); }
+.decide-looser { margin-left: 6px; font-style: normal; color: var(--amber); }
+.decide-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 18px; margin: 4px 0 0; padding: 0; list-style: none; }
+.decide-faces li { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 66px; font-size: 12px; }
+.decide-faces bdi { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decide-end { font-size: 13px; }
+.decide-warn { font-size: 14px; color: var(--amber); }
+.decide-acts { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 6px; }
+.decide-card .decide-rows { width: 100%; text-align: left; }
+.decide-until { font-size: 13px; color: var(--muted); }
+.decide-until summary { min-height: 44px; align-content: center; cursor: pointer; }
+.decide-until p { margin: 0 0 8px; max-width: 56ch; text-align: left; }
+
+.decide-quiet { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; }
+.decide-quiet h2 { font-size: 22px; }
+
+.decide-cap { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.decide-cap h2 { font-size: 13px; color: var(--muted); letter-spacing: 0; }
+.decide-agreed .notice { margin: 10px 0 0; }
+.decide-rows { margin: 0; }
+.decide-rows > div { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 4px; border-top: 1px solid var(--line); font-size: 15px; }
+.decide-rows dt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.decide-rows dt small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.decide-rows dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; max-width: 55%; margin: 0; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.decide-glyph { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface); color: var(--link); }
+.decide-figure { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+
+.decide-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 4px; border-top: 1px solid var(--line); font-size: 13px; }
+.decide-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--link); font-size: 14px; }
+.decide-every { display: flex; justify-content: center; margin-top: -10px; }
+
+.every-rule { display: flex; flex-direction: column; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.every-rule .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.every-rule .facts dd { text-align: left; }
+.every-rule .sub { margin: 12px 0 0; }
+.decide-ref { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+
+.stop-sheet { display: flex; flex-direction: column; gap: 12px; }
+.stop-sheet .notice { margin: 0; }
+.stop-sheet p { margin: 0; font-size: 13px; }
+.stop-choice, button.stop-choice { justify-content: flex-start; gap: 16px; width: 100%; min-height: 84px; padding: 12px 16px; border-radius: 20px; box-shadow: inset 0 0 0 1px var(--edge); background: transparent; text-align: left; }
+.stop-choice > span:last-child { display: flex; flex-direction: column; font-size: 17px; }
+.stop-choice small { font-size: 13px; color: var(--muted); }
+.stop-sheet .stop-leave { margin-top: 14px; font-size: 15px; color: var(--amber); }
+
+@keyframes decide-in { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 900px) {
+  .decide { gap: 14px; margin-top: 12px; padding: 0 2px; }
+  .decide-card { padding: 18px 12px; }
+  .decide-rows > div { gap: 10px; font-size: 14px; }
+  .decide-rows dd { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .decide-card { animation: none; } }

@@ -1,0 +1,39 @@
+{
+  "id": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+  "home_domain": "circle.com",
+  "flags": {
+    "auth_required": false,
+    "auth_revocable": true,
+    "auth_immutable": false,
+    "auth_clawback_enabled": false
+  },
+  "thresholds": {
+    "low_threshold": 2,
+    "med_threshold": 2,
+    "high_threshold": 2
+  },
+  "signers": [
+    {
+      "weight": 1,
+      "type": "ed25519_public_key"
+    },
+    {
+      "weight": 1,
+      "type": "ed25519_public_key"
+    },
+    {
+      "weight": 1,
+      "type": "ed25519_public_key"
+    },
+    {
+      "weight": 1,
+      "type": "ed25519_public_key"
+    },
+    {
+      "weight": 0,
+      "type": "ed25519_public_key"
+    }
+  ],
+  "recordedAt": "2026-12-25",
+  "source": "https://horizon.stellar.org/accounts/GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+}

@@ -1,0 +1,158 @@
+/* Usernames, people, direct chats, money cards in them, invitations, photos. */
+.face { flex: none; border-radius: 50%; object-fit: cover; background: var(--raised); }
+/* The display name may be cut; the username never is. */
+.names { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
+.names .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.names .handle { color: var(--muted); font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
+.person { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-width: 0; min-height: 68px; padding: 10px 0; }
+.person-text { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; }
+.person-text > .muted { font-size: 13px; }
+.person-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.person-actions > button[aria-label^="Block "], .person-actions > button[aria-label^="Remove "] { color: var(--red); }
+.section > .person + .person, .invited-list li + li { border-top: 1px solid var(--line); }
+.done { margin: 0 0 8px; font-weight: 500; }
+.done:empty { margin: 0; }
+.unread { align-self: flex-start; padding: 0 8px; border-radius: 20px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; line-height: 20px; }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--warn-bg); }
+.confirm p { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; }
+.confirm button.yes { background: var(--pool); box-shadow: none; color: var(--on-pool); }
+.person-actions:has(.confirm) { flex: 1 1 100%; }
+
+/* Username fields: the @ sits inside the field. */
+.at { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 48px; padding-left: 16px; border: 1px solid var(--control); border-radius: 14px; background: transparent; color: var(--muted); }
+.at:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
+.at input, .card .at input { flex: 1; min-width: 0; min-height: 46px; padding-left: 2px; border: 0; background: transparent; outline: 0; }
+/* One line is always kept for the answer, so nothing below moves as it arrives. */
+.said { display: flex; align-items: center; gap: 7px; min-height: 24px; margin: 0; font-weight: 500; }
+.said-available { color: var(--green); }
+.said-taken, .said-reserved, .said-invalid { color: var(--red); }
+.said-checking { color: var(--muted); }
+.step { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.step .link { margin-left: 8px; }
+.inviter { padding: 16px 20px; border: 1px dashed var(--amber); border-radius: 20px; }
+.inviter p { margin: 0; }
+
+.choose-username, .username-later { width: 100%; max-width: 640px; margin-bottom: 24px; }
+.choose-username .section { margin: 0; padding: 22px 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.choose-username form { display: flex; flex-direction: column; gap: 12px; }
+.choose-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.username-later { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.username-later p { margin: 0; }
+
+/* Where one person is shown apart from the list: an invite link and its sender. */
+.card-found { margin-top: 12px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.tag.waiting { border: 1px dashed var(--amber); padding: 6px 14px; color: var(--amber); }
+.invited-list { margin: 0 0 16px; padding: 0 18px; border: 1px dashed var(--amber); border-radius: 20px; list-style: none; }
+.invited { display: flex; flex-direction: column; align-items: stretch; gap: 16px; width: min(560px, 100%); margin: 24px auto 0; }
+.invited h1 { margin: 0; }
+.invited p { margin: 0; }
+.invited p:empty { display: none; }
+.invited .card-found { margin: 0; }
+.invited > .pill, .invited > button { align-self: flex-start; }
+
+/* Money cards: one hairline object in the conversation, its status said in colour and words. */
+.money-card.hair { flex-flow: row wrap; align-items: center; gap: 8px 14px; width: 100%; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: transparent; }
+.money-card.hair > * { flex: 0 0 100%; min-width: 0; margin: 0; }
+.money-card.hair > .card-face { flex: none; display: flex; }
+.money-card.hair > .card-words { flex: 1 1 130px; }
+.money-card.hair > .card-state { flex: none; margin-left: auto; }
+.money-card.hair > .hash { flex-basis: auto; }
+.money > .money-card.hair { width: min(420px, 100%); }
+.card-words p { margin: 0; }
+.card-words .muted, .card-words time, .money-card .card-detail, .money-card .note, .money-card.hair > .muted { font-size: 13px; }
+.request-amount { font-size: 20px; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.money-card .status { font-size: 13px; }
+.money-card .status-confirmed, .money-card .status-confirmed .ring { color: var(--green); }
+.money-card .status-pending, .money-card .status-submitted, .money-card .status-unknown, .money-card .status-unknown .ring, .money-card .status-pending .ring, .money-card .status-submitted .ring { color: var(--amber); }
+.money-card .status-failed, .money-card .status-failed .ring { color: var(--red); }
+.money-card .actions { flex-wrap: wrap; padding: 0; }
+.money-card .actions:empty { display: none; }
+.money-card .confirm { flex-basis: 100%; }
+.money-card.failed-card { border-color: var(--amber); }
+/* In a list, such as on the wallet page, each is a row between hairlines; a box only in a conversation or on its own page. */
+.section > .money-card.hair { padding: 16px 0; border: 0; border-radius: 0; }
+.section > .money-card.hair + .money-card.hair, .section > .money-card.hair + .pay-list { border-top: 1px solid var(--line); }
+.request-form, .money-card .request-form { padding: 18px; margin: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.money-card .request-form { padding: 16px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.request-form .amount-input { font-weight: 500; letter-spacing: -.03em; }
+.request-form .choice label { border: 1px solid var(--control); min-height: 44px; }
+.request-form .choice label:has(:checked) { border-color: var(--ink); background: var(--raised); box-shadow: none; }
+
+/* Direct chat: a calm column of messages with the box held at the foot, and the person beside it when there is room. */
+.shell:has(.direct) { height: 100vh; height: 100dvh; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.shell:has(.direct) main { min-height: 0; padding: 0; }
+.shell:has(.direct) main > * { flex: none; }
+.shell:has(.direct) main > .direct { flex: 1; width: 100%; max-width: none; }
+.shell:has(.direct) .slim { display: none; }
+.direct { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
+.direct-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.direct-column { display: flex; flex-direction: column; width: 100%; max-width: 800px; margin: 0 auto; }
+.direct-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; flex: none; padding: 16px 36px 12px; border-bottom: 1px solid var(--line); }
+.direct-back, .direct-testnet { display: none; }
+.direct-who { display: flex; align-items: center; gap: 12px; flex: 1 1 0; min-width: 0; }
+.direct-head h1 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.direct-head h1 .names { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.direct-head h1 .who { min-width: 0; max-width: 100%; }
+.direct-head h1 .handle { font-size: 13px; letter-spacing: 0; }
+.direct-head p { flex: 0 0 100%; margin: 6px 0 0; font-size: 13px; }
+/* Positioned, so that words kept for screen readers scroll with the messages and never stretch the page. */
+.direct-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 36px; }
+.direct-scroll:focus-visible { outline-offset: -2px; }
+.direct-scroll > .direct-column { min-height: 100%; }
+.direct-scroll .chat { flex: 1 0 auto; }
+.direct-column > button { align-self: flex-start; }
+.direct .unsent .meta { justify-content: flex-end; text-align: right; }
+/* The newest message always keeps clear of the box below. */
+.direct-scroll .messages { padding: 16px 0; }
+.direct .message .face { grid-row: 1 / 3; align-self: end; }
+.direct .message.mine .face { display: none; }
+.direct .money-item { align-self: center; width: min(440px, 100%); list-style: none; }
+.direct .text, .direct .author { overflow-wrap: anywhere; }
+.direct-foot { flex: none; padding: 0 36px; }
+.direct-foot .composer { position: relative; bottom: 0; }
+/* A long form scrolls by itself, so the message box stays where it is. */
+.direct-foot .request-form { flex: none; max-height: 44vh; max-height: 44dvh; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 10px; }
+.ask-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 10px; }
+.ask-bar > * { min-height: 44px; font-size: 13px; color: var(--muted); }
+.ask-bar > :hover { color: var(--ink); }
+.closed { margin: 8px 0 20px; padding: 16px 0; border-top: 1px solid var(--line); color: var(--muted); text-align: center; }
+
+.direct-side { display: none; }
+@media (min-width: 1180px) {
+  /* The panel beside the chat has this pair, so the one above the message box is left out. */
+  .direct:has(.side-money) .ask-bar { display: none; }
+  .direct:has(.direct-side) { grid-template-columns: minmax(0, 1fr) 343px; }
+  .direct-side { display: flex; flex-direction: column; gap: 24px; min-height: 0; overflow-y: auto; padding: 36px 28px 24px; border-left: 1px solid var(--line); }
+}
+.side-who { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.side-who .names { align-items: center; }
+.side-who .who { white-space: normal; overflow-wrap: anywhere; font-size: 17px; }
+.side-money { display: flex; flex-wrap: wrap; gap: 8px; }
+.side-money > * { flex: 1 1 120px; padding-inline: 12px; }
+.side-open { border-top: 1px solid var(--line); padding-top: 16px; }
+.side-open h2 { margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+.side-open ul { margin: 0; padding: 0; list-style: none; }
+.side-open li + li { border-top: 1px solid var(--line); }
+.side-open a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 52px; padding: 8px 0; text-decoration: none; font-variant-numeric: tabular-nums; }
+.side-open .status { font-size: 13px; color: var(--amber); }
+.side-open .status .ring { color: var(--amber); }
+.side-end { margin-top: auto; border-top: 1px solid var(--line); padding-top: 16px; }
+
+/* Photo */
+.crop { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.crop canvas { width: 200px; max-width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; align-self: center; }
+.slider { display: flex; flex-direction: column; }
+.slider input, .card .slider input { min-height: 44px; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+input[type="file"] { padding: 11px 12px; }
+
+@media (max-width: 900px) {
+  .person-actions { flex: 1 1 100%; }
+  .card-found { padding: 6px 16px; }
+  .direct-head { padding: 6px 16px 10px; }
+  .direct-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; margin-right: -8px; }
+  .direct-testnet { display: inline-block; margin-left: auto; }
+  .direct-head p { margin-top: 2px; }
+  .direct-scroll, .direct-foot { padding: 0 16px; }
+  .direct-head h1 .names { flex-direction: column; align-items: stretch; }
+  .direct-head h1 .who { font-size: 17px; }
+}

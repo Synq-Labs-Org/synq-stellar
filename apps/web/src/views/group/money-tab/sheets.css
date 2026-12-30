@@ -1,0 +1,72 @@
+/* The sheets of Add money and Take out, and the cards of waiting withdrawals. */
+.money-form { display: flex; flex: 1 0 auto; flex-direction: column; align-items: stretch; gap: 14px; min-width: 0; text-align: center; }
+.money-note { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.money-warn { color: var(--amber); }
+.approve .money-lead-note { margin: 0; text-align: center; }
+.money-lead { margin: 0; font-size: 18px; }
+.money-form .notice { margin: 0; text-align: left; }
+.money-form .check { display: flex; align-items: center; gap: 12px; min-height: 48px; text-align: left; font-size: 14px; }
+.money-form .check input { flex: none; width: 22px; height: 22px; }
+.money-form .field { align-items: center; }
+
+.money-choice { display: flex; gap: 2px; margin: 0; padding: 3px; border: 0; border-radius: 999px; background: #141519; min-width: 0; }
+.money-choice label { position: relative; display: grid; flex: 1; place-items: center; min-width: 0; min-height: 44px; margin: 0; padding: 0 8px; border-radius: 999px; color: var(--muted); font-size: 14px; text-align: center; cursor: pointer; }
+.money-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.money-choice label:has(:checked) { background: var(--pool); color: var(--on-pool); font-weight: 500; }
+.money-choice.quiet label:has(:checked) { background: #2b2d34; color: var(--ink); }
+.money-choice label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+
+.money-big { display: flex; flex-direction: column; align-items: center; margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.money-big strong { color: var(--ink); font-size: 44px; font-weight: 400; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.money-form input[type="range"] { width: 100%; min-height: 44px; accent-color: #fff; }
+.money-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; }
+.money-chips .coin { flex: none; }
+.money-chips .coin-amount { min-width: 0; max-width: 100%; }
+.money-chips .coin-figure { min-width: 0; overflow-wrap: anywhere; }
+.money-chips > span { display: inline-flex; align-items: center; min-height: 40px; max-width: 100%; padding: 0 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--edge); overflow-wrap: anywhere; }
+.money-get p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.money-more { align-self: center; min-height: 44px; padding: 0 14px; border: 0; background: transparent; box-shadow: none; color: var(--link); font-size: 14px; }
+.money-options { display: flex; flex-direction: column; gap: 10px; }
+.money-options .money-stuck { align-self: center; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.money-parts { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; min-width: 0; }
+.money-parts legend { padding: 4px 0 8px; font-size: 13px; line-height: 1.5; }
+.money-pools { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; text-align: left; }
+.money-pools li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+.money-pools li > span { color: var(--muted); }
+.money-cash { text-align: left; }
+.money-cash summary { min-height: 44px; align-content: center; cursor: pointer; font-size: 13px; color: var(--muted); }
+.money-low { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 2px 10px; text-align: left; }
+.money-low .field { align-items: stretch; margin: 0; }
+.money-low .field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.money-low > .money-note { grid-column: 2; }
+.money-low input { width: 100%; min-height: 44px; }
+
+.money-field label { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0 18px; border-radius: 20px; box-shadow: inset 0 0 0 1px var(--edge); cursor: text; }
+.money-field label:focus-within { box-shadow: inset 0 0 0 2px #fff; }
+.money-field .coin { flex: none; }
+.money-field input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; box-shadow: none; outline: 0; color: var(--ink); font-size: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.money-field p { margin: 6px 4px 0; font-size: 13px; text-align: left; }
+.money-share { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.money-share .money-note:not(:first-child) { margin-top: 6px; }
+
+.money-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; }
+.money-main { width: 100%; min-height: 52px; font-size: 16px; }
+
+/* A panel that follows a panel is already there. */
+html[data-sheet-still] .money-sheet, html[data-sheet-still] .scrim { animation: none; }
+
+.money-wait { width: 100%; min-width: 0; padding: 12px 12px 6px 16px; border-radius: 24px; background: #08090b; box-shadow: inset 0 0 0 1px #26282e; }
+.money-wait + .money-wait { margin-top: 10px; }
+.money-wait-row { display: flex; align-items: center; gap: 14px; }
+.money-wait-mark { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); }
+.money-wait-words { display: flex; flex: 1; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.money-wait-words small { color: var(--amber); font-size: 13px; }
+.money-wait[data-status="confirmed"] small { color: var(--green); }
+.money-wait[data-status="failed"] small { color: var(--red); }
+.money-link { min-height: 44px; padding: 0 12px; border: 0; background: transparent; box-shadow: none; color: var(--link); }
+.money-wait-why { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.money-bring { width: 100%; min-height: 44px; margin-top: 10px; }
+.money-wait summary, .money-earlier > summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--muted); font-size: 13px; }
+.money-wait .amount-rows { font-size: 13px; }
+.money-wait .amount-rows > div { min-height: 36px; }
+.money-earlier > summary { text-align: center; }

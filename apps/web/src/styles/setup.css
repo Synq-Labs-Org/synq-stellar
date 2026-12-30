@@ -1,0 +1,72 @@
+/* Making a wallet and connecting one: one glass orb that moves between places, on black, with a few words under it. */
+/* These pages are the whole window, so nothing of the frame's column or padding applies on a wide screen. */
+main > .wo { max-width: none; }
+@media (min-width: 901px) { main:has(> .wo) { padding: 0; } }
+.wo { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 100vh; min-height: 100dvh; padding: 72px 20px 48px; overflow-x: clip; text-align: center; }
+.wo-brand { position: absolute; top: 22px; left: 24px; display: flex; align-items: center; gap: 10px; }
+.wo-brand .wordmark { font-size: 20px; font-weight: 600; letter-spacing: -.04em; }
+.wo-corner { position: absolute; top: 14px; right: 24px; }
+.wo-corner .link, .wo-col .link { color: var(--muted); text-decoration: none; }
+.wo-col .link:hover, .wo-corner .link:hover { color: var(--ink); }
+
+/* The orb keeps one box; each step moves and sizes it, by transform alone. */
+.wo-orb { position: relative; flex: none; width: 340px; height: 340px; margin-bottom: -40px; transform: translateY(-20px) scale(.72); transform-origin: 50% 50%; transition: transform .9s var(--move), margin .9s var(--move); }
+.wo-orb > .orb, .wo-orb > .orb-live { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wo[data-step="welcome"] .wo-orb { margin-top: 6vh; margin-bottom: 8px; transform: scale(1); }
+.wo[data-step="making"] .wo-orb, .wo[data-step="creating"] .wo-orb { margin-top: 6vh; margin-bottom: 8px; transform: scale(1.06); }
+.wo[data-step="ready"] .wo-orb { margin-bottom: -8px; transform: scale(.94); }
+/* The light that fills it as the work goes: clipped to the glass, rising, with a soft top. */
+.wo-light { position: absolute; inset: 12%; overflow: hidden; border-radius: 50%; mix-blend-mode: screen; pointer-events: none; }
+.wo-rise { position: absolute; inset: 0; background: linear-gradient(to top, rgb(150 140 210 / .5), rgb(190 195 235 / .24) 55%, transparent); transition: transform 1.6s var(--move); }
+.wo-glow { position: absolute; inset: -22%; border-radius: 50%; background: radial-gradient(closest-side, rgb(190 195 235 / .2) 38%, rgb(190 195 235 / .08) 66%, transparent); opacity: .2; transition: opacity 1s var(--move), transform 1s var(--move); }
+.wo[data-step="creating"] .wo-glow { opacity: .7; }
+.wo[data-step="ready"] .wo-glow { opacity: 1; transform: scale(1.08); }
+
+.wo-col { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(400px, 100%); animation: wo-in .45s var(--arrive) both; }
+@keyframes wo-in { from { opacity: 0; transform: translateY(10px); } }
+.wo-col h1 { margin: 0; font-size: clamp(28px, 4vw, 34px); letter-spacing: -.035em; line-height: 1.12; }
+.wo-col h1:focus { outline: none; }
+.wo-col p { margin: 0; }
+.wo-sub { color: #b5b8c0; }
+.wo-warn { display: flex; align-items: flex-start; gap: 10px; max-width: 280px; font-size: 14px; text-align: left; color: var(--amber); }
+.wo-said { min-height: 1.5em; margin: -4px 0 !important; font-size: 14px; color: var(--amber); }
+.wo-said:empty { min-height: 0; }
+.wo-col .pill { min-width: 232px; min-height: 48px; }
+.wo-col .notice { text-align: left; }
+.wo-how { width: min(300px, 100%); }
+.wo-how > button { min-height: 44px; padding: 0 12px; box-shadow: none; color: var(--muted); font-size: 13px; }
+.wo-how > button[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.wo-how .icon { transition: transform .35s var(--move); }
+.wo-how dl { margin: 0; font-size: 13px; animation: wo-in .3s var(--arrive); }
+.wo-how dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.wo-how dt { color: var(--muted); }
+.wo-how dd { margin: 0; text-align: right; }
+.wo-code { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.wo-code label { font-size: 14px; color: #b5b8c0; overflow-wrap: anywhere; }
+.wo-code input { width: 232px; height: 52px; padding-left: .45em; border-radius: 999px; border-color: var(--control); text-align: center; font-size: 24px; letter-spacing: .45em; font-variant-numeric: tabular-nums; }
+.wo .email-flow, .wo .wallet-flow { width: 100%; }
+.wo-steps { display: flex; gap: 8px; margin-top: 8px; }
+.wo-steps i { position: relative; width: 26px; height: 3px; overflow: hidden; border-radius: 2px; background: var(--edge); }
+.wo-steps i.done::after { content: ""; position: absolute; inset: 0; background: #fff; animation: wo-step 1.2s var(--move) both; }
+@keyframes wo-step { from { transform: translateX(-101%); } }
+
+@media (max-width: 500px) {
+  .wo { padding: 64px 16px 32px; }
+  .wo-brand { left: 20px; top: 18px; }
+  .wo-corner { right: 16px; top: 10px; }
+  .wo-orb { width: 260px; height: 260px; }
+}
+@media (max-height: 700px) { .wo-orb { width: 240px; height: 240px; } }
+@media (prefers-reduced-motion: reduce) { .wo-orb, .wo-rise, .wo-glow, .wo-col, .wo-steps i::after, .wo-how dl, .wo-how .icon { transition: none !important; animation: none !important; } }
+
+/* A connected wallet: a list between hairlines. */
+.wo[data-step="connect"] .wo-col { width: min(440px, 100%); }
+.connected { width: 100%; margin: 4px 0; padding: 0; list-style: none; }
+.connected li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 4px; border-block: 1px solid var(--line); text-align: left; }
+.connected li + li { border-top: 0; }
+.connected .grow { display: flex; flex-direction: column; }
+.connected .muted { font-size: 13px; }
+.connected .danger button { box-shadow: none; }
+.pay-from { width: 100%; text-align: left; }
+.wo-col p.done { color: var(--green); }
+.wo-col p.done:empty { display: none; }

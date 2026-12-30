@@ -1,0 +1,12 @@
+{
+  "name": "@sync-stellar/plugin-aquarius",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./pins": "./src/pins.ts" },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "@sync-stellar/domain": "workspace:*",
+    "@sync-stellar/plugin-sdk": "workspace:*"
+  }
+}

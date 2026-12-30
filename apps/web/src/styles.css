@@ -1,0 +1,189 @@
+/*
+ * Obsidian: design tokens, base elements and shared components. Each area has its own file in styles/.
+ * A pure black page, hairlines instead of boxes, and glass orbs as the only colour. Dark only. Cards only where
+ * something is one object, never a card inside a card. A dashed outline means proposed, not yet real. See DESIGN.md.
+ */
+:root {
+  --bg: #000; --ink: #f2f3f5; --muted: #9a9da6; --surface: #0f1013; --raised: #141518; --line: #1e2025;
+  --edge: #26282e; --control: #6d7079; --mine: #2a2c32;
+  --pool: #fff; --on-pool: #000; --accent: #fff; --on-accent: #000; --link: #c9ccd6;
+  --green: #7fd6a4; --amber: #e5be73; --red: #ff9d95;
+  --warn-bg: #17140c; --error-bg: #1a1010;
+  /* Neutral greys for avatars and the money map, until no file uses these names. */
+  --m0: #3a3d45; --on-m0: #f2f3f5; --m1: #6d7079; --on-m1: #fff; --m2: #9a9da6; --on-m2: #000; --m3: #26282e; --on-m3: #f2f3f5;
+  --ribbon: .42; --flow: rgb(242 243 245 / .12);
+  /* How things move: `--move` from place to place, `--arrive` onto the page. */
+  --move: cubic-bezier(.66, 0, .16, 1); --arrive: cubic-bezier(.16, .9, .3, 1);
+  color-scheme: dark;
+  font: 15px/1.5 "Geist Variable", Arial, sans-serif; color: var(--ink); background: var(--bg);
+}
+
+/* Base */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0 0 8px; }
+h1 { font-size: 28px; font-weight: 500; line-height: 1.2; letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; letter-spacing: -.01em; }
+h3 { font-size: 15px; font-weight: 500; }
+strong, b { font-weight: 600; }
+a { color: inherit; }
+code, pre { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+ul { padding-left: 18px; margin: 4px 0; }
+.icon { flex: none; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+[tabindex="-1"]:focus-visible { outline: none; }
+::selection { background: var(--mine); }
+
+/* Buttons and links: white is the main act, a hairline ring is everything else. */
+button, input, select, textarea { font: inherit; color: var(--ink); }
+button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 20px; border: 0; border-radius: 44px;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); font-weight: 500; text-decoration: none; text-align: center; cursor: pointer;
+  transition: opacity .16s, transform .16s var(--arrive); }
+button:hover:not(:disabled), .button:hover, .pill:hover { opacity: .82; }
+button:active:not(:disabled), .button:active, .pill:active:not(:disabled) { transform: scale(.98); }
+.link, button.link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: 4px; box-shadow: none; background: transparent; color: var(--link); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+
+/* The pill. `.primary` is the same look for a plain <button>. */
+.pill, button.primary, .card button.primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 22px; border: 0; border-radius: 44px; font-weight: 500; text-align: center; text-decoration: none; }
+button.primary, .card button.primary, .pill-pri, .card button.pill-pri, .pill-ink, .card button.pill-ink { background: var(--pool); box-shadow: none; color: var(--on-pool); }
+.pill-sur, .card button.pill-sur, .pill-bg { background: transparent; box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+button:disabled, button.primary:disabled, button.pill:disabled, .card button:disabled { cursor: default; color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Fields */
+input, select, textarea { width: 100%; min-width: 0; min-height: 48px; padding: 10px 16px; border: 1px solid var(--control); border-radius: 14px; background: transparent; }
+select { background: var(--bg); }
+textarea { line-height: 1.5; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--accent); flex: none; }
+label { font-size: 13px; font-weight: 500; color: var(--ink); }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field .muted { font-size: 13px; }
+.inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.inline .field { flex: 1 1 200px; }
+.check { display: flex; gap: 12px; align-items: center; min-height: 44px; margin: 8px 0; font-size: 15px; font-weight: 400; }
+form .inline { margin-bottom: 16px; }
+.pref label { font-size: 15px; font-weight: 400; }
+.pref input, .pref select { flex: 0 1 320px; }
+
+/* People: a dark circle with a light initial. The name is always written beside it. */
+.avatar { flex: none; display: inline-grid; place-items: center; border-radius: 50%; font-weight: 500; line-height: 1; background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+.avatar::before { content: attr(data-initial); }
+.avatar.square { border-radius: 14px; }
+.orb { flex: none; display: block; user-select: none; }
+.orb-spin { animation: orb-turn 48s linear infinite; }
+@keyframes orb-turn { to { transform: rotate(1turn); } }
+/* A large orb's picture with the living glass over it (ui/Orb.tsx). The picture is hidden only while the glass is drawn,
+   after the glass has faded in over it, and comes back at once. It does not begin to turn until the glass has had time to
+   arrive, so the two match when they change places. */
+/* Clipped to its box: the corners of the turning picture's square would otherwise make a narrow page scroll sideways. */
+.orb-live { position: relative; width: var(--orb); height: var(--orb); overflow: clip; }
+.orb-live > img, .orb-live > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.orb-live > .orb-spin { animation-delay: 2s; }
+.orb-live > canvas { opacity: 0; transition: opacity .2s; }
+.orb-live[data-live] > canvas { opacity: 1; transition: opacity .45s; }
+.orb-live[data-live] > img { opacity: 0; transition: opacity .2s .45s; animation-play-state: paused; }
+/* A change of look: the old picture leaves as the new one comes. */
+.orb-live > .orb-was { opacity: 0; animation: orb-out .7s; }
+.orb-live > .orb-in { animation: orb-in .7s; }
+.orb-live > .orb-spin.orb-in { animation: orb-turn 48s linear infinite, orb-in .7s; animation-delay: 2s, 0s; }
+.orb-live[data-live] > .orb-was { display: none; }
+@keyframes orb-out { from { opacity: 1; } }
+@keyframes orb-in { from { opacity: 0; } }
+
+/* Page: heading, the switch between related sections, two columns */
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px 28px; margin-bottom: 28px; }
+.page-head h1 { margin: 0; }
+.page-head p { max-width: 620px; margin: 8px 0 0; color: var(--muted); }
+.page-title { min-width: 0; }
+.subnav { display: flex; flex-wrap: wrap; gap: 0 24px; margin: -8px 0 28px; border-bottom: 1px solid var(--line); }
+.subnav a { display: flex; align-items: center; min-height: 44px; margin-bottom: -1px; border-bottom: 1px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; }
+.subnav a:hover { color: var(--ink); }
+.subnav a[aria-current="page"] { border-bottom-color: var(--ink); color: var(--ink); }
+.columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px; }
+.column { flex: 1.6 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 32px; }
+.column.side { flex: 1 1 320px; gap: 28px; }
+.columns .section, .columns .notice { margin: 0; }
+.content { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; }
+/* A screen not yet laid out in columns keeps to a readable width. */
+.content > .section, .content > .notice, .content > .pad { width: 100%; max-width: 760px; }
+
+/* Sections, cards, rows, facts and tables: hairlines between things, a card only for one object. */
+.section { margin-bottom: 40px; min-width: 0; }
+.group-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; margin-bottom: 8px; }
+.section.card { padding: 22px 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.section.proposed { padding: 22px 24px; border: 1px dashed var(--amber); border-radius: 20px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 12px 0; min-width: 0; }
+.row + .row, .facts + .row, .row + .facts, .facts + .facts, .intent + .intent, .withdrawal + .withdrawal { border-top: 1px solid var(--line); }
+.grow { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.pad { padding: 8px 0; margin: 0; }
+.sub { padding: 24px 0 6px; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0; }
+.actions p { margin: 0; }
+.facts { margin: 0; }
+.facts > div { display: grid; grid-template-columns: minmax(120px, 240px) minmax(0, 1fr); gap: 18px; padding: 12px 0; }
+.facts > div + div { border-top: 1px solid var(--line); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.facts dd code { font-weight: 400; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-size: 13px; font-weight: 500; }
+pre.summary { margin: 10px 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 14px; white-space: pre-wrap; }
+details > summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; font-weight: 500; }
+details > summary::before { content: "+"; width: 24px; color: var(--muted); }
+details[open] > summary::before { content: "−"; }
+
+/* Text, tags, notices and empty, loading and error states */
+.muted, time { color: var(--muted); }
+time { font-size: 13px; }
+.bad { color: var(--red); }
+.value { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
+.was { display: block; color: var(--amber); white-space: pre-wrap; }
+.tag { display: inline-block; padding: 1px 10px; border: 1px solid var(--edge); border-radius: 30px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.tag.warn { border-color: var(--amber); color: var(--amber); }
+.badge { padding: 1px 9px; border: 1px solid var(--edge); border-radius: 30px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.hash { font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--link); text-underline-offset: 3px; overflow-wrap: anywhere; }
+a.hash { display: inline-block; padding: 12px 0; }
+.notice { margin: 8px 0 16px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow-wrap: anywhere; }
+.notice p { margin: 0 0 10px; } .notice p:last-child { margin: 0; }
+.notice.notice-warn { border-color: transparent; background: var(--warn-bg); }
+.notice.notice-error { border-color: transparent; background: var(--error-bg); }
+.notice code { font-size: 12px; }
+.tiles { display: flex; flex-direction: column; margin-bottom: 8px; }
+.tile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-width: 0; min-height: 64px; padding: 12px 0; text-decoration: none; overflow-wrap: anywhere; }
+.tile + .tile { border-top: 1px solid var(--line); }
+.tile strong { font-size: 17px; font-weight: 500; }
+
+/* Transaction states: each mark differs in shape and fill, and its word is always beside it. */
+/* Aligned on the words, so that a sentence after it shares their baseline; the mark stays centred. */
+.status { display: inline-flex; align-items: baseline; gap: 9px; font-weight: 500; white-space: nowrap; }
+.ring { flex: none; align-self: center; width: 18px; height: 18px; stroke: currentColor; fill: currentColor; }
+.status-pending .ring, .status-submitted .ring { color: var(--ink); }
+.status-confirmed .ring { color: var(--green); } .status-confirmed .mark { stroke: var(--bg); }
+.status-failed .ring { color: var(--red); } .status-failed .mark { stroke: var(--bg); }
+.status-unknown .ring { color: var(--amber); } .status-unknown .mark { stroke: var(--bg); }
+
+/* Ribbons and blocks: thickness is money. */
+.ribbon { fill: var(--flow); }
+.ribbon.colour-0 { fill: var(--m0); fill-opacity: var(--ribbon); }
+.ribbon.colour-1 { fill: var(--m1); fill-opacity: var(--ribbon); }
+.ribbon.colour-2 { fill: var(--m2); fill-opacity: var(--ribbon); }
+.ribbon.colour-3 { fill: var(--m3); fill-opacity: var(--ribbon); }
+.ribbon.proposed { fill: none; stroke: var(--amber); stroke-width: 1.5; stroke-dasharray: 6 6; }
+.block.colour-0 { fill: var(--m0); } .block.colour-1 { fill: var(--m1); } .block.colour-2 { fill: var(--m2); } .block.pool { fill: var(--pool); }
+.pool-block { padding: 24px 0; border-block: 1px solid var(--line); color: var(--ink); }
+
+@media (max-width: 900px) {
+  .page-head { margin-bottom: 22px; }
+  .columns { gap: 24px; }
+  .column, .column.side { flex: 1 1 100%; gap: 24px; }
+  .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .facts dd { text-align: left; }
+  .pref input, .pref select { flex: 1 1 100%; }
+  .section.card, .section.proposed { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

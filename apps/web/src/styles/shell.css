@@ -1,0 +1,74 @@
+/* The frame: the list of chats beside the page, the home screen, and the top of a group's page. */
+.shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 12px; top: 8px; z-index: 30; background: var(--surface); padding: 12px 18px; border: 1px solid var(--edge); border-radius: 30px; }
+main { grid-column: 2; display: flex; flex-direction: column; min-width: 0; padding: 36px 36px 40px; }
+main > * { width: 100%; max-width: 960px; }
+/* A form or a page of settings keeps to a narrower column. */
+.shell:is([data-tab="account"], [data-tab="security"], [data-tab="services"], [data-tab="setup"], [data-tab="people"]) main > * { max-width: 760px; }
+/* A group's page fills the room beside the list, under its own header. */
+.shell[data-group] main:has(.group-head) { padding-top: 0; }
+.shell[data-group] main > * { max-width: none; }
+.stream { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.stream::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.stream-live::before { background: var(--green); }
+.stream-reconnecting { color: var(--amber); font-weight: 600; } .stream-reconnecting::before { background: var(--amber); border-radius: 0; }
+.banner { padding: 0 16px; }
+.checking { padding: 28px; }
+html:has(.content-chat) { scroll-padding-bottom: 96px; }
+
+/* The home screen: nothing chosen yet. */
+.shell[data-tab="home"] main > * { max-width: 560px; margin-inline: auto; }
+.groups-home { display: flex; flex-direction: column; gap: 28px; }
+.home-hero { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 6vh; text-align: center; }
+.home-hero h1 { margin: 10px 0 0; font-size: 28px; }
+.home-hero p { margin: 0; color: var(--muted); }
+.groups-home .section { margin: 0; }
+.home-new { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(480px, 100%); margin: 14px auto 0; }
+.home-new input { flex: 1 1 200px; width: auto; padding-inline: 20px; border-radius: 999px; }
+.home-new button { min-height: 48px; }
+.home-new .notice { flex: 1 1 100%; margin: 0; }
+
+/* The top of a group's page: the name, and its sections as text. */
+.group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; min-height: 64px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.group-head h1 { flex: 1 1 160px; min-width: 0; margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.group-actions { display: flex; align-items: center; gap: 10px; }
+.group-back, .group-testnet { display: none; }
+/* The words are one gap apart. Each link reaches a little past its word, so that a short one is still easy to hit. */
+.group-tabs { display: flex; gap: 0 22px; min-width: 0; max-width: 100%; margin-inline: -7px; padding-inline: 7px; overflow-x: auto; scrollbar-width: none; }
+.group-tabs a { flex: none; display: flex; align-items: center; justify-content: center; min-height: 56px; margin-inline: -7px; padding-inline: 7px; color: var(--muted); font-weight: 500; text-decoration: none; }
+.group-tabs a:hover { color: var(--ink); }
+.group-tabs a[aria-current] { color: var(--ink); }
+.group-tabs a:focus-visible { outline-offset: -2px; }
+
+/* A phone's header on the pages that are neither the list nor a group. */
+.slim { display: none; }
+
+@media (max-width: 900px) {
+  .shell { display: flex; flex-direction: column; }
+  main { flex: 1; padding: 8px 20px 40px; }
+  main > * { max-width: 100%; }
+  .shell:has(.side-foot) { padding-bottom: 84px; }
+  html:has(.side-foot) { scroll-padding-bottom: 96px; }
+  .slim { display: flex; align-items: center; gap: 10px; padding: 6px 20px; border-bottom: 1px solid var(--line); }
+  .slim-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: auto; font-weight: 500; text-decoration: none; }
+  .slim .wordmark { font-size: 18px; margin-left: auto; }
+  /* One way back: where the header has one, a page's own link to the same parent is left out. */
+  .shell:has(> .slim .slim-back) :is(.wallet-page > a.link[href="#/wallet"], .wallet-page p:has(> a.link:only-child[href="#/wallet/swap"]),
+    .account-page .page-head > a.link, .business-page > a.back) { display: none; }
+  .shell[data-tab="held"]:has(> .slim .slim-back) main p:has(> a[href="#/"]:only-child) { display: none; }
+  /* On the home screen the list comes first; what needs doing before anything else comes above it. */
+  .shell[data-tab="home"]:has(.choose-username) main { order: -1; }
+  .shell[data-tab="home"] main { padding-top: 8px; }
+  .home-hero { padding: 0; }
+  .home-hero .orb { display: none; }
+  /* The list's own plus starts a group there. */
+  .groups-home > .home-new { display: none; }
+  .home-hero h1, .home-hero p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .group-head { gap: 0 10px; margin-bottom: 18px; }
+  .group-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; }
+  .group-testnet { display: inline-block; }
+  .group-head h1 { flex: 1 1 0; }
+  .group-tabs { order: 3; flex: 0 0 100%; }
+  .group-tabs a { min-height: 44px; }
+}

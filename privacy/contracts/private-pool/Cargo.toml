@@ -1,0 +1,47 @@
+[package]
+name = "private-pool"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = "=30.1.0"
+soroban-poseidon = "=30.0.0"
+
+# Each "weak-*" removes one protection, only so that a test can show it notices.
+# A build with any of them says so in its own interface (`weakened_build`), and
+# scripts/check-shipped.sh refuses it.
+[features]
+weakened = []
+weak-input-check = ["weakened"]
+weak-full-read = ["weakened"]
+weak-root-check = ["weakened"]
+weak-proof = ["weakened"]
+weak-spent-check = ["weakened"]
+weak-temporary-spent = ["weakened"]
+weak-root-eviction = ["weakened"]
+weak-deadline = ["weakened"]
+weak-ext-binding = ["weakened"]
+weak-condition = ["weakened"]
+weak-demand = ["weakened"]
+weak-swap-payout = ["weakened"]
+weak-fee-check = ["weakened"]
+weak-self-pay = ["weakened"]
+weak-total-check = ["weakened"]
+weak-pay-in-cap = ["weakened"]
+weak-total-cap = ["weakened"]
+weak-pause = ["weakened"]
+weak-pauser-auth = ["weakened"]
+weak-from-auth = ["weakened"]
+weak-delivery = ["weakened"]
+weak-zero-pay-in = ["weakened"]
+weak-sealed-count = ["weakened"]
+weak-exit-signature = ["weakened"]
+weak-exit-to = ["weakened"]
+weak-exit-domain = ["weakened"]
+weak-exit-zero = ["weakened"]
+weak-exit-position = ["weakened"]

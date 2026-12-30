@@ -1,0 +1,32 @@
+{
+  "files": {
+    "private_pool.wasm": {
+      "sha256": "11c0f09fb887cdc658f99c1965c84f03a7be5901d7522a249c1d64b3ea1d5a0b",
+      "bytes": 82989
+    },
+    "private_prover.d.ts": {
+      "sha256": "7a2c762896bc3a88969787b736def3d61dd7402e5f17ae01f2d9575c92c82053",
+      "bytes": 3361
+    },
+    "private_prover.js": {
+      "sha256": "e054a1a6b58b02298f8b1c5445cda51d88cfa77003a54ad96506ffc77e512721",
+      "bytes": 23469
+    },
+    "private_prover_bg.wasm": {
+      "sha256": "a6e1fb4905cb855796eb029171d2756bf995fc108f84813135e3b6c111ad3970",
+      "bytes": 1040862
+    },
+    "private_prover_bg.wasm.d.ts": {
+      "sha256": "76814c8d9519ccf831e322f22ae02d8271f1eeff1207d7d00a068ae316e64783",
+      "bytes": 1343
+    },
+    "transact.pk": {
+      "sha256": "ee8a14bff4ce4d2e7de695b68c2f6097c0d1f331cd0080d79befed6f086d712c",
+      "bytes": 12433584
+    },
+    "transact.vk.json": {
+      "sha256": "33750f749b921c49e131b67124454d0bf3de22b2b9f4e53da21c9d98c27afaf8",
+      "bytes": 3232
+    }
+  }
+}

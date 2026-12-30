@@ -1,0 +1,14 @@
+{
+  "PAYMENTS_ENABLED": { "off": "0" },
+  "PAYMENTS_RELAYED": { "off": "0" },
+  "PAYMENTS_ACTIVATION": { "off": "0" },
+  "PAYMENTS_DEPOSITS": { "off": "0" },
+  "PAYMENT_REQUESTS": { "off": "0" },
+  "INVOICES": { "off": "0" },
+  "CHECKOUT_GUEST": { "off": "0" },
+  "SWAPS_ENABLED": { "off": "0" },
+  "ASSET_GROUPS": { "off": "0" },
+  "ASSET_AGENT": { "off": "0" },
+  "WALLETS_EXTERNAL": { "off": "0" },
+  "ARRIVAL_ROUTES": { "off": "" }
+}

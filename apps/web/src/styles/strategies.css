@@ -1,0 +1,47 @@
+/* Strategies: what is held as hairline rows with an orb each, then what was proposed and done. */
+.columns:has(> .column > .section .holding), .strategies > .columns { max-width: 960px; }
+.strategies .section .notice + .notice { margin-top: 10px; }
+
+.holding { padding: 14px 0; min-width: 0; border-top: 1px solid var(--line); }
+.holding > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.holding-name { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+.holding-name p { margin: 0; color: var(--muted); font-size: 13px; }
+.holding-title { font-weight: 500; }
+.holding-value { margin-left: auto; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.holding-value.bad { font-size: 15px; }
+.holding-more { padding-left: 54px; font-size: 13px; }
+.holding-more > p { margin: 6px 0; }
+.holding-more .facts > div { grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); padding: 6px 0; }
+.holding-more .facts > div + div { border-top: 0; }
+.holding code { font-size: 12px; font-weight: 400; }
+
+.strategy + .strategy { border-top: 1px solid var(--line); }
+/* Proposed, not yet real: dashed. */
+.strategy.proposed { margin: 12px 0; padding: 8px 18px; border: 1px dashed var(--amber); border-radius: 20px; }
+.scroll { overflow-x: auto; }
+.compare { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.compare th, .compare td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.compare thead th { color: var(--muted); font-size: 13px; font-weight: 500; }
+.compare tbody th { padding-left: 0; color: var(--muted); font-size: 15px; font-weight: 400; }
+.compare th + th, .compare td { text-align: right; }
+.compare td:last-child { padding-right: 0; color: var(--ink); font-weight: 600; }
+.move { font-size: 17px; }
+
+.slots { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.slot { flex: 1 1 28px; max-width: 56px; display: flex; align-items: center; justify-content: center; height: 32px; border: 1px solid var(--control); border-radius: 10px; font-size: 13px; font-weight: 600; }
+.slot.to-come { border-style: dashed; }
+.slot.filled { border-color: var(--green); color: var(--green); }
+.slot.failed { border-color: var(--red); color: var(--red); }
+.slot.claimed { border-color: var(--ink); }
+.strategies code { overflow-wrap: anywhere; }
+.strategies .strategy .facts > div { grid-template-columns: minmax(96px, auto) minmax(0, 1fr); gap: 12px; padding: 8px 0; }
+/* Terms about to be signed hold whole addresses: each under its name. */
+.strategies .strategy .pad .facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.strategies .strategy .pad .facts dd { text-align: left; }
+
+@media (max-width: 900px) {
+  .compare th, .compare td { padding-inline: 6px; font-size: 13px; }
+  .compare tbody th { font-size: 13px; }
+  .holding-more { padding-left: 0; }
+  .holding-more .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

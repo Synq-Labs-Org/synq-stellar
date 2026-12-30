@@ -1,0 +1,45 @@
+/* The group, swap, lending and way-out parts of the Private page. No rule here restyles one of private.css. */
+.pv-route { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; text-align: left; }
+.pv-route button { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 6px; min-height: 104px; padding: 14px 13px; border: 0; border-radius: 18px; background: transparent; box-shadow: inset 0 0 0 1px #222429; color: var(--ink); font: inherit; text-align: left; white-space: normal; transition: background-color .25s var(--move), box-shadow .25s var(--move); }
+.pv-route button[aria-pressed="true"] { background: #131418; box-shadow: inset 0 0 0 2px #fff; }
+.pv-route button:disabled { cursor: default; color: #7c7f88; }
+.pv-route b { font-size: 15px; font-weight: 600; }
+.pv-route small { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--muted); }
+
+.pv-choices { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pv-choices legend { padding: 0 0 8px; font-size: 13px; color: var(--muted); }
+.pv .pv-choices label { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; margin: 0; padding: 12px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px #34363d; font-weight: 400; cursor: pointer; }
+.pv .pv-choices label:has(input:checked) { background: #131418; box-shadow: inset 0 0 0 2px #fff; }
+.pv .pv-choices input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; accent-color: #fff; }
+.pv-choices span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pv-choices b { font-size: 14px; font-weight: 500; }
+.pv-choices small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.pv .pv-days { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; font-weight: 400; }
+.pv .pv-days input { width: 80px; text-align: right; }
+
+.pv-swap { display: flex; flex-direction: column; }
+.pv-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 16px 18px; border-radius: 20px; background: #131418; }
+.pv-side > :is(label, span) { grid-column: 1 / -1; margin: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
+.pv .pv-side :is(input, output) { min-width: 0; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 34px; font-weight: 450; letter-spacing: -.02em; line-height: 44px; font-variant-numeric: tabular-nums; }
+.pv .pv-side output { overflow-x: auto; white-space: nowrap; }
+.pv .pv-side:focus-within { box-shadow: inset 0 0 0 1px #565a64; }
+.pv .pv-side input:focus-visible { outline: none; }
+.pv-side b { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.pv-side small { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.pv-side.bad :is(input, small) { color: var(--amber); }
+.pv .pv-flip { align-self: center; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; min-height: 34px; margin: -9px 0; padding: 0; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 1px #2c2e35; color: var(--ink); }
+.pv .pv-held { align-self: center; font-size: 13px; color: var(--muted); }
+
+.pv .pv-blob { width: 100%; padding: 14px 16px; border: 0; border-radius: 14px; background: #131418; color: #b5b8c0; font: 12px/1.7 ui-monospace, Menlo, monospace; word-break: break-all; resize: none; }
+.pv-note code { overflow-wrap: anywhere; }
+.pv-rules { min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.pv .pv-link { display: inline-flex; align-items: center; text-decoration: none; }
+.pv-mini { display: grid; place-items: center; width: 36px; height: 36px; }
+.pv-mini > * { width: 36px; height: 36px; }
+.pv-people small { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-route button { transition: none; }
+}
+.pv-join { margin: 0; text-align: center; font-size: 13px; }
+.pv-join a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }

@@ -1,0 +1,32 @@
+# Private payments: circuit, pool contract, key setup and tests. The browser
+# prover is its own workspace in prover/ (different target and profile).
+[workspace]
+resolver = "2"
+members = ["circuit", "setup", "contracts/private-pool", "tests"]
+exclude = ["prover"]
+
+# Same contract profile as the other contracts.
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = "symbols"
+debug = 0
+debug-assertions = false
+
+# Native proving in tests and key setup needs optimised crates.
+[profile.test]
+opt-level = 2
+debug = 0
+[profile.dev]
+debug = 0
+[profile.dev.package."*"]
+opt-level = 3
+
+# Tests must be able to build a proof of a false statement, to show the pool
+# refuses it; with debug assertions the prover stops first.
+[profile.dev.package.ark-groth16]
+opt-level = 3
+debug-assertions = false

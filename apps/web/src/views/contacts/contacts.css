@@ -1,0 +1,223 @@
+/* Contacts: a night sky over a black page. Panels are glass over it; the plain list is one tap away. */
+.shell:has(.contacts) { height: 100vh; height: 100dvh; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.shell:has(.contacts) main { min-height: 0; padding: 0; }
+.shell[data-tab="people"]:has(.contacts) main > * { max-width: none; margin: 0; }
+.shell:has(.contacts) main > .choose-username, .shell:has(.contacts) main > .username-later { flex: none; margin: 16px 20px; max-width: 640px; }
+.shell:has(.contacts) .slim { display: none; }
+
+.contacts { position: relative; flex: 1; min-height: 480px; overflow: hidden; isolation: isolate; background: #000; }
+
+/* The sky. The gradients are the still sky where the moving one cannot be drawn; the canvas covers them. */
+.sky { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; cursor: grab;
+  background: radial-gradient(60% 34% at 74% 20%, rgb(150 120 110 / .24), transparent 70%), radial-gradient(90% 46% at 40% 56%, rgb(70 80 140 / .3), transparent 72%),
+    radial-gradient(70% 30% at 24% 88%, rgb(90 60 120 / .24), transparent 70%), #000; }
+.sky:active { cursor: grabbing; }
+.sky-canvas, .sky-lines, .sky-people { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.sky-canvas, .sky-lines { pointer-events: none; }
+.sky:not([data-gl]) .sky-canvas { display: none; }
+.sky-lines { transition: opacity .5s; }
+.sky-lines line { stroke: #afc0f0; stroke-width: 1; stroke-opacity: .17; stroke-linecap: round; transition: stroke-opacity .5s; }
+.sky-lines line.guest { stroke-opacity: .08; stroke-dasharray: 1 5; }
+.sky-lines line.far { stroke-opacity: .07; }
+.sky-lines line.on { stroke-opacity: .42; }
+.sky-ground { position: absolute; left: -150px; bottom: -26px; width: calc(100% + 300px); height: 110px; pointer-events: none; }
+.sky-ground path:first-child { fill: #05070b; }
+.sky-ground path:last-child { fill: #010203; }
+.sky-you { position: absolute; width: 0; height: 0; pointer-events: none; transition: opacity .6s, visibility .6s; }
+.sky-you::before { content: ""; position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(closest-side, rgb(190 205 255 / .2) 42%, rgb(150 140 255 / .07) 62%, transparent 100%); }
+.sky-you .orb { position: absolute; left: 0; top: 0; translate: -50% -50%; max-width: none; }
+.sky-you img.orb, .sky-you .orb > img { width: 100%; height: auto; }
+.sky-you > span:last-child { position: absolute; left: -30px; top: 66px; width: 60px; text-align: center; font-size: 12px; color: #b9c0d6; letter-spacing: .04em; text-shadow: 0 0 8px #000; }
+
+/* A 44px target on the star, a name beside it. The buttons themselves have no size. */
+.sky .star { position: absolute; z-index: 3; display: block; width: 0; height: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transition: opacity .4s; }
+.sky .star:hover:not(:disabled), .sky .star:active:not(:disabled) { opacity: 1; transform: none; }
+.star i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; transition: box-shadow .3s; }
+.star:hover i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .34); }
+.sky .star:focus-visible { outline: none; z-index: 5; }
+.star:focus-visible i { box-shadow: 0 0 0 2px #fff; }
+.star:hover { z-index: 4; }
+.star .lb { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; width: max-content; white-space: nowrap; font-size: 13px; line-height: 20px; font-weight: 500; color: #e9ecf5;
+  text-shadow: 0 0 4px #000, 0 0 10px #000, 0 1px 2px #000; transform: translate(-50%, 10px); transition: opacity .45s; }
+.star .lb bdi { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.star:hover .lb, .star:focus-visible .lb { opacity: 1 !important; }
+.star.faint .lb { opacity: 0; }
+.lb b { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #fff; color: #000; font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; text-shadow: none; }
+.lb small { font-size: 12px; font-weight: 400; color: #b9becc; }
+.sky .comet .lb, .sky .pending .lb { transform: translate(-50%, 14px); }
+.sky .comet .lb { font-size: 14px; font-weight: 600; }
+.sky .pending .lb { color: #a9afbf; }
+.sky .pending i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+/* Where the light is not drawn, each star is a dot of its own colour. */
+.sky:not([data-gl]) .star i::after { content: ""; position: absolute; left: 18px; top: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--c) 55%, transparent); }
+.sky:not([data-gl]) .star.faint i::after { left: 20px; top: 20px; width: 4px; height: 4px; }
+
+.sky .cons { position: absolute; z-index: 2; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; }
+.sky .cons:hover:not(:disabled), .sky .cons:active:not(:disabled) { opacity: 1; transform: none; }
+.cons span { position: absolute; left: 50%; top: 50%; translate: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #c3cdeb; line-height: 22px;
+  text-shadow: 0 0 6px #000, 0 0 12px #000; transform: translate(-50%, -11px); opacity: 0; transition: opacity .5s; pointer-events: none; }
+.cons:hover span, .cons:focus-visible span, .cons.on span, .cons[aria-pressed="true"] span { opacity: .95; }
+
+/* Header */
+.sky-head { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 24px 28px; pointer-events: none; transition: opacity .3s, visibility 0s; }
+.sky-head > * { pointer-events: auto; }
+.sky-head h1 { margin: 0 auto 0 0; font-size: 28px; font-weight: 600; letter-spacing: -.03em; text-shadow: 0 0 14px #000; pointer-events: none; }
+.sky-back { display: none; }
+.sky-search { display: flex; align-items: center; gap: 10px; width: 250px; height: 44px; padding: 0 16px; border-radius: 999px; color: var(--muted); background: rgb(8 9 13 / .55); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13); backdrop-filter: blur(14px); }
+.sky-search:focus-within { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .6); }
+.sky-search input { flex: 1; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; outline: none; }
+.head-icon { display: none; font-size: 20px; line-height: 1; }
+.contacts[data-open] .sky-head, .contacts[data-adding] .sky-head { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+
+.contacts button.round, .contacts a.round { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; box-shadow: none; color: #c9ccd4; }
+.contacts .round:hover { background: rgb(255 255 255 / .1); }
+
+/* What happened, said once over the sky. */
+.sky-notes { position: absolute; left: 50%; top: 84px; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(520px, calc(100% - 24px)); translate: -50% 0; pointer-events: none; text-align: center; }
+.sky-notes > * { pointer-events: auto; margin: 0; }
+.sky-notes .notice, .sky-notes [role="alert"] { background: rgb(14 15 20 / .92); }
+.sky-notes > [role="status"]:empty { position: absolute; }
+.sky-said { display: inline-block; margin: 0; padding: 11px 20px; border-radius: 999px; font-size: 14px; background: rgb(14 15 20 / .86); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); backdrop-filter: blur(18px); overflow-wrap: anywhere; animation: said 5s var(--arrive) both; }
+.sky-said:focus { outline: none; }
+.sky-said:focus-visible { outline: 2px solid #fff; }
+@keyframes said { from { opacity: 0; translate: 0 -8px; } 6%, 85% { opacity: 1; translate: 0; } to { opacity: 0; visibility: visible; } }
+
+.waiting, .person-card, .contact-list { background: rgb(12 13 17 / .68); backdrop-filter: blur(22px) saturate(1.3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 1px 0 rgb(255 255 255 / .08), 0 24px 70px rgb(0 0 0 / .55); }
+
+/* What waits, at the foot. */
+.waiting { position: absolute; left: 50%; bottom: 30px; z-index: 7; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 28px); padding: 12px 14px; border-radius: 34px; translate: -50% 0; animation: rise .8s var(--arrive) both; }
+.waiting-one { display: flex; align-items: center; gap: 10px 14px; min-width: 0; animation: rise .5s var(--arrive) both; }
+.wait-words { display: flex; flex-direction: column; min-width: 0; max-width: 340px; margin-right: 8px; }
+.wait-words .muted { font-size: 13px; }
+.wait-words strong { font-size: 15px; overflow-wrap: anywhere; }
+.wait-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.contacts .wait-buttons button { padding-inline: 18px; }
+.contacts .wait-buttons > button[aria-label^="Block "] { box-shadow: none; color: #b5b8c0; }
+.wait-buttons:has(.confirm) { flex: 1 1 100%; }
+.contacts .waiting-next { flex: none; gap: 4px; min-width: 54px; padding: 0 6px; border-radius: 0; border-left: 1px solid rgb(255 255 255 / .12); box-shadow: none; font-size: 12px; color: #a9adb9; font-variant-numeric: tabular-nums; }
+.group-mark { flex: none; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(closest-side, #000 62%, #6f7fd8 78%, #c7a6ff 90%, transparent 100%); }
+.disc { flex: none; display: inline-grid; place-items: center; border-radius: 50%; font-weight: 600; line-height: 1; color: #0a0b10; background: radial-gradient(120% 120% at 32% 26%, #fff 0%, var(--c) 38%, color-mix(in srgb, var(--c) 55%, #05060a) 100%); }
+.disc::before { content: attr(data-initial); }
+
+/* One person: a glass disc where the star was. */
+.person-card { position: absolute; left: 50%; top: 50%; z-index: 8; width: 468px; height: 468px; border-radius: 50%; translate: -50% -50%; text-align: center;
+  background: radial-gradient(90% 60% at 50% 0%, color-mix(in srgb, var(--c) 17%, transparent), transparent 70%), rgb(9 10 14 / .68); animation: card-in .9s .25s var(--arrive) both; }
+.person-card::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); pointer-events: none; }
+.contacts .person-shut { position: absolute; right: 56px; top: 56px; z-index: 2; }
+.person-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 0 56px; }
+.person-in h2 { max-width: 100%; margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-in p { margin: 0; }
+.person-handle { margin-top: -6px !important; font-size: 13px; color: var(--muted); }
+.person-in blockquote { display: flex; flex-direction: column; gap: 4px; max-width: 320px; margin: 6px 0 0; font-size: 16px; line-height: 1.35; }
+.person-in blockquote bdi { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.person-in blockquote small { font-size: 12px; color: var(--muted); }
+.person-in blockquote b { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #fff; color: #000; }
+.person-groups-line { min-height: 19px; max-width: 100%; margin: 2px 0 8px !important; font-size: 12.5px; color: #a9b4d6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.contacts .person-row .button { min-height: 48px; }
+.contacts a.primary-link { background: #fff; box-shadow: none; color: #000; }
+.contacts .person-more { min-height: 44px; min-width: 60px; box-shadow: none; color: #b5b8c0; letter-spacing: 2px; }
+.person-step { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 270px; max-height: 80%; overflow-y: auto; scrollbar-width: thin; }
+.person-step h2 { flex: none; margin-bottom: 4px; font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
+.person-step > button, .person-step .confirm { flex: none; }
+.person-step .confirm { justify-content: center; padding: 12px; }
+.person-step .confirm p { font-size: 13px; }
+.contacts .person-step > button[aria-label^="Block "], .contacts .person-step > button[aria-label^="Remove "] { color: var(--red); }
+.person-groups { display: flex; flex-direction: column; gap: 8px; }
+.contacts button.quiet { box-shadow: none; color: #b5b8c0; }
+
+/* Add a friend: the dark, one field, one answer. */
+.add-friend { position: absolute; inset: 0; z-index: 9; display: flex; overflow-y: auto; animation: fade .6s ease both; }
+.contacts .add-shut { position: absolute; right: 24px; top: 24px; }
+.add-column { display: flex; flex-direction: column; align-items: center; gap: 18px; width: min(420px, 100% - 32px); margin: auto; padding: 72px 0 40px; }
+.add-result { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; min-height: 190px; text-align: center; overflow-wrap: anywhere; max-width: 100%; }
+.add-result p { margin: 0; }
+.add-found { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; animation: rise .7s var(--arrive) both; }
+.add-found .names { align-items: center; }
+.add-found .names .who { max-width: 100%; font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.3; }
+.add-found > button, .add-found > a, .add-found > .tag { margin-top: 8px; }
+.waiting-tag { border: 1px dashed var(--amber); border-radius: 999px; padding: 6px 14px; color: var(--amber); }
+.add-problem { color: var(--red); }
+.add-form { width: 100%; max-width: 380px; text-align: center; }
+.add-form label { display: block; margin-bottom: 12px; font-size: 15px; font-weight: 400; color: #b9becc; }
+.add-field { display: flex; align-items: center; gap: 4px; height: 58px; padding: 0 7px 0 22px; border-radius: 999px; background: rgb(10 11 16 / .6); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); backdrop-filter: blur(18px); }
+.add-field:focus-within { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .7); }
+.add-field > span { font-size: 20px; color: #8a8ea0; }
+.add-field input { flex: 1; min-width: 0; min-height: 0; height: 44px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; font-size: 20px; }
+.add-field input::-webkit-search-cancel-button, .sky-search input::-webkit-search-cancel-button { display: none; }
+.add-link { width: 100%; padding: 4px 20px 16px; border-radius: 24px; background: rgb(12 13 17 / .9); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); animation: rise .6s var(--arrive) both; }
+.add-link .section { margin: 0; padding: 12px 0 0; border: 0; background: none; }
+.add-link p { font-size: 13px; }
+
+.sky-empty { position: absolute; left: 50%; bottom: 64px; z-index: 5; width: min(440px, calc(100% - 28px)); translate: -50% 0; text-align: center; animation: rise 1s var(--arrive) both; }
+.sky-empty h2 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; text-shadow: 0 0 14px #000; }
+.sky-empty p { margin: 8px 0 20px; color: #b9becc; text-shadow: 0 0 8px #000; }
+.sky-empty div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+/* The plain list */
+.contact-list { position: absolute; right: 14px; top: 14px; bottom: 14px; z-index: 11; display: flex; flex-direction: column; gap: 12px; width: min(470px, calc(100% - 28px)); padding: 18px 12px 8px; border-radius: 30px; background: rgb(9 10 13 / .9); animation: slide .7s var(--arrive) both; }
+.contact-list header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }
+.contact-list header h2 { font-size: 22px; font-weight: 600; }
+.list-find { display: flex; align-items: center; gap: 10px; flex: none; height: 44px; margin: 0 4px; padding: 0 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13); color: var(--muted); }
+.list-find:focus-within { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .6); }
+.list-find input { flex: 1; min-width: 0; min-height: 0; height: 44px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; }
+.list-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 20px; scrollbar-width: thin; }
+.list-scroll h3 { margin: 0; padding: 14px 8px 4px; font-size: 12px; color: var(--muted); }
+.list-scroll ul { margin: 0; padding: 0; list-style: none; }
+.list-scroll li { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 4px 6px; border-radius: 16px; }
+.list-scroll li:hover { background: rgb(255 255 255 / .045); }
+.contacts .list-who { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 52px; padding: 0; border: 0; border-radius: 12px; box-shadow: none; text-align: left; }
+.list-words { display: flex; flex-direction: column; min-width: 0; }
+.list-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.list-scroll li.list-wait { flex-wrap: wrap; padding-block: 10px; }
+.list-wait .wait-words { flex: 1 1 200px; }
+.list-wait .wait-buttons { flex: 1 1 100%; }
+.list-scroll summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 8px; border-top: 1px solid rgb(255 255 255 / .08); font-size: 13px; color: #b5b8c0; cursor: pointer; list-style: none; }
+.list-scroll summary::-webkit-details-marker { display: none; }
+.list-scroll summary span { color: var(--muted); }
+.list-none { padding: 30px 8px; text-align: center; color: var(--muted); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes slide { from { opacity: 0; transform: translateX(30px); } }
+@keyframes card-in { from { opacity: 0; scale: .86; } }
+
+@media (max-width: 900px) {
+  .contacts { min-height: 560px; }
+  .sky-head { flex-wrap: wrap; gap: 8px; padding: 12px 12px 0; }
+  .sky-head h1 { font-size: 24px; line-height: 44px; }
+  .sky-back { display: inline-flex; align-items: center; justify-content: center; height: 44px; margin-right: -6px; }
+  .contacts .sky-head button:not(.round) { width: 44px; padding: 0; }
+  .head-word { display: none; }
+  .head-icon { display: inline; }
+  .sky-search { order: 5; width: 100%; }
+  .sky-search[hidden] { display: none; }
+  /* The sky begins under the header, and the answers over the foot of it. */
+  .sky { top: 112px; }
+  .sky-notes { top: 116px; }
+  .waiting { left: 10px; right: 10px; bottom: 14px; width: auto; max-width: none; translate: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 14px; border-radius: 26px; }
+  .waiting .waiting-one { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-column: 1 / -1; grid-row: 1; }
+  .waiting .waiting-one > .wait-words { margin: 0; max-width: none; padding-right: 52px; }
+  .waiting .wait-buttons { grid-column: 1 / -1; }
+  .waiting .wait-buttons > button { flex: 1; }
+  .waiting .wait-buttons .confirm { flex: 1 1 100%; }
+  .contacts .waiting-next { position: absolute; right: 8px; top: 12px; border: 0; }
+  .person-card { width: min(372px, calc(100% - 12px)); height: auto; aspect-ratio: 1; }
+  .person-in { gap: 4px; padding: 0 30px; }
+  .person-in h2 { font-size: 22px; }
+  .person-in .disc, .person-in .face { width: 48px !important; height: 48px !important; }
+  .person-in blockquote { margin-top: 2px; font-size: 14px; }
+  .person-in blockquote bdi { -webkit-line-clamp: 1; }
+  .person-groups-line { margin: 0 0 4px !important; }
+  .contacts .person-shut { right: 30px; top: 40px; }
+  .contacts .person-row .button { min-height: 44px; padding-inline: 18px; }
+  .contacts .add-shut { right: 8px; top: 8px; }
+  .add-column { padding-top: 56px; }
+  .add-result { min-height: 170px; }
+  .sky-empty { bottom: 40px; }
+  .contact-list { inset: 0; width: auto; border-radius: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contacts *, .contacts *::before, .contacts *::after { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
+}

@@ -1,0 +1,52 @@
+/* The people of a group: faces with their part as a ring, and one person in a sheet. */
+.group-members { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; max-width: 720px; margin: 0 auto; padding-bottom: 40px; }
+.members-head { text-align: center; }
+.members-head h2 { margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -.02em; }
+.members-head p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+.member-faces { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 26px 44px; width: 100%; margin: 0; padding: 8px 0; list-style: none; }
+.member-faces[data-crowd] { gap: 18px 14px; }
+.member-faces > li { min-width: 0; }
+.member-faces > li:nth-child(even) { translate: 0 18px; }
+.member-faces[data-crowd] > li:nth-child(even) { translate: none; }
+button.member-face { display: flex; flex-direction: column; align-items: center; gap: 8px; width: auto; max-width: 180px; min-width: 96px; height: auto; padding: 4px; border-radius: 24px; box-shadow: none; background: transparent; font-weight: 400; animation: member-float 9s ease-in-out infinite; }
+.member-faces[data-crowd] button.member-face { max-width: 130px; }
+.member-faces > li:nth-child(3n+2) > button { animation-delay: -3s; }
+.member-faces > li:nth-child(3n) > button { animation-delay: -6s; }
+@keyframes member-float { 50% { transform: translateY(-6px); } }
+.member-label { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 7px; max-width: 100%; text-align: center; }
+.member-name { min-width: 0; font-size: 14px; font-weight: 500; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.member-part { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.member-face small { margin-top: -4px; font-size: 12px; color: var(--muted); }
+.member-face[data-standing="invited"] .ring-face .ring-track { stroke: var(--control); stroke-dasharray: 5 6; }
+.members-add { margin-top: 8px; }
+
+.member-sheet { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.member-sheet h3 { margin: 6px 0 0; font-size: 24px; font-weight: 500; overflow-wrap: anywhere; max-width: 100%; }
+.member-sheet p { margin: 0; color: var(--muted); font-size: 14px; }
+.member-sheet p.member-standing, .member-sheet p.member-warning { color: var(--amber); }
+.member-sheet .amount-rows { margin-top: 14px; }
+.member-more { min-height: 44px; padding: 0; box-shadow: none; background: transparent; color: var(--muted); }
+.member-address { width: 100%; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; text-align: left; }
+.member-actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; margin-top: 18px; }
+.member-actions .pill, .member-actions > button { width: 100%; }
+.member-actions > button.member-quiet { box-shadow: none; background: transparent; color: var(--muted); }
+
+@media (max-width: 600px) {
+  .member-faces, .member-faces[data-crowd] { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+  .member-faces > li, .member-faces > li:nth-child(even) { width: 100%; translate: none; border-top: 1px solid var(--line); }
+  button.member-face, .member-faces[data-crowd] button.member-face { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; grid-template-areas: "face name part" "face note part"; align-content: center; align-items: center; gap: 2px 14px; width: 100%; max-width: none; min-height: 76px; border-radius: 14px; text-align: left; animation: none; }
+  /* One size in a list: the sizes set on the parts are for the cluster. */
+  .member-face .ring-face { grid-area: face; width: 62px !important; height: 62px !important; }
+  .member-face .ring-face > svg { width: 62px; height: 62px; }
+  .member-face .ring-face > :not(svg) { width: 52px !important; height: 52px !important; font-size: 20px !important; }
+  .member-label { display: contents; }
+  .member-name { grid-area: name; justify-self: start; align-self: end; text-align: left; }
+  .member-part { grid-area: part; }
+  .member-face small { grid-area: note; margin: 0; align-self: start; justify-self: start; }
+  .member-face:not(:has(small)) .member-name { grid-row: 1 / -1; align-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { button.member-face { animation: none; } }
+.add-people { display: flex; flex-direction: column; gap: 4px; }
+.add-people .add-note { margin-top: 18px; text-align: center; font-size: 14px; }
+.add-people h3 { margin: 10px 0 0; font-size: 13px; font-weight: 500; color: var(--muted); }

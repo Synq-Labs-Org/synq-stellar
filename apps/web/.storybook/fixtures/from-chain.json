@@ -1,0 +1,61 @@
+{
+  "now": 1798459200000,
+  "account": "CD2CA444QV46QFWZZFFFZXFTNCMBXPPMGKBZOUC63JHSHGFRPYCCS5VH",
+  "other": "CA5IDIC4EIYI5SVPPWWYMYOHE4XXE2NZK7J37ECNAENAWTYAN7OM4ZVJ",
+  "quote": {
+    "id": "abababababababababababababababababababababababababababababababab",
+    "canBurn": true,
+    "reason": null,
+    "pair": {
+      "id": "arc-testnet:stellar-testnet",
+      "flag": "bridge.arc-testnet-stellar-testnet",
+      "status": "VERIFIED_FLAG_OFF"
+    },
+    "claimId": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "expiresAt": 1798542000,
+    "summary": {
+      "lines": [
+        "From Arc testnet (chain 5042002)."
+      ],
+      "sourceChainId": 5042002,
+      "burnAmountAtoms": "250000000",
+      "burnAmountCctp": "25000000",
+      "maxFeeAtoms": "0",
+      "minReceivedAtoms": "250000000",
+      "recipientType": "RECEIVER_CONTRACT",
+      "recipientAddress": "CDKC6D3U66K2HWS537EUH7N6FNA7EYXTPGON4DBBHKYILRTHDUFWC732",
+      "payee": "CD2CA444QV46QFWZZFFFZXFTNCMBXPPMGKBZOUC63JHSHGFRPYCCS5VH",
+      "recovery": "CD2CA444QV46QFWZZFFFZXFTNCMBXPPMGKBZOUC63JHSHGFRPYCCS5VH",
+      "irreversible": true,
+      "receiver": {
+        "deployer": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE",
+        "salt": "7b68e9c7ee9c69fa5a0c22bbeeca6e15ef9c672329427ea77c410040320b04bc",
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "codeHash": "09d0fb43f8586f69ad43379b8063cfd1d1ac0ca97e5bd2ae70fdb470f553c30f",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "recipient": "CD2CA444QV46QFWZZFFFZXFTNCMBXPPMGKBZOUC63JHSHGFRPYCCS5VH",
+        "claimId": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "minAtoms": "250000000",
+        "maxAtoms": "250000000",
+        "recovery": "CD2CA444QV46QFWZZFFFZXFTNCMBXPPMGKBZOUC63JHSHGFRPYCCS5VH",
+        "expiresAt": 1798542000
+      }
+    }
+  },
+  "burn": {
+    "id": "abababababababababababababababababababababababababababababababab",
+    "chainId": 5042002,
+    "approve": {
+      "to": "0x3600000000000000000000000000000000000000",
+      "data": "0x095ea7b30000000000000000000000008fe6b999dc680ccfdd5bf7eb0974218be2542daa00000000000000000000000000000000000000000000000000000000017d7840"
+    },
+    "burn": {
+      "to": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+      "data": "0x779b432d00000000000000000000000000000000000000000000000000000000017d7840000000000000000000000000000000000000000000000000000000000000001b3de86ac50b47eaf2840fe23e48179551660fd1072fba6f445d4a6bd7af4ab93e00000000000000000000000036000000000000000000000000000000000000003de86ac50b47eaf2840fe23e48179551660fd1072fba6f445d4a6bd7af4ab93e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007d000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000078000000000000000000000000000000000000000000000000000000000000003843444b433644335536364b32485753353337455548374e36464e41374559585450474f4e34444242484b59494c5254484455465743373332cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd0000000000000000"
+    },
+    "expiresAt": 1798542000,
+    "lines": [
+      "From Arc testnet."
+    ]
+  }
+}

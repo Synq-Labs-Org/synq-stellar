@@ -1,0 +1,26 @@
+/* The approval as a side sheet (ApprovalSheet.tsx). The panel itself is styles/sheet.css. */
+.approve { flex: 1 0 auto; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.approve-heading { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -.02em; text-align: center; overflow-wrap: anywhere; }
+.approve .amount-rows > div { flex-wrap: wrap; padding: 6px 0; }
+.approve .notice { margin: 0; }
+.approve .notice ul { margin-bottom: 10px; }
+.approve .exact { border-block: 1px solid var(--line); }
+.approve .exact summary { min-height: 48px; align-content: center; cursor: pointer; font-size: 14px; color: var(--muted); }
+.approve .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.approve .facts dd { text-align: left; overflow-wrap: anywhere; }
+.approve pre.summary { font-size: 13px; line-height: 1.65; white-space: pre-wrap; }
+/* Not sticky: the button comes after everything that is being signed. */
+.approve-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; padding-top: 12px; }
+.approve-main { width: 100%; min-height: 52px; font-size: 16px; }
+
+.approve-state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 0 16px; text-align: center; }
+.approve-state h3 { margin: 6px 0 0; font-size: 24px; font-weight: 500; }
+.approve-state h3:focus { outline: none; }
+.approve-state p { margin: 0; color: var(--muted); font-size: 14px; }
+.approve-mark { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--edge); font-size: 40px; font-weight: 300; }
+.approve-state[data-state="confirmed"] .approve-mark { color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
+.approve-state[data-state="failed"] .approve-mark { color: var(--red); box-shadow: inset 0 0 0 2px var(--red); }
+.approve-state[data-state="unknown"] .approve-mark { color: var(--amber); box-shadow: inset 0 0 0 2px var(--amber); }
+.approve-state[data-state="confirming"] .approve-mark { border: 2px solid var(--edge); border-top-color: var(--ink); box-shadow: none; animation: approve-turn 1.1s linear infinite; }
+@keyframes approve-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .approve-state[data-state="confirming"] .approve-mark { animation: none; } }

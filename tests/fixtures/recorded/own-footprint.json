@@ -1,0 +1,2351 @@
+{
+  "case": "strategy-vault/own-footprint",
+  "evidenceClass": "TESTNET_LIVE",
+  "authenticator": "EMULATOR",
+  "authenticatorNote": "software P-256 passkeys from packages/identity/test; no hardware, browser or user gesture",
+  "network": "Test SDF Network ; September 2015",
+  "command": "set -a; . <main>/.secrets/signed-bytes.env; set +a; ESTIMATOR=<target>/release/examples/estimate node scripts/live/budget.ts look|setup|exit|enter|file",
+  "exitStatus": 0,
+  "result": "PASS",
+  "status": "PASS",
+  "recordedAt": "2026-12-23T04:08:30.357Z",
+  "liquidity": "Soroswap pool and all Spectra contracts and orders are OUR OWN testnet deployment with DEVELOPER-CONTROLLED liquidity; no price or rate here is a market price",
+  "contracts": {
+    "vault": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+    "mandate": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+    "authority": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+    "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "defindexVenue": "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN",
+    "defindexReceipt": "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH",
+    "soroswapVenue": "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF",
+    "soroswapReceipt": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "spectraVenue": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+    "spectraReceipt": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y"
+  },
+  "wasmHashes": {
+    "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P": "2a61566d83b45f449fa01ac349ae0fd9bbf2d4fa12819423be9d9dc5de23484d",
+    "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC": "fedb4b1e9c741d5fc2e4bd22f44a98f21e63cb057e4b068e64c4fa26b6bfb537",
+    "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ": "1598aa8a59657d47ff31c56c3bff93b7013a3691a60a3070db07c33f28833245",
+    "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN": "5792d49ae48831a794ea6832be22ff8862785b798fb64bd892baa0f063b148b1",
+    "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF": "2b7e0c703f09d37ea4560891ac126298fc8c9de67fde3e4c409a2e2294474aa0",
+    "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ": "0d8ad32f30a4d835804f8fcf51bcc7e4bf65130b9fc0e517f95f17290ba0ea90"
+  },
+  "correction": "spectra-through-vault.json, observed.transactionBudget.note, says Error(Budget, ExceededLimit) means the call does not fit one testnet transaction. That is wrong. It is the public RPC's simulation that refuses (its shadow memory budget for re-parsing WASM, docs/architecture/VENUES.md); the calls below were refused by the same RPC and succeeded on the ledger within every network limit. The earlier file is left as recorded.",
+  "expected": "the public RPC refuses to simulate each call with Error(Budget, ExceededLimit); the same call, with footprint and resources from a local host run of the current testnet entries, succeeds within the network limits",
+  "observed": {
+    "rpcFootprintRace": "budget:enter-defindex was simulated and accepted by the RPC, then failed on the ledger on a Blend EmisData key outside that footprint; unrelated to the budget refusal",
+    "memberUnwindOfSpectraBesideDefindex": {
+      "hash": "eafefb26da1738d49b22f0b728710ba458b34f86ea352c3c27bfa541a94835f1",
+      "rpcSimulation": {
+        "expected": "Error(Budget, ExceededLimit)",
+        "first": "HostError: Error(Budget, ExceededLimit)",
+        "atLedger": 6395012
+      },
+      "build": {
+        "estimatedAtLedger": 6395012,
+        "estimated": {
+          "instructions": 85972931,
+          "memoryBytes": 20258399,
+          "footprintEntries": 68,
+          "diskReadEntries": 0,
+          "diskReadBytes": 0,
+          "writeEntries": 25,
+          "writeBytes": 5296,
+          "eventBytes": 2860
+        },
+        "declared": {
+          "instructions": 104167518,
+          "diskReadBytes": 1024,
+          "writeBytes": 6850
+        },
+        "limits": {
+          "instructions": 400000000,
+          "memoryBytes": 41943040,
+          "diskReadEntries": 200,
+          "diskReadBytes": 200000,
+          "writeEntries": 200,
+          "writeBytes": 132096,
+          "footprintEntries": 400,
+          "eventBytes": 16384,
+          "txSizeBytes": 132096
+        },
+        "resourceFee": 50000000,
+        "inclusionFee": 1000000
+      },
+      "onLedger": {
+        "feeCharged": "102027",
+        "coreMetrics": {
+          "read_entry": "68",
+          "write_entry": "25",
+          "ledger_read_byte": "0",
+          "ledger_write_byte": "5296",
+          "read_key_byte": "0",
+          "write_key_byte": "0",
+          "read_data_byte": "0",
+          "write_data_byte": "5296",
+          "read_code_byte": "0",
+          "write_code_byte": "0",
+          "emit_event": "15",
+          "emit_event_byte": "2860",
+          "cpu_insn": "84284586",
+          "mem_byte": "21000055",
+          "invoke_time_nsecs": "31560579",
+          "max_rw_key_byte": "204",
+          "max_rw_data_byte": "572",
+          "max_rw_code_byte": "0",
+          "max_emit_event_byte": "272"
+        },
+        "nonRefundableResourceFee": "80411",
+        "refundableResourceFee": "21516",
+        "rentFee": "14533",
+        "resultCode": "SUCCESS"
+      },
+      "events": [
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "21249983"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "21249983"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "GDOQRL7QYYO7XEVXNW5QXQ6XUYFIZYC2WOHHKDMUNKMMWWE55JRT4HOL",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "21075969"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GDOQRL7QYYO7XEVXNW5QXQ6XUYFIZYC2WOHHKDMUNKMMWWE55JRT4HOL"
+          ],
+          "data": "21248547"
+        },
+        {
+          "contract": "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+          "topics": [
+            "order_filled",
+            "330a8b59affb83f901b84fe168280ea67f448c0f74bd783adb74f1f922d4b8f4"
+          ],
+          "data": {
+            "actual_making": "21075969"
+          }
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBSFRI4FZOR7PID45SKN3WTPMY6GBAPS35F3EEYXMRUHSDMQCISNXLJK"
+          ],
+          "data": "1433"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "21075969"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "3"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "withdraw",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "21099554",
+            "21075969"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "21099554"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "withdraw",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "21099554",
+            "shares": "21075969"
+          }
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P"
+          ],
+          "data": "3"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "21099554"
+        },
+        {
+          "contract": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+          "topics": [
+            "exited"
+          ],
+          "data": {
+            "base_out": "21099554",
+            "receipt_in": "21249980"
+          }
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "unwound",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN"
+          ],
+          "data": {
+            "pool": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "received": "21099554"
+          }
+        }
+      ],
+      "before": {
+        "ledger": 6395008,
+        "alice": {
+          "usdc": "180728462",
+          "shares": "80000000"
+        },
+        "bob": {
+          "usdc": "108435116",
+          "shares": "40000000"
+        },
+        "vault": {
+          "usdc": "40000002",
+          "idle": "40000002",
+          "nav": "119942026",
+          "totalShares": "120000000",
+          "reservedExits": "0"
+        },
+        "venues": {
+          "defindex": {
+            "held": "50001001",
+            "value": "49999999",
+            "vaultReceipts": "50001001"
+          },
+          "soroswap": {
+            "held": "0",
+            "value": "0",
+            "vaultReceipts": "0"
+          },
+          "spectra": {
+            "held": "30175961",
+            "value": "29942025",
+            "vaultReceipts": "30175961"
+          }
+        }
+      },
+      "afterUnwind": {
+        "ledger": 6395023,
+        "alice": {
+          "usdc": "180728462",
+          "shares": "80000000"
+        },
+        "bob": {
+          "usdc": "108435116",
+          "shares": "40000000"
+        },
+        "vault": {
+          "usdc": "61099556",
+          "idle": "61099556",
+          "nav": "119956339",
+          "totalShares": "120000000",
+          "reservedExits": "59978169"
+        },
+        "venues": {
+          "defindex": {
+            "held": "50001001",
+            "value": "49999999",
+            "vaultReceipts": "50001001"
+          },
+          "soroswap": {
+            "held": "0",
+            "value": "0",
+            "vaultReceipts": "0"
+          },
+          "spectra": {
+            "held": "8925981",
+            "value": "8856784",
+            "vaultReceipts": "8925981"
+          }
+        }
+      },
+      "after": {
+        "ledger": 6395025,
+        "alice": {
+          "usdc": "240706631",
+          "shares": "20000000"
+        },
+        "bob": {
+          "usdc": "108435116",
+          "shares": "40000000"
+        },
+        "vault": {
+          "usdc": "1121387",
+          "idle": "1121387",
+          "nav": "59978170",
+          "totalShares": "60000000",
+          "reservedExits": "0"
+        },
+        "venues": {
+          "defindex": {
+            "held": "50001001",
+            "value": "49999999",
+            "vaultReceipts": "50001001"
+          },
+          "soroswap": {
+            "held": "0",
+            "value": "0",
+            "vaultReceipts": "0"
+          },
+          "spectra": {
+            "held": "8925981",
+            "value": "8856784",
+            "vaultReceipts": "8925981"
+          }
+        }
+      }
+    },
+    "agentEnterSpectraBesideDefindexSoroswapSpectra": {
+      "hash": "06ba0b568d4d2c71514244d4678b70198cfc85f2a572def70c9957da97f60361",
+      "rpcSimulation": {
+        "expected": "Error(Budget, ExceededLimit)",
+        "first": "HostError: Error(Budget, ExceededLimit)",
+        "atLedger": 6395038
+      },
+      "build": {
+        "estimatedAtLedger": 6395038,
+        "estimated": {
+          "instructions": 85190508,
+          "memoryBytes": 21038216,
+          "footprintEntries": 83,
+          "diskReadEntries": 1,
+          "diskReadBytes": 92,
+          "writeEntries": 27,
+          "writeBytes": 6116,
+          "eventBytes": 4284
+        },
+        "declared": {
+          "instructions": 103228610,
+          "diskReadBytes": 1126,
+          "writeBytes": 7752
+        },
+        "limits": {
+          "instructions": 400000000,
+          "memoryBytes": 41943040,
+          "diskReadEntries": 200,
+          "diskReadBytes": 200000,
+          "writeEntries": 200,
+          "writeBytes": 132096,
+          "footprintEntries": 400,
+          "eventBytes": 16384,
+          "txSizeBytes": 132096
+        },
+        "resourceFee": 50000000,
+        "inclusionFee": 1000000
+      },
+      "onLedger": {
+        "feeCharged": "458374",
+        "coreMetrics": {
+          "read_entry": "83",
+          "write_entry": "27",
+          "ledger_read_byte": "92",
+          "ledger_write_byte": "6116",
+          "read_key_byte": "40",
+          "write_key_byte": "0",
+          "read_data_byte": "92",
+          "write_data_byte": "6116",
+          "read_code_byte": "0",
+          "write_code_byte": "0",
+          "emit_event": "20",
+          "emit_event_byte": "4284",
+          "cpu_insn": "83418570",
+          "mem_byte": "22090235",
+          "invoke_time_nsecs": "31038703",
+          "max_rw_key_byte": "204",
+          "max_rw_data_byte": "696",
+          "max_rw_code_byte": "0",
+          "max_emit_event_byte": "396"
+        },
+        "nonRefundableResourceFee": "87698",
+        "refundableResourceFee": "370576",
+        "rentFee": "360117",
+        "resultCode": "SUCCESS"
+      },
+      "events": [
+        {
+          "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+          "topics": [
+            "consumed",
+            "3"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "15000000",
+            "nonce": "b6af22954c97c79d0f85ad954d826d730e6b2f75429a6dea79e92cb8e377524f"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "supply",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "15000000",
+            "14983232"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "deposit",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "15000000",
+            "shares": "14983232"
+          }
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "14983232"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "GBKJLBYMKMSUOTBPYB654WH2M532UDJU5HVOQUBWCCZAO3LGQDGS5NPQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "15087971"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBKJLBYMKMSUOTBPYB654WH2M532UDJU5HVOQUBWCCZAO3LGQDGS5NPQ"
+          ],
+          "data": "14982376"
+        },
+        {
+          "contract": "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+          "topics": [
+            "order_filled",
+            "ac2dcf4917f65e2259488a202068ada3316621d29e24975f3c938a13ca4954c7"
+          ],
+          "data": {
+            "actual_making": "15087971"
+          }
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBSFRI4FZOR7PID45SKN3WTPMY6GBAPS35F3EEYXMRUHSDMQCISNXLJK"
+          ],
+          "data": "854"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "15087971"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "withdraw",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "2",
+            "2"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "withdraw",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "2",
+            "shares": "2"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P"
+          ],
+          "data": "15087971"
+        },
+        {
+          "contract": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+          "topics": [
+            "entered"
+          ],
+          "data": {
+            "base_spent": "14999998",
+            "receipt_out": "15087971"
+          }
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "executed",
+            "GCQ3Z7SJPLU47JE3ENBRQ7BL4IWXPEVYBJOXRZKGFUPQUBOMALGLSBUQ"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "15000000",
+            "effect": "14971011",
+            "plan_hash": "d26f47ee5af9df7d4b60a6b6f31a6410fbafdb31466e5b851dd5609a2ce510ca",
+            "pool": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "snapshot_hash": "27f71a3886732e33040ba0845ec4716d4513c8c927d96c8f464d0f010de4f7ea"
+          }
+        }
+      ],
+      "before": {
+        "ledger": 6395036,
+        "alice": {
+          "usdc": "200706631",
+          "shares": "58143061"
+        },
+        "bob": {
+          "usdc": "108435116",
+          "shares": "40000000"
+        },
+        "vault": {
+          "usdc": "26121387",
+          "idle": "26121387",
+          "nav": "99887958",
+          "totalShares": "98143061",
+          "reservedExits": "0"
+        },
+        "venues": {
+          "defindex": {
+            "held": "50001001",
+            "value": "49999999",
+            "vaultReceipts": "50001001"
+          },
+          "soroswap": {
+            "held": "132121774",
+            "value": "14909787",
+            "vaultReceipts": "132121774"
+          },
+          "spectra": {
+            "held": "8925981",
+            "value": "8856785",
+            "vaultReceipts": "8925981"
+          }
+        }
+      },
+      "after": {
+        "ledger": 6395048,
+        "alice": {
+          "usdc": "200706631",
+          "shares": "58143061"
+        },
+        "bob": {
+          "usdc": "108435116",
+          "shares": "40000000"
+        },
+        "vault": {
+          "usdc": "11121389",
+          "idle": "11121389",
+          "nav": "99858976",
+          "totalShares": "98143061",
+          "reservedExits": "0"
+        },
+        "venues": {
+          "defindex": {
+            "held": "50001001",
+            "value": "49999999",
+            "vaultReceipts": "50001001"
+          },
+          "soroswap": {
+            "held": "132121774",
+            "value": "14909787",
+            "vaultReceipts": "132121774"
+          },
+          "spectra": {
+            "held": "24013952",
+            "value": "23827801",
+            "vaultReceipts": "24013952"
+          }
+        }
+      }
+    }
+  },
+  "accepted": [
+    {
+      "hash": "cb7b70ecc8dfd551bdebfa0b3d134aeab83ad4692231a49bdecf91acc029e123",
+      "ledger": 6394990,
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "propose"
+    },
+    {
+      "hash": "a8611c07ecd5f1d05802783e4d2c7bbece8350eb2f0cfdb5543893ac69a2d2ad",
+      "ledger": 6394991,
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "approve"
+    },
+    {
+      "hash": "a7b6faf7846f7932373293f334d36b525871f010330e07c91a9f40d417dfbbe4",
+      "ledger": 6394993,
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "approve"
+    },
+    {
+      "hash": "1a5f74bc6e12c555e7cb4e4ff37a2e15a848f3ebc2087e5ebce8c205a16553b5",
+      "ledger": 6394994,
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "activate"
+    },
+    {
+      "hash": "7bfb30d4ba890e7f984a9e3a43451bee2560ba093daa1ea5a31f4a7a8f2eb1e0",
+      "ledger": 6394995,
+      "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+      "fn": "open_root"
+    },
+    {
+      "hash": "88ab0d7030d00d7083ec0f9ab7e675daba692668dded3fcb83e9391e2e955dc3",
+      "ledger": 6394997,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "deposit"
+    },
+    {
+      "hash": "2c87b1a9bc922fb235de835c46ea29961654cfc32476b11e6de442e1ffa2eff5",
+      "ledger": 6394999,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "deposit"
+    },
+    {
+      "hash": "08715f8a947484915fa812a9e2f8b144bebf9c5000db859716b60ab95d6b56f9",
+      "ledger": 6395002,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute"
+    },
+    {
+      "hash": "d24920113c2cdb98f2d9a3088abc9a0b0e3b0d4abb6c8ad01d270cedf104fcd0",
+      "ledger": 6395008,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute"
+    },
+    {
+      "hash": "fcdef3441766cbf49a251ca8be8c654e12643793027bcefee30e43b8831b6875",
+      "ledger": 6395010,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "request_redeem"
+    },
+    {
+      "hash": "eafefb26da1738d49b22f0b728710ba458b34f86ea352c3c27bfa541a94835f1",
+      "ledger": 6395023,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "unwind_for_exit"
+    },
+    {
+      "hash": "dfecd56a78d3a3258a6d7443b6e8615c8c0f1f6e4ced6a096e7f51fd2d3ba28d",
+      "ledger": 6395025,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute_redeem"
+    },
+    {
+      "hash": "16a246d68fcdb5b01a0113e9fc7db1879955097f013fbf188e3bed03e22bc282",
+      "ledger": 6395030,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "deposit"
+    },
+    {
+      "hash": "f5ee88531f83fc555e4024b967d1ef3870b3edc38fb8bcb553a95bbb6ff60c60",
+      "ledger": 6395032,
+      "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+      "fn": "swap_exact_tokens_for_tokens"
+    },
+    {
+      "hash": "7e20f7ff7d307085db0f00b5e2c155d909249de78f7210633229ebd8853c08df",
+      "ledger": 6395036,
+      "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+      "fn": "swap_exact_tokens_for_tokens"
+    },
+    {
+      "hash": "c1027f55b28f63a08a07e1888f75f97841bd365cd96d4a236ce671ca06f2f43c",
+      "ledger": 6395034,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute"
+    },
+    {
+      "hash": "06ba0b568d4d2c71514244d4678b70198cfc85f2a572def70c9957da97f60361",
+      "ledger": 6395048,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute"
+    }
+  ],
+  "refused": [
+    {
+      "hash": "f2117ae48270b53a5fcf4a6a57bbf970480b29ac4a4486528e4ddd205e2da26a",
+      "ledger": 6395004,
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute"
+    }
+  ],
+  "transactions": [
+    {
+      "label": "budget:propose",
+      "hash": "cb7b70ecc8dfd551bdebfa0b3d134aeab83ad4692231a49bdecf91acc029e123",
+      "status": "SUCCESS",
+      "ledger": 6394990,
+      "createdAt": "1797998608",
+      "feeCharged": "3447519",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "topics": [
+            "proposed",
+            "5fb021e761f34ab156eb3f7ae1a03b762e1b53345db9471727efa36b82406e9f"
+          ],
+          "data": {
+            "proposer": "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN",
+            "version": 3
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "fn": "propose"
+        }
+      ],
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "propose",
+      "time": "2026-12-23T04:03:28.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:approve-alice",
+      "hash": "a8611c07ecd5f1d05802783e4d2c7bbece8350eb2f0cfdb5543893ac69a2d2ad",
+      "status": "SUCCESS",
+      "ledger": 6394991,
+      "createdAt": "1797998613",
+      "feeCharged": "280797",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "topics": [
+            "approved",
+            "5fb021e761f34ab156eb3f7ae1a03b762e1b53345db9471727efa36b82406e9f"
+          ],
+          "data": {
+            "member": "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "fn": "approve"
+        }
+      ],
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "approve",
+      "time": "2026-12-23T04:03:33.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:approve-bob",
+      "hash": "a7b6faf7846f7932373293f334d36b525871f010330e07c91a9f40d417dfbbe4",
+      "status": "SUCCESS",
+      "ledger": 6394993,
+      "createdAt": "1797998623",
+      "feeCharged": "280798",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "topics": [
+            "approved",
+            "5fb021e761f34ab156eb3f7ae1a03b762e1b53345db9471727efa36b82406e9f"
+          ],
+          "data": {
+            "member": "CA5P2NS4HVC5TKMLG7QHPB3PNIEBFL7TEPPXPRBAQW2IKP5NW2VJOLV4"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "fn": "approve"
+        }
+      ],
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "approve",
+      "time": "2026-12-23T04:03:43.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:activate",
+      "hash": "1a5f74bc6e12c555e7cb4e4ff37a2e15a848f3ebc2087e5ebce8c205a16553b5",
+      "status": "SUCCESS",
+      "ledger": 6394994,
+      "createdAt": "1797998628",
+      "feeCharged": "8195",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "topics": [
+            "activated",
+            "5fb021e761f34ab156eb3f7ae1a03b762e1b53345db9471727efa36b82406e9f"
+          ],
+          "data": {
+            "epoch": 4
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+          "fn": "activate"
+        }
+      ],
+      "contract": "CBCQDTDNXXROAWOWMIK4ALE5ZYWGZL3AQH3YNTMDWW27DAKMVT4CTSYC",
+      "fn": "activate",
+      "time": "2026-12-23T04:03:48.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:root",
+      "hash": "7bfb30d4ba890e7f984a9e3a43451bee2560ba093daa1ea5a31f4a7a8f2eb1e0",
+      "status": "SUCCESS",
+      "ledger": 6394995,
+      "createdAt": "1797998633",
+      "feeCharged": "1541579",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+          "topics": [
+            "lease_opened",
+            "3"
+          ],
+          "data": {
+            "budget": "2000000000",
+            "holder": "GCQ3Z7SJPLU47JE3ENBRQ7BL4IWXPEVYBJOXRZKGFUPQUBOMALGLSBUQ"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+          "fn": "open_root"
+        }
+      ],
+      "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+      "fn": "open_root",
+      "time": "2026-12-23T04:03:53.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:deposit-alice",
+      "hash": "88ab0d7030d00d7083ec0f9ab7e675daba692668dded3fcb83e9391e2e955dc3",
+      "status": "SUCCESS",
+      "ledger": 6394997,
+      "createdAt": "1797998643",
+      "feeCharged": "360838",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "80000000"
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "deposited",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN"
+          ],
+          "data": {
+            "amount": "80000000",
+            "shares": "80000000"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "deposit"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "deposit",
+      "time": "2026-12-23T04:04:03.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:deposit-bob",
+      "hash": "2c87b1a9bc922fb235de835c46ea29961654cfc32476b11e6de442e1ffa2eff5",
+      "status": "SUCCESS",
+      "ledger": 6394999,
+      "createdAt": "1797998653",
+      "feeCharged": "360851",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CA5P2NS4HVC5TKMLG7QHPB3PNIEBFL7TEPPXPRBAQW2IKP5NW2VJOLV4",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "40000000"
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "deposited",
+            "CA5P2NS4HVC5TKMLG7QHPB3PNIEBFL7TEPPXPRBAQW2IKP5NW2VJOLV4"
+          ],
+          "data": {
+            "amount": "40000000",
+            "shares": "40000000"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "deposit"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "deposit",
+      "time": "2026-12-23T04:04:13.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:enter-spectra",
+      "hash": "08715f8a947484915fa812a9e2f8b144bebf9c5000db859716b60ab95d6b56f9",
+      "status": "SUCCESS",
+      "ledger": 6395002,
+      "createdAt": "1797998668",
+      "feeCharged": "1689653",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+          "topics": [
+            "consumed",
+            "3"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "30000000",
+            "nonce": "6d6b447142747a6a907121f189d3b77b9ce3a56c030e2d299b22107abac8271c"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "30000000"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "30000000"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "supply",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "30000000",
+            "29966465"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "30000000"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "deposit",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "30000000",
+            "shares": "29966465"
+          }
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "29966465"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "GBKJLBYMKMSUOTBPYB654WH2M532UDJU5HVOQUBWCCZAO3LGQDGS5NPQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "30175961"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBKJLBYMKMSUOTBPYB654WH2M532UDJU5HVOQUBWCCZAO3LGQDGS5NPQ"
+          ],
+          "data": "29964755"
+        },
+        {
+          "contract": "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+          "topics": [
+            "order_filled",
+            "ac2dcf4917f65e2259488a202068ada3316621d29e24975f3c938a13ca4954c7"
+          ],
+          "data": {
+            "actual_making": "30175961"
+          }
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBSFRI4FZOR7PID45SKN3WTPMY6GBAPS35F3EEYXMRUHSDMQCISNXLJK"
+          ],
+          "data": "1708"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "30175961"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "withdraw",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "2",
+            "2"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "withdraw",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "2",
+            "shares": "2"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P"
+          ],
+          "data": "30175961"
+        },
+        {
+          "contract": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+          "topics": [
+            "entered"
+          ],
+          "data": {
+            "base_spent": "29999998",
+            "receipt_out": "30175961"
+          }
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "executed",
+            "GCQ3Z7SJPLU47JE3ENBRQ7BL4IWXPEVYBJOXRZKGFUPQUBOMALGLSBUQ"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "30000000",
+            "effect": "29942022",
+            "plan_hash": "3b64a759dea5f24b4b1b26d77e8c2099b9c9e92d6d69131674888571a187bfb7",
+            "pool": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "snapshot_hash": "b117665002852262d41a663a9bfad74223a153abd8ea6dbac974a1e0fc59349d"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "execute"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute",
+      "time": "2026-12-23T04:04:28.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:enter-defindex",
+      "hash": "f2117ae48270b53a5fcf4a6a57bbf970480b29ac4a4486528e4ddd205e2da26a",
+      "status": "FAILED",
+      "ledger": 6395004,
+      "createdAt": "1797998678",
+      "feeCharged": "54199",
+      "contractErrors": [
+        "system:5"
+      ],
+      "events": [],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "execute"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute",
+      "time": "2026-12-23T04:04:38.000Z",
+      "expected": {
+        "status": "FAILED",
+        "error": "system:5"
+      }
+    },
+    {
+      "label": "budget:enter-defindex-2",
+      "hash": "d24920113c2cdb98f2d9a3088abc9a0b0e3b0d4abb6c8ad01d270cedf104fcd0",
+      "status": "SUCCESS",
+      "ledger": 6395008,
+      "createdAt": "1797998698",
+      "feeCharged": "920843",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+          "topics": [
+            "consumed",
+            "3"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "50000000",
+            "nonce": "634d73033a483bfa425dc78f4148875a6fc42a94b7d748c66c4e33c8cf9fdd5c"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "50000000"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN",
+            "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "50000000"
+        },
+        {
+          "contract": "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH",
+          "topics": [
+            "mint",
+            "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH",
+            "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN"
+          ],
+          "data": "50001001"
+        },
+        {
+          "contract": "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH",
+          "topics": [
+            "DeFindexVault",
+            "deposit"
+          ],
+          "data": {
+            "amounts": [
+              "50000000"
+            ],
+            "depositor": "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN",
+            "df_tokens_minted": "50001001",
+            "total_managed_funds_before": [
+              {
+                "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+                "idle_amount": "0",
+                "invested_amount": "49998999",
+                "strategy_allocations": [
+                  {
+                    "amount": "49998999",
+                    "paused": false,
+                    "strategy_address": "CC3HW5R3ENDI3JTUOIGOHQOOQ3C7JZZX3CCQCUTEJL5XZT2FJ7UEHKNX"
+                  }
+                ],
+                "total_amount": "49998999"
+              }
+            ],
+            "total_supply_before": "50000000"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH",
+            "CC3HW5R3ENDI3JTUOIGOHQOOQ3C7JZZX3CCQCUTEJL5XZT2FJ7UEHKNX",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "50000000"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "supply",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CC3HW5R3ENDI3JTUOIGOHQOOQ3C7JZZX3CCQCUTEJL5XZT2FJ7UEHKNX"
+          ],
+          "data": [
+            "50000000",
+            "49944109"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CC3HW5R3ENDI3JTUOIGOHQOOQ3C7JZZX3CCQCUTEJL5XZT2FJ7UEHKNX",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "50000000"
+        },
+        {
+          "contract": "CC3HW5R3ENDI3JTUOIGOHQOOQ3C7JZZX3CCQCUTEJL5XZT2FJ7UEHKNX",
+          "topics": [
+            "BlendStrategy",
+            "deposit"
+          ],
+          "data": {
+            "amount": "50000000",
+            "from": "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH"
+          }
+        },
+        {
+          "contract": "CAKIBBXB3I2YEZJJ32BLTMEPIPENHKB3QXT4RB4OT43MBYFJASESD4EH",
+          "topics": [
+            "transfer",
+            "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P"
+          ],
+          "data": "50001001"
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "executed",
+            "GCQ3Z7SJPLU47JE3ENBRQ7BL4IWXPEVYBJOXRZKGFUPQUBOMALGLSBUQ"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "50000000",
+            "effect": "49999999",
+            "plan_hash": "4f102425db9a4094a48f6c1f15a58e3376a33399210db6ffbb345536f8139588",
+            "pool": "CDWBLMBWDBUJUJPQ7PZWKTTO6XZGKSLUNT42M7WAX7QCDHH6SHT3SXUN",
+            "snapshot_hash": "1c32525e6f25d40f2d29ea704ef48defe63273a20fdd74c8655e91f819219e94"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "execute"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute",
+      "time": "2026-12-23T04:04:58.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:exit:request",
+      "hash": "fcdef3441766cbf49a251ca8be8c654e12643793027bcefee30e43b8831b6875",
+      "status": "SUCCESS",
+      "ledger": 6395010,
+      "createdAt": "1797998708",
+      "feeCharged": "926742",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "redeem_requested",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN"
+          ],
+          "data": {
+            "id": "2",
+            "shares": "60000000"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "request_redeem"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "request_redeem",
+      "time": "2026-12-23T04:05:08.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:exit:unwind",
+      "hash": "eafefb26da1738d49b22f0b728710ba458b34f86ea352c3c27bfa541a94835f1",
+      "status": "SUCCESS",
+      "ledger": 6395023,
+      "createdAt": "1797998773",
+      "feeCharged": "102027",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "21249983"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "21249983"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "GDOQRL7QYYO7XEVXNW5QXQ6XUYFIZYC2WOHHKDMUNKMMWWE55JRT4HOL",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "21075969"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GDOQRL7QYYO7XEVXNW5QXQ6XUYFIZYC2WOHHKDMUNKMMWWE55JRT4HOL"
+          ],
+          "data": "21248547"
+        },
+        {
+          "contract": "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+          "topics": [
+            "order_filled",
+            "330a8b59affb83f901b84fe168280ea67f448c0f74bd783adb74f1f922d4b8f4"
+          ],
+          "data": {
+            "actual_making": "21075969"
+          }
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBSFRI4FZOR7PID45SKN3WTPMY6GBAPS35F3EEYXMRUHSDMQCISNXLJK"
+          ],
+          "data": "1433"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "21075969"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "3"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "withdraw",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "21099554",
+            "21075969"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "21099554"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "withdraw",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "21099554",
+            "shares": "21075969"
+          }
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P"
+          ],
+          "data": "3"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "21099554"
+        },
+        {
+          "contract": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+          "topics": [
+            "exited"
+          ],
+          "data": {
+            "base_out": "21099554",
+            "receipt_in": "21249980"
+          }
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "unwound",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN"
+          ],
+          "data": {
+            "pool": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "received": "21099554"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "unwind_for_exit"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "unwind_for_exit",
+      "time": "2026-12-23T04:06:13.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      },
+      "simulation": {
+        "expected": "Error(Budget, ExceededLimit)",
+        "first": "HostError: Error(Budget, ExceededLimit)",
+        "atLedger": 6395012
+      }
+    },
+    {
+      "label": "budget:exit:execute",
+      "hash": "dfecd56a78d3a3258a6d7443b6e8615c8c0f1f6e4ced6a096e7f51fd2d3ba28d",
+      "status": "SUCCESS",
+      "ledger": 6395025,
+      "createdAt": "1797998783",
+      "feeCharged": "33946",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "59978169"
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "redeemed",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN"
+          ],
+          "data": {
+            "id": "2",
+            "payout": "59978169",
+            "shares": "60000000"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "execute_redeem"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute_redeem",
+      "time": "2026-12-23T04:06:23.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:redeposit-alice",
+      "hash": "16a246d68fcdb5b01a0113e9fc7db1879955097f013fbf188e3bed03e22bc282",
+      "status": "SUCCESS",
+      "ledger": 6395030,
+      "createdAt": "1797998808",
+      "feeCharged": "380499",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "40000000"
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "deposited",
+            "CA3YSZYGG5A4MJ772WATNHSIIGUWCJ4B5CUZVCZKNHJ7EGHQ2A2A37WN"
+          ],
+          "data": {
+            "amount": "40000000",
+            "shares": "38143061"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "deposit"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "deposit",
+      "time": "2026-12-23T04:06:48.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:reprice:soroswap",
+      "hash": "f5ee88531f83fc555e4024b967d1ef3870b3edc38fb8bcb553a95bbb6ff60c60",
+      "status": "SUCCESS",
+      "ledger": 6395032,
+      "createdAt": "1797998818",
+      "feeCharged": "16328",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "topics": [
+            "transfer",
+            "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L",
+            "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+            "native"
+          ],
+          "data": "17556955"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+            "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "1976133"
+        },
+        {
+          "contract": "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+          "topics": [
+            "SoroswapPair",
+            "sync"
+          ],
+          "data": {
+            "new_reserve_0": "4933735121",
+            "new_reserve_1": "43719807384"
+          }
+        },
+        {
+          "contract": "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+          "topics": [
+            "SoroswapPair",
+            "swap"
+          ],
+          "data": {
+            "amount_0_in": "0",
+            "amount_0_out": "1976133",
+            "amount_1_in": "17556955",
+            "amount_1_out": "0",
+            "to": "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L"
+          }
+        },
+        {
+          "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+          "topics": [
+            "SoroswapRouter",
+            "swap"
+          ],
+          "data": {
+            "amounts": [
+              "17556955",
+              "1976133"
+            ],
+            "path": [
+              "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+              "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+            ],
+            "to": "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+          "fn": "swap_exact_tokens_for_tokens"
+        }
+      ],
+      "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+      "fn": "swap_exact_tokens_for_tokens",
+      "time": "2026-12-23T04:06:58.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:reprice:enter",
+      "hash": "7e20f7ff7d307085db0f00b5e2c155d909249de78f7210633229ebd8853c08df",
+      "status": "SUCCESS",
+      "ledger": 6395036,
+      "createdAt": "1797998838",
+      "feeCharged": "16328",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "topics": [
+            "transfer",
+            "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L",
+            "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+            "native"
+          ],
+          "data": "132346893"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+            "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "14935734"
+        },
+        {
+          "contract": "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+          "topics": [
+            "SoroswapPair",
+            "sync"
+          ],
+          "data": {
+            "new_reserve_0": "4933799387",
+            "new_reserve_1": "43720032503"
+          }
+        },
+        {
+          "contract": "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+          "topics": [
+            "SoroswapPair",
+            "swap"
+          ],
+          "data": {
+            "amount_0_in": "0",
+            "amount_0_out": "14935734",
+            "amount_1_in": "132346893",
+            "amount_1_out": "0",
+            "to": "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L"
+          }
+        },
+        {
+          "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+          "topics": [
+            "SoroswapRouter",
+            "swap"
+          ],
+          "data": {
+            "amounts": [
+              "132346893",
+              "14935734"
+            ],
+            "path": [
+              "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+              "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+            ],
+            "to": "GDSOTNH7PKN32B62WLYM3RD4IJP3SA366HDQCEQFOOEPLKLDBJMHMR6L"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+          "fn": "swap_exact_tokens_for_tokens"
+        }
+      ],
+      "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+      "fn": "swap_exact_tokens_for_tokens",
+      "time": "2026-12-23T04:07:18.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:enter-soroswap",
+      "hash": "c1027f55b28f63a08a07e1888f75f97841bd365cd96d4a236ce671ca06f2f43c",
+      "status": "SUCCESS",
+      "ledger": 6395034,
+      "createdAt": "1797998828",
+      "feeCharged": "923915",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+          "topics": [
+            "consumed",
+            "3"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "15000000",
+            "nonce": "db7f7f66d57b1e569f5355dc82f02d2376958ff71368884b55b25d05f54633d6"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF",
+            "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "topics": [
+            "transfer",
+            "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+            "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF",
+            "native"
+          ],
+          "data": "132121774"
+        },
+        {
+          "contract": "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+          "topics": [
+            "SoroswapPair",
+            "sync"
+          ],
+          "data": {
+            "new_reserve_0": "4948735121",
+            "new_reserve_1": "43587685610"
+          }
+        },
+        {
+          "contract": "CBFRCCXY32N2A5ESKOBNK3HPHT342NEKF5TF4ELWNUMCZXTW3ZQBEMZ2",
+          "topics": [
+            "SoroswapPair",
+            "swap"
+          ],
+          "data": {
+            "amount_0_in": "15000000",
+            "amount_0_out": "0",
+            "amount_1_in": "0",
+            "amount_1_out": "132121774",
+            "to": "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF"
+          }
+        },
+        {
+          "contract": "CDYECDNXO7PYBBGG2Z2XZRBGAPOAAWHQ5VUY4G7KJXTCX4HVNBIPQQVZ",
+          "topics": [
+            "SoroswapRouter",
+            "swap"
+          ],
+          "data": {
+            "amounts": [
+              "15000000",
+              "132121774"
+            ],
+            "path": [
+              "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+              "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+            ],
+            "to": "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF"
+          }
+        },
+        {
+          "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "topics": [
+            "transfer",
+            "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "native"
+          ],
+          "data": "132121774"
+        },
+        {
+          "contract": "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF",
+          "topics": [
+            "swap"
+          ],
+          "data": {
+            "amount_in": "15000000",
+            "amount_out": "132121774",
+            "min_out": "131591970",
+            "token_in": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+          }
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "executed",
+            "GCQ3Z7SJPLU47JE3ENBRQ7BL4IWXPEVYBJOXRZKGFUPQUBOMALGLSBUQ"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "15000000",
+            "effect": "14909787",
+            "plan_hash": "abeea00e5f1e702242e526d61a38d69f0406d35c788bfc5b1a8f245da0d69a60",
+            "pool": "CAA4URCHQSNFGSJH22TKOUB2W2RBMESNQ5BVMVH2LMLQPRNJGNMHABZF",
+            "snapshot_hash": "0e42eb48be8fdbea30dbe89772587eb9a4b5518022fdae7bc68e47ca06fb980f"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "execute"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute",
+      "time": "2026-12-23T04:07:08.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      }
+    },
+    {
+      "label": "budget:enter:spectra",
+      "hash": "06ba0b568d4d2c71514244d4678b70198cfc85f2a572def70c9957da97f60361",
+      "status": "SUCCESS",
+      "ledger": 6395048,
+      "createdAt": "1797998898",
+      "feeCharged": "458374",
+      "contractErrors": [],
+      "events": [
+        {
+          "contract": "CCZAZOJJQHGLPCS2LUSMDH45XWPUZ2EMUFDPKKLA4EUTQEEBAQK2LYPJ",
+          "topics": [
+            "consumed",
+            "3"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "15000000",
+            "nonce": "b6af22954c97c79d0f85ad954d826d730e6b2f75429a6dea79e92cb8e377524f"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "supply",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "15000000",
+            "14983232"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "15000000"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "deposit",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "15000000",
+            "shares": "14983232"
+          }
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "14983232"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "GBKJLBYMKMSUOTBPYB654WH2M532UDJU5HVOQUBWCCZAO3LGQDGS5NPQ",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA"
+          ],
+          "data": "15087971"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBKJLBYMKMSUOTBPYB654WH2M532UDJU5HVOQUBWCCZAO3LGQDGS5NPQ"
+          ],
+          "data": "14982376"
+        },
+        {
+          "contract": "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+          "topics": [
+            "order_filled",
+            "ac2dcf4917f65e2259488a202068ada3316621d29e24975f3c938a13ca4954c7"
+          ],
+          "data": {
+            "actual_making": "15087971"
+          }
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "GBSFRI4FZOR7PID45SKN3WTPMY6GBAPS35F3EEYXMRUHSDMQCISNXLJK"
+          ],
+          "data": "854"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CCZ3Z5Z6XJZOBNH7UJFDZ5AO5AFBWVDCVRK2DDCX7UGH7UGNPQC4G7KA",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": "15087971"
+        },
+        {
+          "contract": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+          "topics": [
+            "withdraw",
+            "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA"
+          ],
+          "data": [
+            "2",
+            "2"
+          ]
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CB2LNX2CGNTLZMJXJAVNEFUBN2NV77ZCPDESHSPNG2JWC6PYBLLUGUKA",
+          "topics": [
+            "withdraw",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ"
+          ],
+          "data": {
+            "assets": "2",
+            "shares": "2"
+          }
+        },
+        {
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+            "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          ],
+          "data": "2"
+        },
+        {
+          "contract": "CDTKOA3LVSRM4Y4UDAFEGGYHVU7HVR6PPK6JCGTKC2T677XMMPRWRF2Y",
+          "topics": [
+            "transfer",
+            "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P"
+          ],
+          "data": "15087971"
+        },
+        {
+          "contract": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+          "topics": [
+            "entered"
+          ],
+          "data": {
+            "base_spent": "14999998",
+            "receipt_out": "15087971"
+          }
+        },
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "topics": [
+            "executed",
+            "GCQ3Z7SJPLU47JE3ENBRQ7BL4IWXPEVYBJOXRZKGFUPQUBOMALGLSBUQ"
+          ],
+          "data": {
+            "action": 64,
+            "amount": "15000000",
+            "effect": "14971011",
+            "plan_hash": "d26f47ee5af9df7d4b60a6b6f31a6410fbafdb31466e5b851dd5609a2ce510ca",
+            "pool": "CBDP3DCIXAGRHUVUMBAWA3YUN2RG2U6O656I4ETPL53R36ORYWRVYORQ",
+            "snapshot_hash": "27f71a3886732e33040ba0845ec4716d4513c8c927d96c8f464d0f010de4f7ea"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+          "fn": "execute"
+        }
+      ],
+      "contract": "CDGCX2ASHVCB5N42DLBNFZKAJM4QQN4YA5FZLI5EMGS6MFNIYLGY3C4P",
+      "fn": "execute",
+      "time": "2026-12-23T04:08:18.000Z",
+      "expected": {
+        "status": "SUCCESS"
+      },
+      "simulation": {
+        "expected": "Error(Budget, ExceededLimit)",
+        "first": "HostError: Error(Budget, ExceededLimit)",
+        "atLedger": 6395038
+      }
+    }
+  ]
+}

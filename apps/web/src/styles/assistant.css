@@ -1,0 +1,129 @@
+/* Sync in the group chat: a small pearl and words on the page, with no bubble, so that people's bubbles stay the loudest thing. */
+.chat-log[hidden], .sync-pane[hidden] { display: none !important; }
+.sync-pearl { display: block; flex: none; border-radius: 50%; }
+.sync-pearl.is-working { animation: sync-breathe 1.8s var(--move) infinite alternate; }
+.sync-pearl.is-dim { opacity: .35; }
+@keyframes sync-breathe { from { transform: scale(.86); opacity: .6; } to { transform: scale(1.1); opacity: 1; } }
+
+.sync-card { box-sizing: border-box; width: min(460px, 100%); align-self: flex-start; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid #24262c; border-radius: 22px; background: #08090b; overflow-wrap: anywhere; }
+.sync-card h3 { margin: 0; font-size: 18px; font-weight: 500; }
+.sync-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sync-card li { display: flex; align-items: flex-start; gap: 12px; padding: 7px 0; font-size: 14px; line-height: 1.45; }
+.sync-card li .sync-dot { flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: var(--muted); opacity: .7; }
+.sync-card li.is-new { margin-inline: -8px; padding-inline: 8px; border-left: 2px solid var(--pool); border-radius: 4px; background: rgba(255, 255, 255, 0.035); }
+.sync-new-badge { display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid #3a3c43; border-radius: 999px; font-size: 11px; line-height: 1.6; color: var(--ink); vertical-align: baseline; }
+.sync-change { padding: 8px 12px; border-left: 2px solid #3a3c43; border-radius: 4px; background: rgba(255, 255, 255, 0.03); color: #d9dbe1; }
+.sync-wish-note { display: block; margin-top: 2px; color: var(--muted); }
+.sync-only-you { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; }
+.sync-warn { margin: 0; color: var(--amber); font-size: 14px; }
+.sync-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .sync-pearl.is-working { animation: none; } }
+
+.sync-turn, .sync-note-row { display: flex; align-items: flex-start; gap: 10px; align-self: flex-start; max-width: min(560px, 100%); min-width: 0; }
+.sync-turn > .sync-pearl { margin-top: 2px; }
+.sync-col { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.sync-who { margin: 0; font-size: 12px; color: var(--muted); }
+.sync-answer { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.sync-say { margin: 0; font-size: 15px; line-height: 1.5; color: #d9dbe1; white-space: pre-wrap; }
+.sync-say b { font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sync-note { margin: 0; font-size: 13px; color: var(--muted); }
+.sync-progress { display: flex; align-items: center; gap: 14px; min-height: 44px; font-size: 14px; color: var(--muted); }
+.sync-sentence { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; max-width: 100%; }
+.sync-sentence.is-figure-only { gap: 4px; }
+.sync-figure-big { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sync-figure-big b { font-weight: 500; }
+/* Always visible, never clipped, truncated or folded: a figure can never pass for something else. */
+.sync-fact-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-width: 100%; }
+.sync-fact-line { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sync-fact-line b { font-weight: 500; color: #d9dbe1; }
+.sync-sources { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; margin-top: 2px; }
+button.sync-tag { min-height: 44px; padding: 0; background: transparent; box-shadow: none; font-weight: 400; }
+.sync-tag span { padding: 1px 9px; border: 1px solid #2c2e35; border-radius: 999px; color: var(--muted); font-size: 12px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-tag[aria-expanded="true"] span { border-color: #fff; color: #fff; }
+.sync-source { flex-basis: 100%; margin: 4px 0 0; padding: 2px 0 2px 12px; border-left: 1px solid #2c2e35; color: var(--muted); font-size: 13px; }
+.sync-source .link, .sync-quote .link { margin-left: 8px; font-size: 13px; }
+/* Not finished: dashed and amber with its words first, so that it never reads like a figure that is done. */
+.sync-figure-pending { margin: 2px 0; padding: 6px 10px; border: 1px dashed var(--amber); border-radius: 12px; max-width: 100%; }
+.sync-figure-pending .sync-pending-label { display: block; font-size: 12px; font-weight: 500; color: var(--amber); }
+.sync-figure-pending .sync-figure-big { font-weight: 400; color: var(--amber); }
+.sync-say .sync-pending { color: var(--amber); text-decoration: underline dashed; text-underline-offset: 4px; }
+.sync-state-word { font-size: 13px; font-weight: 400; color: var(--amber); }
+.sync-state-warn { color: var(--amber); }
+.sync-quote { margin: 0; }
+.sync-quote .sync-note { padding-left: 12px; border-left: 2px solid #3a3c43; }
+.sync-quote blockquote { margin: 0; padding-left: 12px; border-left: 2px solid #3a3c43; font-size: 14px; line-height: 1.45; white-space: pre-wrap; color: #d9dbe1; }
+.sync-quote figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 14px; font-size: 12px; color: var(--muted); }
+.sync-help { padding: 10px 14px 12px; border: 1px solid #3a3c43; border-radius: 18px; }
+.sync-help h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.sync-help p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+/* Struck and greyed, and still readable. */
+.sync-turn.is-wrong .sync-answer > :is(.sync-sentence, .sync-quote, .sync-help, .sync-say) { text-decoration: line-through; }
+.sync-turn.is-wrong .sync-answer :is(.sync-say, .sync-say b, .sync-fact-line, .sync-fact-line b, blockquote, .sync-help p, .sync-help h4) { color: var(--muted); }
+button.sync-flag, button.sync-again { padding: 0 4px; background: transparent; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 400; }
+button.sync-again, .sync-progress button { padding: 0 16px; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 14px; }
+a.sync-open { text-decoration: none; }
+
+.sync-pane { display: contents; }
+.sync-dock { position: relative; display: contents; }
+.sync-ask, button.sync-ask { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: transparent; box-shadow: none; }
+.sync-menu { list-style: none; margin: 0 0 6px; padding: 6px; width: min(300px, 100%); align-self: flex-start; border: 1px solid #2c2e35; border-radius: 22px; background: #0f1013; position: sticky; bottom: 90px; z-index: 3; }
+.sync-menu li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 10px; border-radius: 16px; cursor: pointer; }
+.sync-menu li[aria-selected="true"], .sync-menu li:hover { background: #1a1c21; }
+.sync-menu li > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.sync-menu b { font-size: 15px; font-weight: 500; } .sync-menu small { font-size: 12px; color: var(--muted); }
+.sync-menu-mark { display: grid; place-items: center; width: 26px; flex: none; color: var(--muted); }
+.sync-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; padding: 2px 6px 2px 18px; border-radius: 999px; background: #16171b; box-shadow: 0 0 0 1px #3a3c43; font-size: 13px; }
+.sync-hint button { padding: 0 14px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
+.sync-bar { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1.5px dashed #6e717a; border-radius: 26px; background: #16171b; }
+.sync-bar p { flex: 1; margin: 0; } .sync-bar b { display: block; font-size: 15px; } .sync-bar small { font-size: 13px; color: #b5b8c0; }
+.sync-bar button { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.composer.sync-private-box { border: 1.5px dashed #c9ccd6; background: #16171b; }
+.sync-private-box textarea { flex: 1; min-width: 0; }
+.sync-private-mark { display: grid; place-items: center; width: 34px; height: 44px; flex: none; color: var(--muted); }
+.sync-private-box button.primary { flex: none; }
+.sync-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 6px 0 10px; }
+.sync-quick button { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.sync-note button.link { margin-left: 8px; font-size: 13px; }
+.sync-settings { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.sync-settings h3 { margin: 6px 0 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.sync-settings ul { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.sync-settings li { padding: 6px 0; }
+.sync-setting { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.sync-setting > span { flex: 1; min-width: 0; } .sync-setting b { display: block; font-size: 15px; font-weight: 500; } .sync-setting small { font-size: 12px; color: var(--muted); }
+.sync-setting button { min-width: 56px; padding: 0 14px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.sync-setting button[aria-pressed="true"] { background: var(--pool); box-shadow: none; color: var(--on-pool); }
+
+/* Components that are not connected yet. */
+.sync-lines { margin: 0; } .sync-lines div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.sync-lines dt { color: var(--muted); } .sync-lines dd { margin: 0; text-align: right; } .sync-lines s { color: var(--muted); }
+.sync-draft .sync-lines div { flex-wrap: wrap; row-gap: 4px; }
+.sync-draft .sync-lines .sync-said { flex-basis: 100%; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.sync-understood { align-self: stretch; }
+ul.sync-took { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.sync-took li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.sync-note-row.sync-differ-row { align-self: stretch; width: 100%; }
+.sync-differ-row > .sync-differ { min-width: 0; }
+.sync-card li.sync-person, .sync-person { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.sync-person summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-size: 13px; }
+.sync-person .sync-mark { gap: 12px; }
+.sync-track { position: relative; height: 2px; margin: 6px 6px 8px; background: #24262c; border-radius: 2px; }
+.sync-track span { position: absolute; top: -4px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--muted); transition: left .4s ease; }
+@media (prefers-reduced-motion: reduce) { .sync-track span { transition: none; } }
+.sync-mark { display: flex; justify-content: space-between; margin: 0; font-size: 14px; }
+.sync-card input[type="range"] { width: 100%; min-height: 44px; accent-color: #fff; }
+
+/* In the group's room everything keeps to the message box's width, and steps aside with the chat when the orb opens. */
+.room-chat :is(.sync-bar, .sync-hint, .sync-quick, .sync-menu, .sync-pane > .notice) { box-sizing: border-box; width: var(--composer); margin-inline: auto; }
+.room-chat .sync-menu { align-self: center; max-width: 300px; margin-inline: max(28px, calc((100% - var(--composer)) / 2)) auto; }
+.room-chat .sync-bar { margin-top: 6px; }
+.room[data-state="open"] :is(.sync-bar, .sync-hint, .sync-quick, .sync-menu, .sync-log) { opacity: 0; visibility: hidden; }
+
+/* What Sync remembers, behind its row in the settings. */
+button.sync-navrow { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0; background: transparent; box-shadow: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }
+.sync-navrow span { flex: 1; } .sync-navrow small { color: var(--muted); font-size: 13px; }
+.sync-wishes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sync-settings .sync-wishes li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.sync-wishes li > span { flex: 1 1 180px; min-width: 0; } .sync-wishes b { display: block; font-weight: 500; font-size: 15px; } .sync-wishes small { font-size: 12px; color: var(--muted); }
+.sync-wishes .sync-row { flex: none; max-width: 100%; }
+.sync-wishes form { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; }
+.sync-wishes textarea { box-sizing: border-box; width: 100%; min-height: 64px; }

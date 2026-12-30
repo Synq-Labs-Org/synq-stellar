@@ -1,0 +1,5 @@
+{ "name": "@sync-stellar/execution-worker", "version": "0.1.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts", "./outbox": "./src/outbox.ts" },
+  "scripts": { "start": "node src/main.ts" },
+  "dependencies": { "@stellar/stellar-sdk": "17.5.0", "@sync-stellar/chain-stellar": "workspace:*", "@sync-stellar/domain": "workspace:*",
+    "@sync-stellar/kernel": "workspace:*", "@sync-stellar/ledger": "workspace:*", "@sync-stellar/registry": "workspace:*", "pg": "8.18.0", "zod": "4.6.7" } }

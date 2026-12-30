@@ -1,0 +1,3 @@
+{ "name": "@sync-stellar/supervisor", "version": "0.1.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts", "./postgres": "./src/postgres/index.ts" },
+  "dependencies": { "@sync-stellar/agent-runtime": "workspace:*", "@sync-stellar/domain": "workspace:*", "@sync-stellar/intelligence": "workspace:*", "@sync-stellar/kernel": "workspace:*", "@sync-stellar/ledger": "workspace:*", "@sync-stellar/plugin-sdk": "workspace:*", "pg": "8.18.0", "zod": "4.6.7" } }

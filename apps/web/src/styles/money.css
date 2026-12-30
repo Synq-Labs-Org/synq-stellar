@@ -1,0 +1,85 @@
+/* Money: vault, funding, withdrawals. One large figure beside its orb, and hairline rows under it. */
+.columns:has(.money-pool, .deposit-form, .withdraw-form, .intent) { max-width: 960px; }
+.quiet-head .group-header { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* The figure, its orb and your part of it */
+.money-pool { display: flex; flex-direction: column; gap: 16px; padding: 0; border: 0; }
+.money-pool p { margin: 0; }
+.money-head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; min-width: 0; }
+.money-figures { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 40px; min-width: 0; }
+.money-figures > div { min-width: 0; }
+.money-label { color: var(--muted); font-size: 13px; }
+.figure { font-size: clamp(42px, 5vw, 60px); font-weight: 450; line-height: 1.05; letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.money-mine { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 14px 0; border-block: 1px solid var(--line); }
+.money-mine .figure { font-size: 26px; font-weight: 500; letter-spacing: -.035em; }
+.money-read { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; color: var(--muted); font-size: 13px; }
+
+/* The split of the pool */
+.money-split { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.money-bar { display: flex; gap: 3px; height: 6px; }
+.money-bar span { flex-basis: 0; min-width: 2px; border-radius: 6px; }
+.part-free { background: var(--ink); }
+.part-aside { background: var(--m1); }
+.part-rest { background: var(--m2); }
+.money-legend { margin: 0; }
+.money-legend > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.money-legend dt { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.money-legend dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.swatch { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+
+/* Withdrawals */
+.withdrawal { padding: 16px 0; overflow-wrap: anywhere; }
+.withdrawal p { margin: 0 0 6px; }
+.withdrawal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+.withdrawal .withdrawal-amount { margin: 0; }
+.withdrawal-amount strong { font-size: 20px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.withdrawal .actions { padding: 8px 0 0; }
+.withdraw-form { display: flex; flex-direction: column; gap: 16px; }
+.withdraw-form p { margin: 0; }
+.withdraw-form .inline { margin: 0; }
+.withdraw-form .inline .field { flex-basis: 140px; }
+.withdraw-form .inline .field:first-child { flex-basis: 100%; }
+.withdraw-acts { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.withdraw-acts button.link { align-self: flex-start; }
+
+/* Deposit: choose, say how much, ask. */
+.deposit-form { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+.deposit-form p, .deposit-form .notice, .deposit-form .inline { margin: 0; }
+.deposit-form > .pill { align-self: flex-start; }
+.routes { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
+.routes legend { padding: 0 0 4px; color: var(--muted); font-size: 13px; }
+.routes label { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-content: center; column-gap: 14px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 15px; font-weight: 400; cursor: pointer; }
+.routes label::before { content: ""; grid-row: span 2; align-self: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--control); }
+.routes label strong { font-weight: 500; }
+.routes label span { font-size: 13px; }
+.routes label:has(input:checked) { color: var(--ink); }
+.routes label:has(input:checked)::before { box-shadow: inset 0 0 0 6px var(--ink); }
+.routes label:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+.amount-big input { padding: 0 0 6px; border: 0; border-bottom: 1px solid var(--control); border-radius: 0; font-size: clamp(40px, 6vw, 56px); font-weight: 450; line-height: 1.15; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+
+/* One followed deposit is one object: a card. */
+.intent { margin-bottom: 16px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); overflow-wrap: anywhere; }
+.intent + .intent { border-top: 1px solid var(--line); }
+.intent h3 { font-size: 17px; }
+.intent .notice, .intent pre.summary { background: var(--bg); }
+.intent .notice-warn { background: var(--warn-bg); }
+.intent .notice-error { background: var(--error-bg); }
+.intent .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.intent .facts dd { text-align: left; }
+.bridge { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 8px 0; }
+.bridge form { align-self: stretch; margin: 0; }
+
+/* The step a deposit is on is the clear one; the ones after it wait. */
+.steps { display: flex; flex-direction: column; gap: 12px; margin: 8px 0 14px; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.steps li.now { color: var(--ink); font-weight: 600; }
+.steps .ring { width: 16px; height: 16px; }
+.steps .ring-confirmed { color: var(--green); }
+.steps .ring-confirmed .mark { stroke: var(--bg); }
+.steps li.now .ring { color: var(--ink); }
+.steps li.later .ring { color: var(--control); }
+
+@media (max-width: 900px) {
+  .intent { padding: 18px; }
+}
+.quiet-head .notice + .money-pool, .quiet-head .notice + button { margin-top: 16px; }
